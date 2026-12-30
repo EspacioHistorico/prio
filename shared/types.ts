@@ -1,3 +1,97 @@
+export type QueueGroup = 'ranked_solo' | 'ranked_flex' | 'normal' | 'aram' | 'arena' | 'other';
+export type DataSource = 'riot_api' | 'lcu_local' | 'simulator';
+export type SampleQuality = 'insufficient' | 'low' | 'ok';
+
+export interface MatchSummary {
+  gameId: string; // solo dígitos, sin prefijo de región
+  playedAt: string; // ISO 8601
+  queueId: number;
+  queueGroup: QueueGroup;
+  mapId: number;
+  championId: number;
+  championKey: string; // ID de DataDragon, ej. "MonkeyKing"
+  championName: string; // es_MX
+  championIconUrl: string;
+  role: Role | null;
+  roleConfidence: 'high' | 'low';
+  result: 'WIN' | 'LOSS' | 'REMAKE';
+  durationSec: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  csPerMin: number;
+  visionScore: number;
+  physicalDamageToChampions: number;
+  magicDamageToChampions: number;
+  itemIds: number[];
+  source: DataSource;
+}
+
+export interface ChampionPersonalStats {
+  championId: number;
+  championKey: string;
+  championName: string;
+  championIconUrl: string;
+  role: Role | null; // null = todos los roles
+  games: number;
+  wins: number;
+  losses: number;
+  winrate: number | null; // 0..1
+  adjustedWinrate: number; // 0..1, uso interno
+  kda: number;
+  csPerMin: number;
+  magicShare: number | null; // 0..1
+  sample: SampleQuality;
+  lastPlayedAt: string;
+}
+
+export interface RankedQueueInfo {
+  tier: string; // en español
+  division: string | null;
+  lp: number;
+  wins: number;
+  losses: number;
+}
+
+export interface PlayerProfile {
+  riotId: string;
+  level: number | null;
+  solo: RankedQueueInfo | null;
+  flex: RankedQueueInfo | null;
+  splashChampionKey: string | null;
+  storedMatches: number;
+  lastSyncAt: string | null;
+  source: DataSource;
+}
+
+export interface MatchListResponse {
+  ok: true;
+  matches: MatchSummary[];
+  totalStored: number;
+  limit: number;
+  revision: number;
+}
+
+export interface ChampionStatsResponse {
+  ok: true;
+  stats: ChampionPersonalStats[];
+  revision: number;
+}
+
+export interface MatchAutopsyResponse {
+  ok: true;
+  match: MatchSummary;
+  autopsy: TimelineAutopsy;
+}
+
+export interface SyncResponse {
+  ok: true;
+  added: number;
+  totalStored: number;
+  revision: number;
+}
+
 export type AppMode = 'live' | 'simulator';
 
 export type SimulatorScenario =
@@ -192,6 +286,7 @@ export interface LiveGameState {
     cs: number;
     csPerMin: number;
     items: LiveItem[];
+    deathTimes: number[];
     iconUrl?: string;
   };
   allies: LivePlayer[];
@@ -266,14 +361,14 @@ export interface TurningPoint {
   timeFormatted: string;
   title: string;
   impact: 'negative' | 'positive';
-  goldSwing: number;
+  goldSwing: number | null;
   detail: string;
 }
 
 export interface GoldLeakPoint {
   minute: number;
   playerGold: number;
-  targetEloGold: number;
+  referenceGold: number;
   diff: number;
 }
 
@@ -282,6 +377,7 @@ export interface DeathMarker {
   y: number; // 0..14870
   timestampSec: number;
   timeFormatted: string;
+  kind: 'execution' | 'solo_kill' | 'gank' | 'teamfight';
   avoidable: boolean;
   reason: string;
   killer?: string;
@@ -294,34 +390,44 @@ export interface MissionCard {
   unit: string;
   why: string;
   category: 'cs' | 'survival' | 'vision' | 'tempo';
+  untilSec?: number;
+  sourceGameId?: string;
 }
 
 export interface TiltAnalysis {
   status: 'optimal' | 'caution' | 'tilt_risk';
   recentStreak: number; // positivo victorias, negativo derrotas
-  winrateAfterLoss: number; // 0..100
-  winrateOptimal: number; // 0..100
+  winrateAfterLoss: number | null; // 0..100, null si < 5 muestras
+  winrateOptimal: number | null; // 0..100, null si < 5 muestras
+  gamesAfterLoss: number;
+  gamesAfterWin: number;
   lpGuardMessage: string;
   insights: string[];
 }
 
 export interface TimelineAutopsy {
   matchId: string;
+  championKey: string;
   championName: string;
   championIconUrl: string;
-  role: string;
-  result: 'WIN' | 'LOSS';
+  queueGroup: QueueGroup;
+  playedAt: string;
+  role: Role | null;
+  result: 'WIN' | 'LOSS' | 'REMAKE';
   durationSec: number;
   kda: string;
   cs: number;
   csPerMin: number;
   targetElo: string;
+  hasTimeline: boolean;
+  referenceKind: 'lane_opponent' | 'estimate' | 'none';
+  referenceChampion: string | null;
   turningPoints: TurningPoint[];
   goldLeak: GoldLeakPoint[];
   deaths: DeathMarker[];
   nextMission: MissionCard;
   tiltAnalysis: TiltAnalysis;
-  source: 'riot_api' | 'lcu_local' | 'simulator';
+  source: DataSource;
 }
 
 export interface ConnectionStatus {
@@ -371,6 +477,8 @@ export interface AppSnapshot {
   adaptiveBuild: AdaptiveBuildAdvice | null;
   autopsy: TimelineAutopsy | null;
   activeMission: MissionCard | null;
+  profile: PlayerProfile | null;
+  historyRevision: number;
   lastUpdated: string;
   lastToast?: { id: number; type: 'success' | 'info' | 'error'; message: string };
 }

@@ -37,7 +37,7 @@ interface RawAllGameData {
     currentGold: number;
   };
   allPlayers: RawLivePlayer[];
-  events?: { Events?: { EventName: string; EventTime: number }[] };
+  events?: { Events?: { EventName: string; EventTime: number; VictimName?: string }[] };
   gameData?: {
     gameTime: number;
     gameMode: string;
@@ -131,6 +131,15 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
     const allies = allNormalized.filter((p) => p.team === myTeam);
     const enemies = allNormalized.filter((p) => p.team !== myTeam);
 
+    const allEvents = raw.events?.Events || [];
+    const deathTimes = allEvents
+      .filter(
+        (e) =>
+          e.EventName === 'ChampionKill' &&
+          (e.VictimName === activeName || e.VictimName === activeShort)
+      )
+      .map((e) => Math.round(e.EventTime));
+
     const liveGame: LiveGameState = {
       gameTime,
       gameMode: raw.gameData?.gameMode || 'CLASSIC',
@@ -145,11 +154,12 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
         cs: me.creepScore,
         csPerMin: Number((me.creepScore / mins).toFixed(1)),
         items: me.items,
+        deathTimes,
         iconUrl: me.iconUrl,
       },
       allies,
       enemies,
-      events: (raw.events?.Events || []).slice(-12).map((e) => ({
+      events: allEvents.slice(-12).map((e) => ({
         eventName: e.EventName,
         eventTime: e.EventTime,
       })),

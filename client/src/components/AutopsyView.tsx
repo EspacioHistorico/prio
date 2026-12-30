@@ -67,7 +67,7 @@ export function AutopsyView({
   const points = autopsy.goldLeak;
   const maxGold = Math.max(
     1,
-    ...points.map((p) => Math.max(p.playerGold, p.targetEloGold))
+    ...points.map((p) => Math.max(p.playerGold, p.referenceGold))
   );
   const toX = (i: number) =>
     pad + (i / Math.max(1, points.length - 1)) * (width - pad * 2);
@@ -78,8 +78,12 @@ export function AutopsyView({
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(p.playerGold).toFixed(1)}`)
     .join(' ');
   const targetPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(p.targetEloGold).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(p.referenceGold).toFixed(1)}`)
     .join(' ');
+  const refLabel =
+    autopsy.referenceKind === 'lane_opponent' && autopsy.referenceChampion
+      ? `Rival (${autopsy.referenceChampion})`
+      : 'Referencia estimada';
 
   const tilt = autopsy.tiltAnalysis;
 
@@ -167,11 +171,15 @@ export function AutopsyView({
         <div className="flex gap-4 text-center tabular-nums">
           <div>
             <div className="text-[10px] uppercase text-slate-400">WR tras derrota</div>
-            <div className="text-lg font-black text-red-300">{tilt.winrateAfterLoss}%</div>
+            <div className="text-lg font-black text-red-300">
+              {tilt.winrateAfterLoss !== null ? `${tilt.winrateAfterLoss}%` : '—'}
+            </div>
           </div>
           <div>
             <div className="text-[10px] uppercase text-slate-400">WR en óptimo</div>
-            <div className="text-lg font-black text-emerald-300">{tilt.winrateOptimal}%</div>
+            <div className="text-lg font-black text-emerald-300">
+              {tilt.winrateOptimal !== null ? `${tilt.winrateOptimal}%` : '—'}
+            </div>
           </div>
         </div>
       </div>
@@ -213,14 +221,16 @@ export function AutopsyView({
                       )}
                       {tp.timeFormatted}
                     </button>
-                    <span
-                      className={`text-xs font-bold tabular-nums ${
-                        tp.goldSwing < 0 ? 'text-red-400' : 'text-emerald-400'
-                      }`}
-                    >
-                      {tp.goldSwing > 0 ? '+' : ''}
-                      {tp.goldSwing}g
-                    </span>
+                    {tp.goldSwing !== null && (
+                      <span
+                        className={`text-xs font-bold tabular-nums ${
+                          tp.goldSwing < 0 ? 'text-red-400' : 'text-emerald-400'
+                        }`}
+                      >
+                        {tp.goldSwing > 0 ? '+' : ''}
+                        {tp.goldSwing}g
+                      </span>
+                    )}
                   </div>
                   <h4 className="mt-2 text-sm font-bold text-white">{tp.title}</h4>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">{tp.detail}</p>
@@ -237,33 +247,39 @@ export function AutopsyView({
         <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:col-span-2">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-              <TrendingDown className="h-4 w-4 text-red-400" /> Fuga de Oro (Tú vs {autopsy.targetElo})
+              <TrendingDown className="h-4 w-4 text-red-400" /> Fuga de Oro (Tú vs {refLabel})
             </h3>
             <div className="flex items-center gap-3 text-[10px]">
               <span className="flex items-center gap-1 text-[#0AC8B9]">
                 <span className="inline-block h-2 w-2 rounded-full bg-[#0AC8B9]" /> Tú
               </span>
               <span className="flex items-center gap-1 text-[#C8AA6E]">
-                <span className="inline-block h-2 w-2 rounded-full bg-[#C8AA6E]" /> Curva {autopsy.targetElo}
+                <span className="inline-block h-2 w-2 rounded-full bg-[#C8AA6E]" /> {refLabel}
               </span>
             </div>
           </div>
 
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible">
-            {[0.25, 0.5, 0.75, 1].map((f) => {
-              const y = height - pad - f * (height - pad * 2);
-              return (
-                <g key={f}>
-                  <line x1={pad} y1={y} x2={width - pad} y2={y} stroke="#1F2937" strokeDasharray="3 3" />
-                  <text x={2} y={y + 3} fontSize="9" fill="#64748B">
-                    {Math.round((maxGold * f) / 1000)}k
-                  </text>
+          {!autopsy.hasTimeline || points.length === 0 ? (
+            <div className="flex h-[180px] items-center justify-center rounded-lg border border-[#1F2937] bg-[#090D16]/60 text-xs text-slate-400">
+              LoL no guardó el minuto a minuto de esta partida.
+            </div>
+          ) : (
+            <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible">
+              {[0.25, 0.5, 0.75, 1].map((f) => {
+                const y = height - pad - f * (height - pad * 2);
+                return (
+                  <g key={f}>
+                    <line x1={pad} y1={y} x2={width - pad} y2={y} stroke="#1F2937" strokeDasharray="3 3" />
+                    <text x={2} y={y + 3} fontSize="9" fill="#64748B">
+                      {Math.round((maxGold * f) / 1000)}k
+                    </text>
                 </g>
               );
             })}
             <path d={targetPath} fill="none" stroke="#C8AA6E" strokeWidth="2" strokeDasharray="5 4" />
             <path d={playerPath} fill="none" stroke="#0AC8B9" strokeWidth="2.5" />
           </svg>
+          )}
         </div>
 
         {/* Mapa SVG de muertes en la Grieta */}

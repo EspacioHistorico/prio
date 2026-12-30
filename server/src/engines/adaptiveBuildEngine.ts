@@ -294,12 +294,16 @@ export function computeAdaptiveBuild(
   };
 
   if (activeMission?.category === 'survival') {
-    const ok = live.activePlayer.deaths <= activeMission.target;
+    const isEarlyWindow = typeof activeMission.untilSec === 'number';
+    const countedDeaths = isEarlyWindow
+      ? (live.activePlayer.deathTimes || []).filter((t) => t < activeMission.untilSec!).length
+      : live.activePlayer.deaths;
+    const ok = countedDeaths <= activeMission.target;
     activeMissionProgress = {
       title: activeMission.title,
-      current: live.activePlayer.deaths,
+      current: countedDeaths,
       target: activeMission.target,
-      unit: 'muertes',
+      unit: activeMission.unit || 'muertes',
       onTrack: ok,
       statusText: ok ? '¡Cumpliendo objetivo!' : 'Juega más seguro en tus próximas peleas',
     };

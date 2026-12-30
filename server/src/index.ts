@@ -9,15 +9,15 @@ import type {
   AppSnapshot,
   ClientPhase,
   MissionCard,
+  Role,
   RunePagePayload,
   SimulatorScenario,
   TimelineAutopsy,
   UserConfig,
 } from '../../shared/types.js';
 import { loadConfig, saveConfig } from './config.js';
-import { fetchLcuRecentAutopsy, importRunePageToLcu, pollLcu } from './connectors/lcu.js';
+import { importRunePageToLcu, pollLcu } from './connectors/lcu.js';
 import { pollLiveClient } from './connectors/liveClient.js';
-import { fetchAndAnalyzeLatestMatch } from './connectors/riotApi.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog } from './engines/championMeta.js';
@@ -29,6 +29,7 @@ import {
   securityMiddleware,
   toPublicConfig,
 } from './security.js';
+import { HistoryService, ServiceError } from './services/historyService.js';
 import {
   buildSimulatedAutopsy,
   buildSimulatedChampSelect,
@@ -38,6 +39,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4747);
+const historyService = new HistoryService();
 
 // Estado global en memoria
 let config: UserConfig = loadConfig();
@@ -53,14 +55,16 @@ let summonerLevel: number | undefined;
 let rankedSummary: string | undefined;
 let topMasteryChampions: string[] | undefined;
 let lastError: string | undefined;
-let lastLcuAutopsyFetchAt = 0;
 let toastCounter = 1;
 let lastToast: AppSnapshot['lastToast'] = undefined;
+let lastBroadcastDigest = '';
+let isPolling = false;
+let retrySyncTimers: ReturnType<typeof setTimeout>[] = [];
 
 let cachedLiveChampSelect: AppSnapshot['champSelect'] = null;
 let cachedLiveGame: AppSnapshot['liveGame'] = null;
 let manualDraftVariants: Record<number, string> = {};
-let cachedLiveAutopsy: TimelineAutopsy | null = null; // SOLO partidas reales (LCU o Riot API)
+let cachedLiveAutopsy: TimelineAutopsy | null = null;
 let activeMission: MissionCard | null = {
   id: 'default-cs',
   title: 'Mantén 7.0 CS/min constante',
@@ -115,12 +119,13 @@ function buildSnapshot(): AppSnapshot {
       adaptiveBuild: computeAdaptiveBuild(simLive, activeMission),
       autopsy: simAutopsy,
       activeMission,
+      profile: historyService.getProfile('simulator', config),
+      historyRevision: historyService.getRevision(),
       lastUpdated: new Date().toISOString(),
       lastToast,
     };
   }
 
-  // Modo LIVE real: NUNCA mostrar la demo simulada de Ahri
   const champSelect = cachedLiveChampSelect;
   const draftAnalysis = champSelect ? analyzeDraft(champSelect, config, manualDraftVariants) : null;
   const gameplan = champSelect ? generateGameplan30s(champSelect, config) : null;
@@ -140,9 +145,20 @@ function buildSnapshot(): AppSnapshot {
     adaptiveBuild,
     autopsy: cachedLiveAutopsy,
     activeMission,
+    profile: historyService.getProfile('live', config),
+    historyRevision: historyService.getRevision(),
     lastUpdated: new Date().toISOString(),
     lastToast,
   };
+}
+
+function sendError(res: express.Response, err: unknown): void {
+  if (err instanceof ServiceError) {
+    res.status(err.status).json({ ok: false, code: err.code, message: err.message });
+    return;
+  }
+  const message = err instanceof Error ? err.message : 'Error interno del servidor.';
+  res.status(500).json({ ok: false, code: 'INTERNAL', message });
 }
 
 const app = express();
@@ -164,8 +180,14 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-function broadcast(): void {
+function broadcast(force = false): void {
   const snap = buildSnapshot();
+  // Emitir solo si el contenido cambió, sin contar lastUpdated
+  const { lastUpdated: _ignored, ...comparable } = snap;
+  const digest = JSON.stringify(comparable);
+  if (!force && digest === lastBroadcastDigest) return;
+  lastBroadcastDigest = digest;
+
   const payload = JSON.stringify(snap);
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
@@ -193,6 +215,100 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/state', (_req, res) => {
   res.json(buildSnapshot());
+});
+
+app.get('/api/profile', (_req, res) => {
+  const profile = historyService.getProfile(mode, config);
+  if (!profile) {
+    res.status(503).json({
+      ok: false,
+      code: 'NO_PROFILE',
+      message: 'Abre LoL al menos una vez para cargar tu perfil.',
+    });
+    return;
+  }
+  res.json(profile);
+});
+
+app.get('/api/matches', (req, res) => {
+  const queue = typeof req.query.queue === 'string' ? req.query.queue : 'all';
+  const championId =
+    typeof req.query.championId === 'string' && /^\d+$/.test(req.query.championId)
+      ? Number(req.query.championId)
+      : undefined;
+  const limitRaw =
+    typeof req.query.limit === 'string' && /^\d+$/.test(req.query.limit)
+      ? Number(req.query.limit)
+      : 20;
+  const limit = Math.max(1, Math.min(100, limitRaw));
+  const data = historyService.getMatches(mode, config, { queue, championId, limit });
+  res.json({ ok: true, ...data });
+});
+
+app.post('/api/matches/sync', async (_req, res) => {
+  try {
+    const syncRes = await historyService.syncNow({ config, lcuConnected });
+    if (mode === 'live' && syncRes.totalStored > 0) {
+      const latest = await historyService.getLatestCachedOrFetchAutopsy({
+        mode: 'live',
+        config,
+        lcuConnected,
+      });
+      if (latest) cachedLiveAutopsy = latest;
+    }
+    broadcast();
+    res.json({ ok: true, ...syncRes });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.get('/api/matches/:gameId/autopsy', async (req, res) => {
+  try {
+    const gameId = String(req.params.gameId || '');
+    if (!/^\d{1,20}$/.test(gameId)) {
+      res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'gameId inválido.' });
+      return;
+    }
+    // Solo lectura: nunca cambia activeMission ni cachedLiveAutopsy
+    const result = await historyService.getMatchAutopsy({
+      mode,
+      config,
+      lcuConnected,
+      gameId,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/mission', async (req, res) => {
+  try {
+    const gameId = typeof req.body?.gameId === 'string' ? req.body.gameId.trim() : '';
+    if (!/^\d{1,20}$/.test(gameId)) {
+      res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'gameId inválido.' });
+      return;
+    }
+    activeMission = await historyService.selectMissionFromMatch({
+      mode,
+      config,
+      lcuConnected,
+      gameId,
+    });
+    pushToast('success', `Nueva misión activa: ${activeMission.title}`);
+    broadcast();
+    res.json({ ok: true, activeMission });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.get('/api/champions/stats', (req, res) => {
+  const queue = typeof req.query.queue === 'string' ? req.query.queue : 'ranked';
+  const role = typeof req.query.role === 'string' ? (req.query.role as Role | 'all') : null;
+  const data = historyService.getChampionStats(mode, config, { queue, role });
+  res.json({ ok: true, ...data });
 });
 
 app.get('/api/champions', (_req, res) => {
@@ -248,7 +364,7 @@ app.post('/api/config', (req, res) => {
 
 app.post('/api/lcu/sync-pool', (_req, res) => {
   if (!topMasteryChampions || topMasteryChampions.length === 0) {
-    res.status(400).json({ ok: false, message: 'Abre LoL para leer tus campeones con más maestría.' });
+    res.status(400).json({ ok: false, code: 'LCU_OFFLINE', message: 'Abre LoL para leer tus campeones con más maestría.' });
     return;
   }
   config = saveConfig({ ...config, championPool: topMasteryChampions });
@@ -260,7 +376,7 @@ app.post('/api/lcu/sync-pool', (_req, res) => {
 app.post('/api/runes/import', async (req, res) => {
   const runePage = req.body?.runePage as RunePagePayload | undefined;
   if (!runePage || !runePage.selectedPerkIds?.length) {
-    res.status(400).json({ ok: false, message: 'Página de runas inválida.' });
+    res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'Página de runas inválida.' });
     return;
   }
 
@@ -279,50 +395,28 @@ app.post('/api/runes/import', async (req, res) => {
 });
 
 app.post('/api/riot/analyze-latest', async (_req, res) => {
-  // Si el usuario tiene Riot API Key, usar Riot API v5 oficial
-  if (config.riotApiKey.trim()) {
-    try {
-      const autopsy = await fetchAndAnalyzeLatestMatch(config);
-      cachedLiveAutopsy = autopsy;
-      activeMission = autopsy.nextMission;
-      mode = 'live';
-      pushToast('success', `Partida real ${autopsy.matchId} analizada (Riot API).`);
-      broadcast();
-      res.json({ ok: true, autopsy });
-      return;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error consultando Riot API.';
-      pushToast('error', message);
-      broadcast();
-      res.status(400).json({ ok: false, message });
-      return;
-    }
-  }
-
-  // Fallback inmediato: leer última partida real directamente desde tu cliente LoL abierto (LCU)
-  if (lcuConnected) {
-    const autopsy = await fetchLcuRecentAutopsy(config.lolInstallPath, config.targetElo);
+  try {
+    await historyService.syncNow({ config, lcuConnected });
+    const autopsy = await historyService.getLatestCachedOrFetchAutopsy({
+      mode: 'live',
+      config,
+      lcuConnected,
+    });
     if (autopsy) {
       cachedLiveAutopsy = autopsy;
-      activeMission = autopsy.nextMission;
-      lastLcuAutopsyFetchAt = Date.now();
       mode = 'live';
-      pushToast('success', `Última partida real cargada desde tu LoL (${autopsy.championName} · ${autopsy.kda}).`);
+      pushToast('success', `Última partida actualizada (${autopsy.championName} · ${autopsy.kda}).`);
       broadcast();
       res.json({ ok: true, autopsy });
       return;
     }
-    const msg = 'No se encontraron partidas recientes en tu historial local del cliente.';
+    const msg = 'No se encontraron partidas recientes. Abre LoL o configura tu Riot API Key.';
     pushToast('info', msg);
     broadcast();
-    res.status(404).json({ ok: false, message: msg });
-    return;
+    res.status(404).json({ ok: false, code: 'MATCH_NOT_FOUND', message: msg });
+  } catch (err) {
+    sendError(res, err);
   }
-
-  const msg = 'Abre League of Legends o configura tu Riot API Key en Ajustes.';
-  pushToast('error', msg);
-  broadcast();
-  res.status(400).json({ ok: false, message: msg });
 });
 
 // ================= SERVIR FRONTEND COMPILADO =================
@@ -341,63 +435,115 @@ if (clientDist) {
 }
 
 // ================= POLLING LIGERO LOCAL =================
+function clearRetrySyncTimers(): void {
+  for (const t of retrySyncTimers) clearTimeout(t);
+  retrySyncTimers = [];
+}
+
+function schedulePostGameSyncRetries(): void {
+  clearRetrySyncTimers();
+  for (const delaySec of [5, 15, 40]) {
+    const t = setTimeout(() => {
+      if (!lcuConnected) return;
+      void historyService.syncNow({ config, lcuConnected }).then(async (res) => {
+        if (res.added > 0) {
+          clearRetrySyncTimers();
+          const latest = await historyService.getLatestCachedOrFetchAutopsy({
+            mode: 'live',
+            config,
+            lcuConnected,
+          });
+          if (latest) cachedLiveAutopsy = latest;
+          broadcast();
+        }
+      });
+    }, delaySec * 1000);
+    retrySyncTimers.push(t);
+  }
+}
+
 async function pollLoop(): Promise<void> {
-  const wasConnected = lcuConnected;
-  const prevPhase = livePhase;
+  if (isPolling) return;
+  isPolling = true;
 
-  const [lcuRes, liveRes] = await Promise.all([
-    pollLcu(config.lolInstallPath),
-    pollLiveClient(),
-  ]);
+  try {
+    const wasConnected = lcuConnected;
+    const prevPhase = livePhase;
 
-  lcuConnected = lcuRes.connected;
-  livePhase = lcuRes.phase;
-  summonerDisplay = lcuRes.summonerDisplay;
-  summonerLevel = lcuRes.summonerLevel;
-  rankedSummary = lcuRes.rankedSummary;
-  topMasteryChampions = lcuRes.topMasteryChampions;
-  lastError = lcuRes.error;
+    const [lcuRes, liveRes] = await Promise.all([
+      pollLcu(config.lolInstallPath),
+      pollLiveClient(),
+    ]);
 
-  if (lcuRes.champSelect) {
-    cachedLiveChampSelect = lcuRes.champSelect;
-  } else if (lcuRes.phase !== 'ChampSelect' && lcuRes.phase !== 'GameStart') {
-    cachedLiveChampSelect = null;
-    if (mode === 'live') {
-      manualDraftVariants = {};
-    }
-  }
+    lcuConnected = lcuRes.connected;
+    livePhase = lcuRes.phase;
+    summonerDisplay = lcuRes.summonerDisplay;
+    summonerLevel = lcuRes.summonerLevel;
+    rankedSummary = lcuRes.rankedSummary;
+    topMasteryChampions = lcuRes.topMasteryChampions;
+    lastError = lcuRes.error;
 
-  liveClientConnected = liveRes.connected;
-  cachedLiveGame = liveRes.liveGame || null;
-
-  // Si detectamos LoL abierto al arrancar y el usuario no eligió manualmente Simulador, ir directo a LIVE LoL
-  if (lcuConnected && !userChoseMode) {
-    mode = 'live';
-  }
-
-  // Cargar automáticamente tu última partida real desde LCU al conectar o terminar una partida
-  const justConnected = lcuConnected && !wasConnected;
-  const justEndedGame =
-    lcuConnected &&
-    (livePhase === 'EndOfGame' || livePhase === 'WaitingForStats') &&
-    prevPhase !== livePhase;
-  const staleAndEmpty =
-    lcuConnected &&
-    cachedLiveAutopsy === null &&
-    Date.now() - lastLcuAutopsyFetchAt > 30000;
-
-  if (justConnected || justEndedGame || staleAndEmpty) {
-    lastLcuAutopsyFetchAt = Date.now();
-    void fetchLcuRecentAutopsy(config.lolInstallPath, config.targetElo).then((autopsy) => {
-      if (autopsy) {
-        cachedLiveAutopsy = autopsy;
-        activeMission = autopsy.nextMission;
-        broadcast();
+    let accountSwitched = false;
+    if (lcuRes.connected && lcuRes.puuid) {
+      accountSwitched = historyService.setActiveLcuAccount({
+        puuid: lcuRes.puuid,
+        riotId: lcuRes.summonerDisplay,
+        level: lcuRes.summonerLevel,
+        solo: lcuRes.solo,
+        flex: lcuRes.flex,
+        topMasteryChampions: lcuRes.topMasteryChampions,
+      });
+      if (accountSwitched) {
+        cachedLiveAutopsy = null;
       }
-    });
-  }
+    }
 
-  broadcast();
+    if (lcuRes.champSelect) {
+      cachedLiveChampSelect = lcuRes.champSelect;
+    } else if (lcuRes.phase !== 'ChampSelect' && lcuRes.phase !== 'GameStart') {
+      cachedLiveChampSelect = null;
+      if (mode === 'live') {
+        manualDraftVariants = {};
+      }
+    }
+
+    liveClientConnected = liveRes.connected;
+    cachedLiveGame = liveRes.liveGame || null;
+
+    if (lcuConnected && !userChoseMode) {
+      mode = 'live';
+    }
+
+    const justConnected = lcuConnected && (!wasConnected || accountSwitched);
+    const justEndedGame =
+      lcuConnected &&
+      (livePhase === 'EndOfGame' || livePhase === 'WaitingForStats') &&
+      prevPhase !== livePhase;
+
+    if (justConnected) {
+      void historyService.syncNow({ config, lcuConnected }).then(async () => {
+        const latest = await historyService.getLatestCachedOrFetchAutopsy({
+          mode: 'live',
+          config,
+          lcuConnected,
+        });
+        if (latest) {
+          cachedLiveAutopsy = latest;
+          if (activeMission?.id === 'default-cs') {
+            activeMission = latest.nextMission;
+          }
+        }
+        broadcast();
+      });
+    } else if (justEndedGame) {
+      void pollLcu(config.lolInstallPath, { forceRefreshSlow: true });
+      schedulePostGameSyncRetries();
+    }
+
+    broadcast();
+  } finally {
+    isPolling = false;
+  }
 }
 
 server.listen(PORT, '127.0.0.1', () => {

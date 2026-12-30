@@ -1,10 +1,13 @@
 import type {
   ChampSelectState,
   LiveGameState,
+  MatchSummary,
+  PlayerProfile,
   TimelineAutopsy,
   UserConfig,
 } from '../../../shared/types.js';
 import { getChampionIconUrl, getItemById, getItemIconUrl } from '../ddragon.js';
+import { resolveChampion } from '../engines/championMeta.js';
 import { analyzeTimeline, type RiotMatchDetail, type RiotTimelineData } from '../engines/timelineEngine.js';
 
 function item(id: number) {
@@ -71,6 +74,7 @@ export function buildSimulatedLiveGame(
       cs: 102,
       csPerMin: 7.1,
       items: [item(1056), item(3118), item(3020)],
+      deathTimes: [215, 620],
       iconUrl: getChampionIconUrl(playerChamp),
     },
     allies: [
@@ -114,7 +118,7 @@ export function buildSimulatedLiveGame(
       {
         championName: 'Zed', summonerName: 'ShadowDiff', team: 'CHAOS', position: 'MIDDLE',
         level: 11, kills: 5, deaths: 1, assists: 2, creepScore: 121,
-        items: [item(6698), item(6692), item(3158)], iconUrl: getChampionIconUrl('Zed'),
+        items: [item(3142), item(6697), item(3158)], iconUrl: getChampionIconUrl('Zed'),
       },
       {
         championName: "Kai'Sa", summonerName: 'VoidADC', team: 'CHAOS', position: 'BOTTOM',
@@ -134,6 +138,67 @@ export function buildSimulatedLiveGame(
   };
 }
 
+export function buildSimulatedProfile(config: UserConfig): PlayerProfile {
+  const champ = resolveChampion(config.championPool[0] || 'Ahri', { warn: false });
+  return {
+    riotId: config.summonerName || 'Demo#LAS',
+    level: 142,
+    solo: { tier: 'Esmeralda', division: 'IV', lp: 44, wins: 28, losses: 24 },
+    flex: { tier: 'Platino', division: 'II', lp: 18, wins: 9, losses: 7 },
+    splashChampionKey: champ?.id || 'Ahri',
+    storedMatches: 20,
+    lastSyncAt: new Date().toISOString(),
+    source: 'simulator',
+  };
+}
+
+export function buildSimulatedHistory(config: UserConfig): MatchSummary[] {
+  const now = Date.now();
+  const champs = ['Ahri', 'Orianna', 'Syndra', 'Lux', 'Viktor'];
+  const pool = config.championPool.length >= 2 ? config.championPool : champs;
+  const results: ('WIN' | 'LOSS')[] = [
+    'LOSS', 'LOSS', 'WIN', 'WIN', 'WIN',
+    'LOSS', 'WIN', 'LOSS', 'WIN', 'WIN',
+    'LOSS', 'LOSS', 'WIN', 'WIN', 'LOSS',
+    'WIN', 'WIN', 'LOSS', 'WIN', 'LOSS',
+  ];
+
+  return results.map((res, idx) => {
+    const rawName = pool[idx % pool.length] || 'Ahri';
+    const meta = resolveChampion(rawName, { warn: false });
+    const key = meta?.id || 'Ahri';
+    const isWin = res === 'WIN';
+    const durationSec = 1520 + (idx % 6) * 140;
+    const cs = isWin ? 195 + (idx % 5) * 12 : 158 + (idx % 4) * 10;
+    const isAP = (meta?.damageType ?? 'AP') !== 'AD';
+    return {
+      gameId: String(900000100 - idx),
+      playedAt: new Date(now - idx * 3 * 60 * 60 * 1000).toISOString(),
+      queueId: idx % 5 === 4 ? 440 : 420,
+      queueGroup: idx % 5 === 4 ? 'ranked_flex' : 'ranked_solo',
+      mapId: 11,
+      championId: meta?.key || 103,
+      championKey: key,
+      championName: meta?.name || rawName,
+      championIconUrl: getChampionIconUrl(key),
+      role: config.primaryRole || 'MIDDLE',
+      roleConfidence: 'high',
+      result: res,
+      durationSec,
+      kills: isWin ? 6 + (idx % 4) : 2 + (idx % 3),
+      deaths: isWin ? 2 + (idx % 2) : 5 + (idx % 3),
+      assists: isWin ? 7 + (idx % 5) : 3 + (idx % 4),
+      cs,
+      csPerMin: Number((cs / (durationSec / 60)).toFixed(1)),
+      visionScore: 18 + (idx % 12),
+      physicalDamageToChampions: isAP ? 2400 : 19500,
+      magicDamageToChampions: isAP ? 21000 : 1800,
+      itemIds: isAP ? [3118, 3020, 4645, 3157] : [3142, 3158, 6697, 6694],
+      source: 'simulator',
+    };
+  });
+}
+
 export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
   const puuid = 'sim-player-puuid';
   const champ = config.championPool[0] || 'Ahri';
@@ -142,6 +207,8 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
     metadata: { matchId: id },
     info: {
       gameDuration: 1680,
+      mapId: 11,
+      queueId: 420,
       participants: [
         {
           puuid,
@@ -186,22 +253,31 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
     },
   });
 
-  const latestMatch = makeSimpleMatch('LA2_SIM_1001', false, champ);
+  const latestMatch = makeSimpleMatch('900000100', false, champ);
+  const now = Date.now();
   const recentMatches: RiotMatchDetail[] = [
-    latestMatch, // L (más reciente)
-    makeSimpleMatch('LA2_SIM_1000', false, 'Orianna'), // L
-    makeSimpleMatch('LA2_SIM_0999', true, champ), // W
-    makeSimpleMatch('LA2_SIM_0998', true, champ), // W
-    makeSimpleMatch('LA2_SIM_0997', true, 'Lux'), // W
-    makeSimpleMatch('LA2_SIM_0996', false, 'Syndra'), // L
-    makeSimpleMatch('LA2_SIM_0995', false, champ), // L
-    makeSimpleMatch('LA2_SIM_0994', true, champ), // W
-  ];
+    latestMatch,
+    makeSimpleMatch('900000099', false, 'Orianna'),
+    makeSimpleMatch('900000098', true, champ),
+    makeSimpleMatch('900000097', true, champ),
+    makeSimpleMatch('900000096', true, 'Lux'),
+    makeSimpleMatch('900000095', false, 'Syndra'),
+    makeSimpleMatch('900000094', false, champ),
+    makeSimpleMatch('900000093', true, champ),
+  ].map((m, i) => ({
+    ...m,
+    info: { ...m.info, gameCreation: now - i * 45 * 60 * 1000 },
+  }));
 
   const goldTrajectory = [
     500, 720, 1080, 1460, 1850, 2120, 2400, 2790, 3150, 3510,
     3890, 4200, 4520, 4800, 5100, 5350, 5600, 5880, 6220, 6500,
     6810, 7100, 7420, 7700, 7950, 8250, 8550, 8900,
+  ];
+  const oppTrajectory = [
+    500, 760, 1120, 1520, 2020, 2380, 2760, 3120, 3500, 3920,
+    4380, 4810, 5200, 5580, 6020, 6410, 6800, 7180, 7650, 8040,
+    8460, 8820, 9220, 9650, 10020, 10440, 10820, 11200,
   ];
 
   const timeline: RiotTimelineData = {
@@ -272,6 +348,13 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
               totalGold,
               xp: idx * 450,
               minionsKilled: idx * 6,
+              jungleMinionsKilled: 0,
+            },
+            '6': {
+              participantId: 6,
+              totalGold: oppTrajectory[idx],
+              xp: idx * 480,
+              minionsKilled: idx * 7,
               jungleMinionsKilled: 0,
             },
           },
