@@ -2,14 +2,22 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 · Fases S2-F0 y S2-F1 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 · Fases S2-F0, S2-F1 y S2-F2 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
   - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **65/65 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1)
+  - `npm.cmd test` → **74/74 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2)
   - `npm.cmd run build` → OK (`client/dist/` con fuentes `.woff2` locales y `server/dist/` compilados)
-- **Parche DataDragon activo:** `16.24.1` (`championFull.json` en `es_MX`, **173 campeones**: `55 curated / 118 base / 0 auto`)
+- **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json` con `from`/`into`/`baseCost`/`maxStacks`/`consumed`)
+
+## Resumen de fase S2-F2 (Calculadora de Back exacta y tono de opción)
+- **`server/src/ddragon.ts` y `liveClient.ts`:** `DDRAGON_SCHEMA_VERSION = 2` con escritura atómica de caché. `initDDragonFromDisk()` conserva `schemaVersion: 1` de cachés antiguas para forzar re-descarga sin inventar descuentos (`isDiscountDataAvailable()`). `normalizeItems` usa siempre el coste total de DataDragon, nunca `price` de `:2999`.
+- **`server/src/engines/purchaseEngine.ts`:** Motor puro con `quote()` por niveles (máx. 6 niveles, copia de inventario para no gastar dos veces un componente, duplicados por `count` y por espacio, `payNow + crédito === fullCost` verificado en los **254 ítems comprables de la Grieta**), `ownsOrUpgraded()`, `countUsedSlots()`, `canFitPurchase()`, `planTargetPurchase()` y `buildBackOptions()` (hasta 3 opciones deduplicadas: `Avanzar tu build`, `Respuesta situacional`, `Botas y visión`).
+- **`server/src/engines/adaptiveBuildEngine.ts` y `LiveCoachView.tsx`:** La Losa ahora se titula **"Opciones para tu próximo back"** con selector de opciones, precio `payNow` grande y subtítulo `"3250 en total · ya tienes 1600"` (o `"sin descuento calculado"` con caché antigua). Tono ajustado a opción (sección 2.4). `adaptiveItemOrder` muestra `payNow` y `discount`.
+
+### Puntos [VERIFICAR] pendientes en LoL real (S2-F2)
+- Comprar un componente en Herramienta de Práctica y comprobar que `payNow` coincide exactamente con la tienda oficial (8.3 #6).
 
 ## Resumen de fase S2-F1 (LCU WebSocket en tiempo real)
 - **`server/src/connectors/lcuSocket.ts`:** Cliente WAMP sobre `wss://127.0.0.1:{puerto}/` con `localHttpsAgent` (nunca `NODE_TLS_REJECT_UNAUTHORIZED`). Suscripción exclusiva a los 3 temas (`gameflow-phase`, `champ-select/v1/session`, `current-summoner`) **antes** de los GET iniciales (si llega un evento en vuelo, gana el evento). Máquina de estados `SIN_LOCKFILE → CONECTANDO → SINCRONIZANDO → EN_VIVO`, comprobación de lockfile cada 2 s, backoff `1/2/5/10 s`, reconexión si cambian puerto/contraseña y sanitización estricta (`sanitizeLcuText`) para que la contraseña jamás aparezca en logs, errores ni snapshot.
@@ -61,6 +69,5 @@
   1. `ChampionSplash.tsx`: faltaba `absolute inset-0` en el contenedor de imagen (empujaba el texto fuera del hero); corregido y verificado en Perfil, Draft, Plan y Autopsia.
   2. `historyService.ts`: en modo Demo, `getMatchAutopsy` devolvía siempre Ahri; ahora refleja la partida elegida (`Syndra 8/2/9`, `Orianna 3/6/4`, etc.) y `Anterior`/`Siguiente` funcionan.
 
-## Próximo paso sugerido: **Sprint 2 · Fase S2-F2 (Calculadora de Back exacta)**
-- Implementar `server/src/engines/purchaseEngine.ts` y `schemaVersion: 2` en `ddragon-cache.json` según la sección 4 de `SPRINT_2_SPEC.md`.
-- En `S2-F3`, añadir el selector visual rápido de tecla de Destello (`D` / `F`) en Draft y en Ajustes (preferencia del usuario: `F`).
+## Próximo paso sugerido: **Sprint 2 · Fase S2-F3 (Importación en 1 clic: Runas, Hechizos D/F y Tienda)**
+- Implementar `server/src/connectors/lcuWrite.ts` (puerta única de escritura), selector visual rápido de Destello **`D` / `F`** estilo Blitz/iTero en Draft y en Ajustes (preferencia del usuario: **`F`**), y fusión segura de sets de ítems con respaldo automático según la sección 5 de `SPRINT_2_SPEC.md`.

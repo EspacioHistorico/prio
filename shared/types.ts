@@ -308,13 +308,30 @@ export interface LiveGameState {
   events: { eventName: string; eventTime: number; details?: string }[];
 }
 
+export interface ConsumedItemRef {
+  itemId: number;
+  name: string;
+  iconUrl: string;
+}
+
 export interface RecommendedBuy {
   itemId: number;
   name: string;
-  cost: number;
+  cost: number; // precio completo
+  payNow: number;
+  discount: number;
+  consumes: ConsumedItemRef[];
   reason: string;
   iconUrl: string;
   urgent?: boolean;
+}
+
+export interface BackOption {
+  id: 'spike' | 'respuesta' | 'flexible';
+  label: string;
+  buys: RecommendedBuy[];
+  totalSpend: number; // suma de payNow
+  remainingGold: number;
 }
 
 export interface EnemyThreat {
@@ -335,6 +352,8 @@ export interface AdaptiveItemSlot {
   itemId: number;
   name: string;
   cost: number;
+  payNow: number;
+  discount: number;
   reason: string;
   status: 'owned' | 'next' | 'planned';
   pivoted?: boolean;
@@ -359,6 +378,8 @@ export interface AdaptiveBuildAdvice {
     goldNeededForSpike: number;
     spikeItemName: string;
     buildComplete: boolean;
+    discountAvailable: boolean;
+    options: BackOption[];
     urgentPivot?: string;
   };
   enemyThreats: EnemyThreat[];

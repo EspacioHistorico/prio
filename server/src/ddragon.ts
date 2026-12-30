@@ -2,16 +2,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureDataDir, getDataDir, migrateLegacyDataIfNeeded } from './config.js';
 
+export const DDRAGON_SCHEMA_VERSION = 2;
+
 export interface DDragonItemInfo {
   id: number;
   name: string;
   cost: number;
+  baseCost?: number;
   tags: string[];
   stats: Record<string, number>;
   purchasable?: boolean;
   map11?: boolean;
   from?: number[];
   into?: number[];
+  maxStacks?: number;
+  consumed?: boolean;
 }
 
 export interface DDragonChampionInfo {
@@ -28,6 +33,7 @@ export interface DDragonChampionInfo {
 }
 
 export interface DDragonCache {
+  schemaVersion?: number;
   patch: string;
   updatedAt: string;
   champions: Record<string, DDragonChampionInfo>;
@@ -43,8 +49,9 @@ const DEFAULT_PATCH = '16.24.1';
 
 const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   1001: { id: 1001, name: 'Botas', cost: 300, tags: ['Boots'], stats: {}, into: [3006, 3008, 3009, 3010, 3020, 3047, 3111, 3117, 3158] },
-  1026: { id: 1026, name: 'Vara Explosiva', cost: 850, tags: ['SpellDamage'], stats: { FlatMagicDamageMod: 45 } },
-  1029: { id: 1029, name: 'Armadura de Tela', cost: 300, tags: ['Armor'], stats: { FlatArmorMod: 15 } },
+  1026: { id: 1026, name: 'Vara Explosiva', cost: 850, baseCost: 850, tags: ['SpellDamage'], stats: { FlatMagicDamageMod: 45 } },
+  1027: { id: 1027, name: 'Cristal de Zafiro', cost: 300, baseCost: 300, tags: ['Mana'], stats: {} },
+  1029: { id: 1029, name: 'Armadura de Tela', cost: 300, baseCost: 300, tags: ['Armor'], stats: { FlatArmorMod: 15 } },
   1031: { id: 1031, name: 'Chaleco de Cadena', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 40 }, from: [1029] },
   1033: { id: 1033, name: 'Manto de Anulación de Magia', cost: 400, tags: ['SpellBlock'], stats: { FlatSpellBlockMod: 20 } },
   1036: { id: 1036, name: 'Espada Larga', cost: 350, tags: ['Damage'], stats: { FlatPhysicalDamageMod: 10 } },
@@ -57,8 +64,10 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   1057: { id: 1057, name: 'Capa de Negatrones', cost: 850, tags: ['SpellBlock'], stats: { FlatSpellBlockMod: 45 } },
   1058: { id: 1058, name: 'Vara Innecesariamente Grande', cost: 1200, tags: ['SpellDamage'], stats: { FlatMagicDamageMod: 65 } },
   1082: { id: 1082, name: 'Sello Oscuro', cost: 350, tags: ['SpellDamage'], stats: {} },
-  2055: { id: 2055, name: 'Centinela de Control', cost: 75, tags: ['Vision'], stats: {} },
-  2420: { id: 2420, name: 'Guardabrazo del Buscador', cost: 1600, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 25 }, from: [1052, 1029, 1052], into: [3157] },
+  2003: { id: 2003, name: 'Poción de Vida', cost: 50, baseCost: 50, tags: ['Consumable'], stats: {}, maxStacks: 5, consumed: true },
+  2022: { id: 2022, name: 'Mota Brillante', cost: 250, baseCost: 250, tags: ['CooldownReduction'], stats: {} },
+  2055: { id: 2055, name: 'Centinela de Control', cost: 75, baseCost: 75, tags: ['Vision'], stats: {}, maxStacks: 2, consumed: true },
+  2420: { id: 2420, name: 'Guardabrazo del Buscador', cost: 1600, baseCost: 500, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 25 }, from: [1052, 1029, 1052], into: [3157] },
   2422: { id: 2422, name: 'Calzado Ligeramente Mágico', cost: 300, tags: ['Boots'], stats: {}, into: [3006, 3008, 3009, 3020, 3047, 3111, 3117, 3158] },
   2502: { id: 2502, name: 'Desesperanza Eterna', cost: 2800, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 35, FlatSpellBlockMod: 35 } },
   2503: { id: 2503, name: 'Antorcha de Fuego Oscuro', cost: 2800, tags: ['SpellDamage', 'Mana'], stats: {} },
@@ -88,7 +97,7 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3076: { id: 3076, name: 'Chaleco de Zarzas', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 30 }, from: [1029, 1029] },
   3078: { id: 3078, name: 'Fuerza de la Trinidad', cost: 3333, tags: ['Damage', 'AttackSpeed'], stats: {} },
   3084: { id: 3084, name: 'Corazón de Acero', cost: 3000, tags: ['Health'], stats: {} },
-  3089: { id: 3089, name: 'Sombrero Mortífero de Rabadon', cost: 3500, tags: ['SpellDamage'], stats: {} },
+  3089: { id: 3089, name: 'Sombrero Mortífero de Rabadon', cost: 3500, baseCost: 1100, tags: ['SpellDamage'], stats: {}, from: [1058, 1058] },
   3091: { id: 3091, name: 'Final del Ingenio', cost: 2800, tags: ['SpellBlock', 'AttackSpeed'], stats: { FlatSpellBlockMod: 45 } },
   3100: { id: 3100, name: 'Maldición del Liche', cost: 2900, tags: ['SpellDamage'], stats: {} },
   3102: { id: 3102, name: 'Velo de la Banshee', cost: 3000, tags: ['SpellDamage', 'SpellBlock'], stats: { FlatSpellBlockMod: 40 }, from: [1033] },
@@ -99,15 +108,15 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3115: { id: 3115, name: 'Diente de Nashor', cost: 2900, tags: ['SpellDamage', 'AttackSpeed'], stats: {} },
   3116: { id: 3116, name: 'Cetro de Cristal de Rylai', cost: 2600, tags: ['SpellDamage', 'Health'], stats: {} },
   3117: { id: 3117, name: 'Botas de Movilidad', cost: 1000, tags: ['Boots'], stats: {}, from: [1001] },
-  3118: { id: 3118, name: 'Maldad', cost: 2700, tags: ['SpellDamage', 'Mana'], stats: {}, from: [3802] },
-  3123: { id: 3123, name: 'Llamado del Verdugo', cost: 800, tags: ['Damage'], stats: {} },
+  3118: { id: 3118, name: 'Maldad', cost: 2700, baseCost: 650, tags: ['SpellDamage', 'Mana'], stats: {}, from: [3802, 1026] },
+  3123: { id: 3123, name: 'Llamado del Verdugo', cost: 800, baseCost: 450, tags: ['Damage'], stats: {}, from: [1036] },
   3124: { id: 3124, name: 'Espadafuria de Guinsoo', cost: 3000, tags: ['Damage', 'SpellDamage', 'AttackSpeed'], stats: {} },
-  3134: { id: 3134, name: 'Daga Dentada', cost: 1000, tags: ['Damage'], stats: {} },
+  3134: { id: 3134, name: 'Daga Dentada', cost: 1000, baseCost: 300, tags: ['Damage'], stats: {}, from: [1036, 1036] },
   3135: { id: 3135, name: 'Báculo del Vacío', cost: 3000, tags: ['SpellDamage', 'MagicPenetration'], stats: {} },
   3137: { id: 3137, name: 'Criptoflor', cost: 2850, tags: ['SpellDamage', 'MagicPenetration'], stats: {} },
   3142: { id: 3142, name: 'Espada Fantasma de Youmuu', cost: 2800, tags: ['Damage'], stats: {} },
   3143: { id: 3143, name: 'Presagio de Randuin', cost: 2700, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 75 } },
-  3145: { id: 3145, name: 'Alternador Hextech', cost: 1100, tags: ['SpellDamage'], stats: {} },
+  3145: { id: 3145, name: 'Alternador Hextech', cost: 1100, baseCost: 300, tags: ['SpellDamage'], stats: {}, from: [1052, 1052] },
   3147: { id: 3147, name: 'Máscara Abisal', cost: 1300, tags: ['SpellDamage', 'Health'], stats: {} },
   3152: { id: 3152, name: 'Cinturón Cohete Hextech', cost: 2650, tags: ['SpellDamage', 'Health'], stats: {} },
   3153: { id: 3153, name: 'Espada del Rey Arruinado', cost: 3200, tags: ['Damage', 'LifeSteal'], stats: {} },
@@ -131,9 +140,9 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3504: { id: 3504, name: 'Incensario Ardiente', cost: 2200, tags: ['Support', 'SpellDamage'], stats: {} },
   3742: { id: 3742, name: 'Coraza del Muerto', cost: 2900, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 55 } },
   3748: { id: 3748, name: 'Hidra Titánica', cost: 3300, tags: ['Damage', 'Health'], stats: {} },
-  3802: { id: 3802, name: 'Capítulo Perdido', cost: 1200, tags: ['SpellDamage', 'Mana'], stats: {} },
+  3802: { id: 3802, name: 'Capítulo Perdido', cost: 1200, baseCost: 250, tags: ['SpellDamage', 'Mana'], stats: {}, from: [1052, 1027, 2022] },
   3814: { id: 3814, name: 'Filo de la Noche', cost: 3000, tags: ['Damage', 'Health'], stats: {} },
-  3916: { id: 3916, name: 'Orbe del Olvido', cost: 800, tags: ['SpellDamage'], stats: {} },
+  3916: { id: 3916, name: 'Orbe del Olvido', cost: 800, baseCost: 400, tags: ['SpellDamage'], stats: {}, from: [1052] },
   4401: { id: 4401, name: 'Fuerza de la Naturaleza', cost: 2800, tags: ['SpellBlock', 'Health'], stats: { FlatSpellBlockMod: 55 } },
   4628: { id: 4628, name: 'Enfoque al Horizonte', cost: 2700, tags: ['SpellDamage'], stats: {} },
   4633: { id: 4633, name: 'Creagrietas', cost: 3100, tags: ['SpellDamage', 'Health'], stats: {} },
@@ -166,6 +175,7 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
 };
 
 let cache: DDragonCache = {
+  schemaVersion: DDRAGON_SCHEMA_VERSION,
   patch: DEFAULT_PATCH,
   updatedAt: new Date(0).toISOString(),
   champions: {},
@@ -190,12 +200,14 @@ function indexChampion(target: DDragonCache, info: DDragonChampionInfo): void {
 }
 
 export function setDDragonCacheForTest(next: DDragonCache): void {
+  const version = next.schemaVersion ?? 1;
   cache = {
     ...next,
+    schemaVersion: version,
     champions: { ...next.champions },
     championsByKey: { ...next.championsByKey },
     championsById: { ...next.championsById },
-    items: { ...FALLBACK_ITEMS, ...next.items },
+    items: version >= DDRAGON_SCHEMA_VERSION ? { ...FALLBACK_ITEMS, ...next.items } : { ...next.items },
   };
 }
 
@@ -207,7 +219,9 @@ export function initDDragonFromDisk(): void {
     if (fs.existsSync(cachePath)) {
       const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as Partial<DDragonCache>;
       if (parsed && parsed.patch) {
+        const version = parsed.schemaVersion ?? 1;
         const rebuilt: DDragonCache = {
+          schemaVersion: version,
           patch: parsed.patch,
           updatedAt: parsed.updatedAt || new Date(0).toISOString(),
           champions: {},
@@ -243,6 +257,7 @@ export async function refreshDDragonCache(): Promise<string> {
     const sampleChamp = Object.values(cache.championsByKey)[0];
     const hasFullData = Boolean(sampleChamp && sampleChamp.ultimateName && sampleChamp.tags);
     if (
+      cache.schemaVersion === DDRAGON_SCHEMA_VERSION &&
       cache.patch === latest &&
       Object.keys(cache.championsByKey).length >= 170 &&
       Object.keys(cache.items).length > 100 &&
@@ -278,17 +293,20 @@ export async function refreshDDragonCache(): Promise<string> {
           string,
           {
             name: string;
-            gold?: { total?: number; purchasable?: boolean };
+            gold?: { total?: number; base?: number; purchasable?: boolean };
             maps?: Record<string, boolean>;
             tags?: string[];
             stats?: Record<string, number>;
             from?: string[];
             into?: string[];
+            stacks?: number;
+            consumed?: boolean;
           }
         >;
       };
 
       const nextCache: DDragonCache = {
+        schemaVersion: DDRAGON_SCHEMA_VERSION,
         patch: latest,
         updatedAt: new Date().toISOString(),
         champions: {},
@@ -316,23 +334,30 @@ export async function refreshDDragonCache(): Promise<string> {
 
       for (const [idStr, item] of Object.entries(itemJson.data)) {
         const idNum = Number(idStr);
+        const total = item.gold?.total ?? 0;
         nextCache.items[idNum] = {
           id: idNum,
           name: item.name,
-          cost: item.gold?.total ?? 0,
+          cost: total,
+          baseCost: item.gold?.base ?? total,
           tags: item.tags ?? [],
           stats: item.stats ?? {},
           purchasable: item.gold?.purchasable ?? true,
           map11: item.maps?.['11'] ?? false,
           from: Array.isArray(item.from) ? item.from.map(Number).filter((n) => n > 0) : [],
           into: Array.isArray(item.into) ? item.into.map(Number).filter((n) => n > 0) : [],
+          maxStacks: typeof item.stacks === 'number' && item.stacks > 0 ? item.stacks : 1,
+          consumed: Boolean(item.consumed),
         };
       }
 
       cache = nextCache;
       ensureDataDir();
-      fs.writeFileSync(getCachePath(), JSON.stringify(cache), 'utf8');
-      console.log(`[ddragon] Caché actualizada al parche ${latest} (${Object.keys(nextCache.championsByKey).length} campeones, championFull).`);
+      const cachePath = getCachePath();
+      const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(cache), 'utf8');
+      fs.renameSync(tmpPath, cachePath);
+      console.log(`[ddragon] Caché actualizada al parche ${latest} (schema v${DDRAGON_SCHEMA_VERSION}, ${Object.keys(nextCache.championsByKey).length} campeones, championFull).`);
     }
   } catch {
     console.warn(`[ddragon] Sin conexión a DataDragon, operando con parche fallback ${cache.patch}.`);
@@ -420,14 +445,35 @@ export function getItemIconUrl(itemId: number): string {
   return `https://ddragon.leagueoflegends.com/cdn/${getPatchVersion()}/img/item/${itemId}.png`;
 }
 
+export function isDiscountDataAvailable(): boolean {
+  return cache.schemaVersion === DDRAGON_SCHEMA_VERSION;
+}
+
+export function getAllDDragonItems(): DDragonItemInfo[] {
+  return Object.values(cache.items);
+}
+
 export function getItemById(itemId: number): DDragonItemInfo {
   const fromCache = cache.items[itemId];
   const fallback = FALLBACK_ITEMS[itemId];
   if (fromCache) {
+    if (cache.schemaVersion !== DDRAGON_SCHEMA_VERSION) {
+      return {
+        ...fromCache,
+        baseCost: fromCache.baseCost ?? fromCache.cost,
+        from: fromCache.from ?? [],
+        into: fromCache.into ?? [],
+        maxStacks: fromCache.maxStacks ?? 1,
+        consumed: Boolean(fromCache.consumed),
+      };
+    }
     return {
       ...fromCache,
+      baseCost: fromCache.baseCost ?? fromCache.cost,
       from: fromCache.from && fromCache.from.length > 0 ? fromCache.from : (fallback?.from ?? []),
       into: fromCache.into && fromCache.into.length > 0 ? fromCache.into : (fallback?.into ?? []),
+      maxStacks: fromCache.maxStacks ?? fallback?.maxStacks ?? 1,
+      consumed: fromCache.consumed ?? fallback?.consumed ?? false,
     };
   }
   return (
@@ -435,10 +481,13 @@ export function getItemById(itemId: number): DDragonItemInfo {
       id: itemId,
       name: `Ítem #${itemId}`,
       cost: 0,
+      baseCost: 0,
       tags: [],
       stats: {},
       from: [],
       into: [],
+      maxStacks: 1,
+      consumed: false,
     }
   );
 }

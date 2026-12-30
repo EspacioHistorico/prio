@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AdaptiveBuildAdvice, AppMode, LiveGameState } from '../../../shared/types';
 import { PrioritySlab } from './PrioritySlab';
 
@@ -21,6 +22,8 @@ export function LiveCoachView({
   mode,
   onAdjustGold,
 }: LiveCoachViewProps) {
+  const [selectedOptionId, setSelectedOptionId] = useState<'spike' | 'respuesta' | 'flexible'>('spike');
+
   if (!liveGame || !adaptiveBuild) {
     return (
       <div className="space-y-6">
@@ -50,15 +53,25 @@ export function LiveCoachView({
 
   const topThreat = enemyThreats[0];
   const otherThreats = enemyThreats.slice(1);
-  const primaryBuy = nextBack.recommendedBuys[0];
+  const options = nextBack.options || [];
+  const activeOption =
+    options.find((o) => o.id === selectedOptionId) || options[0] || null;
+  const displayedBuys = activeOption ? activeOption.buys : nextBack.recommendedBuys;
+  const primaryBuy = displayedBuys[0];
 
   return (
     <div className="space-y-6">
       {/* === POR ENCIMA DEL PLIEGUE (legible en 2 segundos, SIN splash) === */}
 
-      {/* La Losa (única): Compra, Sigue farmeando o Build completa */}
+      {/* La Losa (única): Opciones para tu próximo back o Build completa */}
       <PrioritySlab
-        label={nextBack.buildComplete ? 'Build completa' : primaryBuy ? 'Compra' : 'Siguiente paso'}
+        label={
+          nextBack.buildComplete
+            ? 'Build completa'
+            : options.length > 0
+              ? 'Opciones para tu próximo back'
+              : 'Siguiente paso'
+        }
       >
         {nextBack.buildComplete ? (
           <div>
@@ -70,30 +83,65 @@ export function LiveCoachView({
             </p>
           </div>
         ) : primaryBuy ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              {nextBack.recommendedBuys.map((buy) => (
-                <div key={buy.itemId} className="flex items-center gap-3">
-                  <img
-                    src={buy.iconUrl}
-                    alt={buy.name}
-                    className="h-12 w-12 shrink-0 rounded-[4px] bg-[#101314] object-cover"
-                  />
-                  <div>
-                    <p className="font-display text-[32px] font-bold leading-none text-[#101314] sm:text-[38px]">
-                      {buy.name}
-                      <span className="ml-2.5 text-[#4A5658] tabular-nums">{buy.cost}</span>
-                    </p>
-                    <p className="mt-0.5 text-[14px] text-[#4A5658]">{buy.reason}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {nextBack.urgentPivot && (
-              <p className="w-full text-[14px] font-semibold text-[#B4232A]">
-                {nextBack.urgentPivot}
-              </p>
+          <div className="space-y-3">
+            {options.length > 1 && (
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Opciones de compra">
+                {options.map((opt) => {
+                  const selected = activeOption?.id === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setSelectedOptionId(opt.id)}
+                      className={`min-h-[34px] rounded-[4px] border px-3 text-[13px] font-semibold tabular-nums transition ${
+                        selected
+                          ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
+                          : 'border-[#4A5658]/50 bg-transparent text-[#101314] hover:border-[#101314]'
+                      }`}
+                    >
+                      {opt.label} · {opt.totalSpend}
+                    </button>
+                  );
+                })}
+              </div>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                {displayedBuys.map((buy) => (
+                  <div key={buy.itemId} className="flex items-center gap-3">
+                    <img
+                      src={buy.iconUrl}
+                      alt={buy.name}
+                      className="h-12 w-12 shrink-0 rounded-[4px] bg-[#101314] object-cover"
+                    />
+                    <div>
+                      <p className="font-display text-[32px] font-bold leading-none text-[#101314] sm:text-[38px]">
+                        {buy.name}
+                        <span className="ml-2.5 text-[#4A5658] tabular-nums">{buy.payNow}</span>
+                      </p>
+                      {buy.discount > 0 ? (
+                        <p className="mt-0.5 text-[13px] font-medium text-[#101314] tabular-nums">
+                          {buy.cost} en total · ya tienes {buy.discount}
+                        </p>
+                      ) : !nextBack.discountAvailable ? (
+                        <p className="mt-0.5 text-[13px] text-[#4A5658]">
+                          sin descuento calculado
+                        </p>
+                      ) : null}
+                      <p className="mt-0.5 text-[14px] text-[#4A5658]">{buy.reason}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {nextBack.urgentPivot && (
+                <p className="w-full text-[14px] font-semibold text-[#B4232A]">
+                  {nextBack.urgentPivot}
+                </p>
+              )}
+            </div>
           </div>
         ) : (
           <div>
@@ -346,7 +394,11 @@ export function LiveCoachView({
                     <p className="truncate text-[13px] text-[#9BA8A8]">{slot.reason}</p>
                   </div>
                   <span className="shrink-0 text-[13px] text-[#9BA8A8] tabular-nums">
-                    {slot.status === 'owned' ? 'Comprado' : `${slot.cost}`}
+                    {slot.status === 'owned'
+                      ? 'Comprado'
+                      : slot.discount > 0
+                        ? `${slot.payNow} (${slot.cost})`
+                        : `${slot.payNow}`}
                   </span>
                 </li>
               ))}

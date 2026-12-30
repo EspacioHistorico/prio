@@ -78,13 +78,14 @@ function fetchAllGameData(): Promise<RawAllGameData> {
   });
 }
 
-function normalizeItems(items: RawLiveItem[]): LiveItem[] {
+export function normalizeItems(items: RawLiveItem[]): LiveItem[] {
   return (items || []).map((i) => {
     const info = getItemById(i.itemID);
     return {
       itemId: i.itemID,
       name: i.displayName || info.name,
-      cost: i.price || info.cost,
+      // Usar siempre coste total de DataDragon (no price de :2999)
+      cost: info.cost > 0 ? info.cost : i.price,
       count: i.count,
       slot: typeof i.slot === 'number' ? i.slot : undefined,
       iconUrl: getItemIconUrl(i.itemID),
