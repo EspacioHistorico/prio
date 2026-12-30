@@ -300,7 +300,25 @@ export class HistoryService {
     if (params.mode === 'simulator') {
       const simList = buildSimulatedHistory(params.config);
       const found = simList.find((m) => m.gameId === cleanId) || simList[0];
-      return { match: found, autopsy: buildSimulatedAutopsy(params.config) };
+      const base = buildSimulatedAutopsy(params.config);
+      return {
+        match: found,
+        autopsy: {
+          ...base,
+          matchId: found.gameId,
+          championKey: found.championKey,
+          championName: found.championName,
+          championIconUrl: found.championIconUrl,
+          queueGroup: found.queueGroup,
+          playedAt: found.playedAt,
+          role: found.role,
+          result: found.result,
+          durationSec: found.durationSec,
+          kda: `${found.kills}/${found.deaths}/${found.assists}`,
+          cs: found.cs,
+          csPerMin: found.csPerMin,
+        },
+      };
     }
 
     const match = this.currentMatches.find((m) => canonicalGameId(m.gameId) === cleanId);

@@ -1,5 +1,5 @@
-import { AlertTriangle, Coins, Flame, Plus, Radio, RotateCcw, ShieldAlert, Target } from 'lucide-react';
 import type { AdaptiveBuildAdvice, AppMode, LiveGameState } from '../../../shared/types';
+import { PrioritySlab } from './PrioritySlab';
 
 interface LiveCoachViewProps {
   liveGame: LiveGameState | null;
@@ -23,307 +23,323 @@ export function LiveCoachView({
 }: LiveCoachViewProps) {
   if (!liveGame || !adaptiveBuild) {
     return (
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-8 text-center">
-        <Radio className="mx-auto mb-3 h-10 w-10 text-slate-600" />
-        <h2 className="text-lg font-bold text-white">Esperando partida en vivo (Puerto 2999)</h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-slate-400">
-          Entra a una partida real o a la <strong className="text-white">Herramienta de Práctica</strong> en LoL para ver tu Calculadora de Próximo Back en tiempo real.
-        </p>
+      <div className="space-y-6">
+        <PrioritySlab label="En vivo">
+          <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+            Esperando partida en vivo
+          </h2>
+          <p className="mt-2 text-[15px] text-[#4A5658]">
+            Entra a una partida o a la Herramienta de Práctica en LoL. Prio leerá tu oro e ítems reales cada 2.5 segundos.
+          </p>
+        </PrioritySlab>
       </div>
     );
   }
 
-  const { nextBack, enemyThreats, enemyDamageSplit, antiHealNeeded, antiHealReason, penetrationNeeded, penetrationReason, adaptiveItemOrder, activeMissionProgress } = adaptiveBuild;
+  const {
+    nextBack,
+    enemyThreats,
+    enemyDamageSplit,
+    antiHealNeeded,
+    antiHealReason,
+    penetrationNeeded,
+    penetrationReason,
+    adaptiveItemOrder,
+    activeMissionProgress,
+  } = adaptiveBuild;
+
+  const topThreat = enemyThreats[0];
+  const otherThreats = enemyThreats.slice(1);
+  const primaryBuy = nextBack.recommendedBuys[0];
 
   return (
-    <div className="space-y-5">
-      {/* Barra de estado en partida */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1F2937] bg-[#111827] px-4 py-3">
-        <div className="flex items-center gap-3">
-          {liveGame.activePlayer.iconUrl && (
-            <img
-              src={liveGame.activePlayer.iconUrl}
-              alt={liveGame.activePlayer.championName}
-              className="h-10 w-10 rounded-lg border border-[#0AC8B9]/60 object-cover"
-            />
-          )}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">{liveGame.activePlayer.championName}</span>
-              <span className="rounded bg-[#090D16] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 tabular-nums">
-                Nv {liveGame.activePlayer.level}
-              </span>
-              <span className="text-xs text-slate-400 tabular-nums">
-                {liveGame.activePlayer.kills}/{liveGame.activePlayer.deaths}/{liveGame.activePlayer.assists}
-              </span>
-              <span className="text-xs text-[#0AC8B9] tabular-nums">
-                {liveGame.activePlayer.cs} CS ({liveGame.activePlayer.csPerMin}/m)
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 tabular-nums">
-              Minuto {formatClock(liveGame.gameTime)} · {mode === 'simulator' ? 'Escenario Interactivo' : 'Riot Live Client Data :2999'}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-6">
+      {/* === POR ENCIMA DEL PLIEGUE (legible en 2 segundos, SIN splash) === */}
 
-        {/* Controles rápidos de oro SOLO en simulador */}
-        {mode === 'simulator' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-[#C8AA6E]">Probar Próximo Back:</span>
-            <button
-              onClick={() => onAdjustGold({ delta: 300 })}
-              className="inline-flex items-center gap-1 rounded-md border border-[#C8AA6E]/40 bg-[#C8AA6E]/10 px-2.5 py-1 text-xs font-semibold text-[#C8AA6E] transition hover:bg-[#C8AA6E]/20"
-            >
-              <Plus className="h-3 w-3" /> 300g
-            </button>
-            <button
-              onClick={() => onAdjustGold({ delta: 800 })}
-              className="inline-flex items-center gap-1 rounded-md border border-[#C8AA6E]/40 bg-[#C8AA6E]/10 px-2.5 py-1 text-xs font-semibold text-[#C8AA6E] transition hover:bg-[#C8AA6E]/20"
-            >
-              <Plus className="h-3 w-3" /> 800g
-            </button>
-            <button
-              onClick={() => onAdjustGold({ gold: 1350 })}
-              className="inline-flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#090D16] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:text-white"
-            >
-              <RotateCcw className="h-3 w-3" /> 1350g
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* HERO: PRÓXIMO BACK */}
-      <div className="rounded-2xl border border-[#C8AA6E]/50 bg-gradient-to-br from-[#161D2D] via-[#111827] to-[#0E1624] p-5 shadow-xl shadow-black/30">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#C8AA6E]">
-              <Coins className="h-4 w-4" />
-              Calculadora de Próximo Back
-            </span>
-            <h2 className="mt-1 text-2xl font-black text-white tabular-nums">
-              Tienes <span className="text-[#C8AA6E]">{nextBack.currentGold.toLocaleString()}g</span> en bolsillo
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
-              {nextBack.goldNeededForSpike > 0
-                ? `Te faltan ${nextBack.goldNeededForSpike}g para completar ${nextBack.spikeItemName}.`
-                : `¡Ya te alcanza para completar ${nextBack.spikeItemName}!`}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#1F2937] bg-[#090D16]/70 px-4 py-2.5 text-right tabular-nums">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              Gasto sugerido / Sobra
-            </div>
-            <div className="text-base font-extrabold text-white">
-              <span className="text-[#0AC8B9]">{nextBack.totalSpend}g</span>{' '}
-              <span className="text-slate-600">/</span>{' '}
-              <span className="text-slate-300">{nextBack.remainingGold}g</span>
-            </div>
-          </div>
-        </div>
-
-        {nextBack.urgentPivot && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-100">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-            <div>
-              <strong className="font-bold text-red-300">Pivote urgente detectado: </strong>
-              {nextBack.urgentPivot}
-            </div>
-          </div>
-        )}
-
-        {/* Ítems a comprar AHORA MISMO */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {nextBack.recommendedBuys.length === 0 ? (
-            <div className="col-span-full rounded-xl border border-[#1F2937] bg-[#090D16]/60 p-4 text-xs text-slate-400">
-              Aún tienes poco oro para un componente óptimo. Quédate en línea por una oleada más si es seguro.
-            </div>
-          ) : (
-            nextBack.recommendedBuys.map((buy) => (
-              <div
-                key={buy.itemId}
-                className={`flex items-center gap-3 rounded-xl border p-3 ${
-                  buy.urgent
-                    ? 'border-[#C8AA6E]/60 bg-[#C8AA6E]/10'
-                    : 'border-[#1F2937] bg-[#090D16]/70'
-                }`}
-              >
-                <img
-                  src={buy.iconUrl}
-                  alt={buy.name}
-                  className="h-12 w-12 rounded-lg border border-[#1F2937] bg-[#090D16] object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-bold text-white">{buy.name}</p>
-                    <span className="shrink-0 text-xs font-bold text-[#C8AA6E] tabular-nums">
-                      {buy.cost}g
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-300">{buy.reason}</p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* Grid inferior: Radar de amenazas + Orden Adaptativo + Misión */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Radar de Amenazas */}
-        <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:col-span-2">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-400">
-              <Flame className="h-4 w-4" /> Radar de Amenazas Enemigas
-            </h3>
-            <div className="flex items-center gap-3 text-[11px] font-bold tabular-nums">
-              <span className="text-amber-400">AD {enemyDamageSplit.ad}%</span>
-              <span className="text-sky-400">AP {enemyDamageSplit.ap}%</span>
-            </div>
-          </div>
-
-          <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-[#090D16]">
-            <div className="bg-amber-500 transition-all" style={{ width: `${enemyDamageSplit.ad}%` }} />
-            <div className="bg-sky-400 transition-all" style={{ width: `${enemyDamageSplit.ap}%` }} />
-          </div>
-
-          {(antiHealNeeded || penetrationNeeded) && (
-            <div className="mb-3 grid gap-2 sm:grid-cols-2">
-              {antiHealNeeded && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-100">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span><strong>Cortacuras necesario:</strong> {antiHealReason}</span>
-                </div>
-              )}
-              {penetrationNeeded && (
-                <div className="flex items-start gap-2 rounded-lg border border-sky-500/40 bg-sky-500/10 p-2.5 text-[11px] text-sky-100">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span><strong>Penetración:</strong> {penetrationReason}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            {enemyThreats.map((t) => (
-              <div
-                key={t.championName}
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
-                  t.threatLevel === 'EXTREMA'
-                    ? 'border-red-500/40 bg-red-500/10'
-                    : 'border-[#1F2937] bg-[#090D16]/60'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
+      {/* La Losa (única): Compra o Sigue farmeando */}
+      <PrioritySlab label={primaryBuy ? 'Compra' : 'Siguiente paso'}>
+        {primaryBuy ? (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              {nextBack.recommendedBuys.map((buy) => (
+                <div key={buy.itemId} className="flex items-center gap-3">
                   <img
-                    src={t.iconUrl}
-                    alt={t.championName}
-                    className="h-9 w-9 rounded-md border border-[#1F2937] object-cover"
+                    src={buy.iconUrl}
+                    alt={buy.name}
+                    className="h-12 w-12 shrink-0 rounded-[4px] bg-[#101314] object-cover"
                   />
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">{t.championName}</span>
-                      <span className="text-[11px] text-slate-400 tabular-nums">{t.kda}</span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
-                          t.threatLevel === 'EXTREMA'
-                            ? 'bg-red-500 text-white'
-                            : t.threatLevel === 'ALTA'
-                              ? 'bg-amber-500/20 text-amber-300'
-                              : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {t.threatLevel}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400">{t.reason}</p>
+                    <p className="font-display text-[32px] font-bold leading-none text-[#101314] sm:text-[38px]">
+                      {buy.name}
+                      <span className="ml-2.5 text-[#4A5658] tabular-nums">{buy.cost}</span>
+                    </p>
+                    <p className="mt-0.5 text-[14px] text-[#4A5658]">{buy.reason}</p>
                   </div>
                 </div>
+              ))}
+            </div>
+            {nextBack.urgentPivot && (
+              <p className="w-full text-[14px] font-semibold text-[#B4232A]">
+                {nextBack.urgentPivot}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div>
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[40px]">
+              Sigue farmeando: te faltan {nextBack.goldNeededForSpike.toLocaleString('es-ES')} de oro para {nextBack.spikeItemName}
+            </h2>
+          </div>
+        )}
+      </PrioritySlab>
 
-                <div className="flex items-center gap-1">
-                  {t.keyItems.map((it, idx) => (
-                    <img
-                      key={`${it.itemId}-${idx}`}
-                      src={it.iconUrl}
-                      alt={it.name}
-                      title={it.name}
-                      className="h-7 w-7 rounded border border-[#1F2937] bg-[#090D16] object-cover"
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
+      {/* Oro gigante + Daño enemigo AD/AP + Mayor amenaza */}
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2C3437] pb-4">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums">
+            <span className="font-display text-[56px] font-bold leading-none text-[#E9B949] md:text-[72px]">
+              {nextBack.currentGold.toLocaleString('es-ES')} oro
+            </span>
+            <span className="text-[15px] text-[#9BA8A8]">
+              {nextBack.goldNeededForSpike > 0
+                ? `faltan ${nextBack.goldNeededForSpike.toLocaleString('es-ES')} para ${nextBack.spikeItemName}`
+                : `te alcanza para ${nextBack.spikeItemName}`}
+            </span>
+          </div>
+
+          {mode === 'simulator' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onAdjustGold({ delta: 300 })}
+                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+              >
+                +300 oro
+              </button>
+              <button
+                type="button"
+                onClick={() => onAdjustGold({ delta: 800 })}
+                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+              >
+                +800 oro
+              </button>
+              <button
+                type="button"
+                onClick={() => onAdjustGold({ gold: 1350 })}
+                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+              >
+                1350
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Barra de daño enemigo */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-[14px] font-semibold tabular-nums">
+            <span>
+              <span className="text-[#F0803C]">AD {enemyDamageSplit.ad}%</span>
+              <span className="mx-2 text-[#4A5658]">/</span>
+              <span className="text-[#6AA8F7]">AP {enemyDamageSplit.ap}%</span>
+            </span>
+            <span className="text-[13px] font-normal text-[#9BA8A8]">
+              {liveGame.activePlayer.championName} · Nv {liveGame.activePlayer.level} ·{' '}
+              {liveGame.activePlayer.cs} CS ({liveGame.activePlayer.csPerMin}/min) · {formatClock(liveGame.gameTime)}
+            </span>
+          </div>
+          <div className="flex h-3 overflow-hidden bg-[#181D1F]">
+            <div className="bg-[#F0803C]" style={{ width: `${enemyDamageSplit.ad}%` }} />
+            <div className="bg-[#6AA8F7]" style={{ width: `${enemyDamageSplit.ap}%` }} />
           </div>
         </div>
 
-        {/* Columna derecha: Misión Activa + Orden Adaptativo */}
-        <div className="space-y-4">
-          {/* Progreso de 1 Misión */}
-          <div
-            className={`rounded-xl border p-4 ${
-              activeMissionProgress.onTrack
-                ? 'border-emerald-500/40 bg-emerald-500/5'
-                : 'border-amber-500/40 bg-amber-500/5'
-            }`}
-          >
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0AC8B9]">
-              <Target className="h-4 w-4" /> Tu 1 Misión en Vivo
+        {/* Mayor amenaza */}
+        {topThreat && (
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2C3437] pb-4">
+            <div className="flex items-center gap-3">
+              <img
+                src={topThreat.iconUrl}
+                alt={topThreat.championName}
+                className="h-11 w-11 shrink-0 rounded-[4px] object-cover"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
+                  <span className="text-[18px] font-semibold text-[#E9EEEC]">
+                    {topThreat.championName}
+                  </span>
+                  <span className="text-[15px] text-[#9BA8A8]">{topThreat.kda}</span>
+                  <span
+                    className={`text-[13px] font-bold ${
+                      topThreat.threatLevel === 'EXTREMA'
+                        ? 'text-[#F0646A]'
+                        : topThreat.threatLevel === 'ALTA'
+                          ? 'text-[#F0803C]'
+                          : 'text-[#9BA8A8]'
+                    }`}
+                  >
+                    {topThreat.threatLevel}
+                  </span>
+                  <span
+                    className={`text-[13px] font-semibold ${
+                      topThreat.damageType === 'AP'
+                        ? 'text-[#6AA8F7]'
+                        : topThreat.damageType === 'AD'
+                          ? 'text-[#F0803C]'
+                          : 'text-[#9BA8A8]'
+                    }`}
+                  >
+                    {topThreat.damageType}
+                  </span>
+                </div>
+                <p className="text-[13px] text-[#9BA8A8]">{topThreat.reason}</p>
+              </div>
             </div>
-            <p className="mt-1.5 text-sm font-bold text-white">{activeMissionProgress.title}</p>
-            <div className="mt-2 flex items-baseline justify-between tabular-nums">
-              <span className={`text-2xl font-black ${activeMissionProgress.onTrack ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {activeMissionProgress.current}
-                <span className="ml-1 text-xs font-medium text-slate-400">
-                  / {activeMissionProgress.target} {activeMissionProgress.unit}
-                </span>
+
+            <div className="flex items-center gap-1.5">
+              {topThreat.keyItems.map((it, idx) => (
+                <img
+                  key={`${it.itemId}-${idx}`}
+                  src={it.iconUrl}
+                  alt={it.name}
+                  title={it.name}
+                  className="h-8 w-8 rounded-[4px] bg-[#181D1F] object-cover"
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* === DEBAJO DEL PLIEGUE === */}
+      <div className="grid gap-10 pt-2 lg:grid-cols-12">
+        <section className="space-y-4 lg:col-span-7" aria-label="Otras amenazas y alertas">
+          {(antiHealNeeded || penetrationNeeded) && (
+            <div className="space-y-2">
+              {antiHealNeeded && (
+                <p className="border-l-2 border-[#E9B949] pl-3 text-[14px] text-[#E9EEEC]">
+                  <strong>Cortacuras:</strong> {antiHealReason}
+                </p>
+              )}
+              {penetrationNeeded && (
+                <p className="border-l-2 border-[#6AA8F7] pl-3 text-[14px] text-[#E9EEEC]">
+                  <strong>Penetración:</strong> {penetrationReason}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div>
+            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+              Resto del equipo enemigo
+            </h3>
+            <ul className="divide-y divide-[#2C3437]">
+              {otherThreats.map((t) => (
+                <li
+                  key={t.championName}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={t.iconUrl}
+                      alt={t.championName}
+                      className="h-9 w-9 rounded-[4px] object-cover"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="text-[15px] font-semibold text-[#E9EEEC]">
+                          {t.championName}
+                        </span>
+                        <span className="text-[14px] text-[#9BA8A8]">{t.kda}</span>
+                        <span
+                          className={`text-[13px] font-medium ${
+                            t.damageType === 'AP'
+                              ? 'text-[#6AA8F7]'
+                              : t.damageType === 'AD'
+                                ? 'text-[#F0803C]'
+                                : 'text-[#9BA8A8]'
+                          }`}
+                        >
+                          {t.damageType}
+                        </span>
+                      </div>
+                      <p className="text-[13px] text-[#9BA8A8]">{t.reason}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {t.keyItems.map((it, idx) => (
+                      <img
+                        key={`${it.itemId}-${idx}`}
+                        src={it.iconUrl}
+                        alt={it.name}
+                        title={it.name}
+                        className="h-7 w-7 rounded-[4px] bg-[#181D1F] object-cover"
+                      />
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="space-y-6 lg:col-span-5" aria-label="Ruta de ítems y misión">
+          <div>
+            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+              Tu misión en vivo
+            </h3>
+            <p className="text-[15px] font-semibold text-[#E9EEEC]">
+              {activeMissionProgress.title}
+            </p>
+            <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
+              <span
+                className={`font-display text-[36px] font-bold leading-none ${
+                  activeMissionProgress.onTrack ? 'text-[#58BD90]' : 'text-[#F0646A]'
+                }`}
+              >
+                {activeMissionProgress.current} / {activeMissionProgress.target}
               </span>
-              <span className="text-[11px] font-semibold text-slate-300">
+              <span className="text-[13px] text-[#9BA8A8]">
                 {activeMissionProgress.statusText}
               </span>
             </div>
           </div>
 
-          {/* Orden adaptativo de 6 ítems */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
-            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#C8AA6E]">
-              Ruta Adaptativa de Ítems
+          <div>
+            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+              Ruta adaptativa
             </h3>
-            <div className="space-y-2">
+            <ul className="divide-y divide-[#2C3437]">
               {adaptiveItemOrder.map((slot) => (
-                <div
+                <li
                   key={slot.slot}
-                  className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
-                    slot.status === 'owned'
-                      ? 'border-emerald-500/30 bg-emerald-500/5 opacity-80'
-                      : slot.status === 'next'
-                        ? 'border-[#0AC8B9]/60 bg-[#0AC8B9]/10'
-                        : 'border-[#1F2937] bg-[#090D16]/60'
+                  className={`flex items-center gap-3 py-2 ${
+                    slot.status === 'owned' ? 'opacity-60' : ''
                   }`}
                 >
                   <img
                     src={slot.iconUrl}
                     alt={slot.name}
-                    className="h-8 w-8 rounded border border-[#1F2937] object-cover"
+                    className="h-9 w-9 shrink-0 rounded-[4px] bg-[#181D1F] object-cover"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-bold text-white">{slot.name}</p>
+                    <p className="truncate text-[15px] font-semibold text-[#E9EEEC]">
+                      {slot.name}
                       {slot.pivoted && (
-                        <span className="rounded bg-[#C8AA6E]/20 px-1 py-0.5 text-[9px] font-bold text-[#C8AA6E]">
-                          PIVOTE
+                        <span className="ml-2 text-[13px] font-normal text-[#E9B949]">
+                          pivote
                         </span>
                       )}
-                    </div>
-                    <p className="truncate text-[10px] text-slate-400">{slot.reason}</p>
+                    </p>
+                    <p className="truncate text-[13px] text-[#9BA8A8]">{slot.reason}</p>
                   </div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400">
-                    {slot.status === 'owned' ? '✓' : slot.status === 'next' ? 'SIG' : `${slot.cost}g`}
+                  <span className="shrink-0 text-[13px] text-[#9BA8A8] tabular-nums">
+                    {slot.status === 'owned' ? 'Comprado' : `${slot.cost}`}
                   </span>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

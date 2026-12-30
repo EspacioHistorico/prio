@@ -1,4 +1,4 @@
-import { Radio, Settings, ShieldCheck, Sparkles, Wifi, WifiOff } from 'lucide-react';
+import { Settings, ShieldCheck } from 'lucide-react';
 import type { AppMode, ConnectionStatus } from '../../../shared/types';
 
 interface StatusBarProps {
@@ -21,129 +21,110 @@ export function StatusBar({
   onOpenSettings,
 }: StatusBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[#1F2937] bg-[#090D16]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <header className="sticky top-0 z-30 border-b border-[#2C3437] bg-[#101314]">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         {/* Marca */}
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C8AA6E]/40 bg-gradient-to-br from-[#C8AA6E]/20 to-[#0AC8B9]/20 shadow-sm shadow-[#0AC8B9]/10">
-            <span className="text-lg font-black tracking-tighter text-[#C8AA6E]">P</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold tracking-tight text-white">PRIO</h1>
-              <span className="rounded border border-[#1F2937] bg-[#111827] px-1.5 py-0.5 text-[10px] font-semibold text-[#C8AA6E] tabular-nums">
-                Parche {connection.patchVersion}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              100% APIs oficiales · Cero bloatware
-            </p>
-          </div>
+          <span className="font-display text-[28px] font-bold leading-none tracking-tight text-[#E9EEEC]">
+            Prio
+          </span>
+          <span className="text-[13px] text-[#9BA8A8] tabular-nums">
+            Parche {connection.patchVersion}
+          </span>
         </div>
 
-        {/* Estado de conexiones */}
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
-              connection.lcuConnected
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                : 'border-[#1F2937] bg-[#111827] text-slate-400'
-            }`}
-            title="Cliente de League of Legends (LCU API)"
-          >
+        {/* Estado técnico compacto */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#9BA8A8]">
+          <span className="inline-flex items-center gap-1.5">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                connection.lcuConnected ? 'bg-emerald-400' : 'bg-slate-500'
+              className={`h-2 w-2 rounded-full ${
+                connection.lcuConnected ? 'bg-[#58BD90]' : 'bg-[#4A5658]'
               }`}
             />
-            {connection.lcuConnected
-              ? connection.summonerDisplay
-                ? `LCU · ${connection.summonerDisplay}`
-                : 'LCU Conectado'
-              : 'LCU Cerrado'}
+            <span className={connection.lcuConnected ? 'text-[#E9EEEC]' : 'text-[#9BA8A8]'}>
+              {connection.lcuConnected
+                ? connection.summonerDisplay
+                  ? connection.summonerDisplay
+                  : 'LoL conectado'
+                : 'LoL cerrado'}
+            </span>
           </span>
 
-          {connection.lcuConnected && connection.rankedSummary && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#C8AA6E]/35 bg-[#C8AA6E]/10 px-2.5 py-1 font-semibold text-[#C8AA6E]">
-              {connection.rankedSummary}
+          {connection.liveClientConnected && (
+            <span className="inline-flex items-center gap-1.5 text-[#58BD90]">
+              <span className="h-2 w-2 rounded-full bg-[#58BD90]" />
+              En vivo
             </span>
           )}
 
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
-              connection.liveClientConnected
-                ? 'border-[#0AC8B9]/40 bg-[#0AC8B9]/10 text-[#0AC8B9]'
-                : 'border-[#1F2937] bg-[#111827] text-slate-400'
-            }`}
-            title="Partida en vivo (Live Client Data API :2999)"
-          >
-            <Radio className="h-3 w-3" />
-            En Vivo :2999 {connection.liveClientConnected ? 'Activo' : 'Espera'}
-          </span>
-
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
-              connection.riotApiConfigured
-                ? 'border-[#C8AA6E]/30 bg-[#C8AA6E]/10 text-[#C8AA6E]'
-                : 'border-[#1F2937] bg-[#111827] text-slate-400'
-            }`}
-          >
-            Riot API {connection.riotApiConfigured ? 'OK' : 'Opcional'}
-          </span>
-
-          <span className="hidden items-center gap-1 text-slate-500 sm:inline-flex">
-            {wsConnected ? <Wifi className="h-3.5 w-3.5 text-emerald-400" /> : <WifiOff className="h-3.5 w-3.5 text-red-400" />}
-          </span>
+          {!wsConnected && (
+            <span className="text-[#F0646A]">Reconectando</span>
+          )}
         </div>
 
-        {/* Controles rápidos */}
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-[#1F2937] bg-[#111827] p-0.5">
+        {/* Controles */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex rounded-[4px] border border-[#2C3437] bg-[#181D1F] p-0.5"
+            role="group"
+            aria-label="Modo de datos"
+          >
             <button
+              type="button"
               onClick={() => onToggleMode('live')}
-              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              className={`min-h-[34px] rounded-[3px] px-3 text-[13px] font-semibold transition ${
                 mode === 'live'
-                  ? 'bg-[#0AC8B9] text-[#090D16] shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#E9EEEC] text-[#101314]'
+                  : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
               }`}
             >
-              LIVE LoL
+              En vivo
             </button>
             <button
+              type="button"
               onClick={() => onToggleMode('simulator')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              className={`min-h-[34px] rounded-[3px] px-3 text-[13px] font-semibold transition ${
                 mode === 'simulator'
-                  ? 'bg-[#C8AA6E] text-[#090D16] shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#E9EEEC] text-[#101314]'
+                  : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
               }`}
             >
-              <Sparkles className="h-3 w-3" />
-              Simulador
+              Demo
             </button>
           </div>
 
           <button
+            type="button"
             onClick={onToggleZen}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+            aria-pressed={zenMode}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-3 text-[13px] font-semibold transition ${
               zenMode
-                ? 'border-[#0AC8B9]/50 bg-[#0AC8B9]/15 text-[#0AC8B9]'
-                : 'border-[#1F2937] bg-[#111827] text-slate-400 hover:text-white'
+                ? 'border-[#E9EEEC] bg-[#181D1F] text-[#E9EEEC]'
+                : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
             }`}
-            title="Oculta winrates negativos y rachas malas de aliados para cuidar tu mental"
+            title="Oculta récords negativos para cuidar tu mental"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-4 w-4" />
             Modo Zen {zenMode ? 'ON' : 'OFF'}
           </button>
 
           <button
+            type="button"
             onClick={onOpenSettings}
-            className="inline-flex items-center justify-center rounded-lg border border-[#1F2937] bg-[#111827] p-1.5 text-slate-300 transition hover:border-[#C8AA6E]/50 hover:text-white"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[4px] border border-[#2C3437] bg-[#101314] text-[#9BA8A8] transition hover:border-[#9BA8A8] hover:text-[#E9EEEC]"
             aria-label="Abrir ajustes"
           >
             <Settings className="h-4 w-4" />
           </button>
         </div>
       </div>
+
+      {/* Franja fija en modo Demo */}
+      {mode === 'simulator' && (
+        <div className="border-t border-[#2C3437] bg-[#181D1F] px-4 py-1.5 text-center text-[13px] font-medium text-[#E9EEEC]">
+          Demo: estos datos no son tuyos
+        </div>
+      )}
     </header>
   );
 }

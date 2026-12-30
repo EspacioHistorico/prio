@@ -52,11 +52,8 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
         targetElo,
         championPool: pool,
       };
-      if (clearKey) {
-        payload.clearRiotApiKey = true;
-      } else if (riotApiKey.trim()) {
-        payload.riotApiKey = riotApiKey.trim();
-      }
+      if (clearKey) payload.clearRiotApiKey = true;
+      else if (riotApiKey.trim()) payload.riotApiKey = riotApiKey.trim();
       await onSave(payload);
       onClose();
     } finally {
@@ -65,36 +62,43 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#1F2937] bg-[#111827] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#1F2937] px-5 py-4">
-          <h2 className="text-base font-extrabold text-white">Ajustes de Prio</h2>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ajustes de Prio"
+    >
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto border border-[#2C3437] bg-[#181D1F]">
+        <div className="flex items-center justify-between border-b border-[#2C3437] px-5 py-4">
+          <h2 className="text-[18px] font-semibold text-[#E9EEEC]">Ajustes de Prio</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-[#1F2937] hover:text-white"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[4px] border border-[#2C3437] text-[#9BA8A8] hover:text-[#E9EEEC]"
+            aria-label="Cerrar ajustes"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5 text-xs">
+        <div className="space-y-4 p-5 text-[14px]">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block font-semibold text-slate-300">Riot ID (Nombre#TAG)</span>
+              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Riot ID (Nombre#TAG)</span>
               <input
                 value={summonerName}
                 onChange={(e) => setSummonerName(e.target.value)}
                 placeholder="TuNick#LAS"
-                className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-semibold text-slate-300">Región</span>
+              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Región</span>
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value as RiotRegion)}
-                className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
               >
                 {REGIONS.map((r) => (
                   <option key={r} value={r}>
@@ -105,11 +109,11 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-semibold text-slate-300">Rol Principal</span>
+              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Rol principal</span>
               <select
                 value={primaryRole}
                 onChange={(e) => setPrimaryRole(e.target.value as Role)}
-                className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
               >
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -120,11 +124,11 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-semibold text-slate-300">Elo Objetivo (Curva de Oro)</span>
+              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Elo de referencia</span>
               <select
                 value={targetElo}
                 onChange={(e) => setTargetElo(e.target.value)}
-                className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
               >
                 {ELOS.map((e) => (
                   <option key={e} value={e}>
@@ -137,8 +141,8 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
 
           <div className="block">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-300">
-                Riot API Key (Opcional — solo para Autopsia post-partida real)
+              <span className="text-[13px] text-[#9BA8A8]">
+                Riot API Key (opcional, para completar hasta 20 partidas)
               </span>
               {config.riotApiKeySet && !clearKey && (
                 <button
@@ -147,7 +151,7 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                     setClearKey(true);
                     setRiotApiKey('');
                   }}
-                  className="text-[11px] font-semibold text-red-400 hover:text-red-300"
+                  className="text-[13px] font-semibold text-[#F0646A] hover:underline"
                 >
                   Borrar clave
                 </button>
@@ -165,45 +169,40 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                   ? 'Clave guardada (deja vacío para conservar)'
                   : 'RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
               }
-              className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+              className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
             />
             {clearKey && (
-              <span className="mt-1 block text-[11px] text-amber-300">
-                Se borrará tu clave al guardar ajustes.
-              </span>
+              <p className="mt-1 text-[13px] text-[#E9B949]">
+                Se borrará tu clave al guardar.
+              </p>
             )}
-            <span className="mt-1 block text-[11px] text-slate-400">
-              Gratis en <span className="text-[#C8AA6E]">developer.riotgames.com</span>. Las keys de desarrollo duran 24h y nunca salen de tu PC.
-            </span>
           </div>
 
           <label className="block">
-            <span className="mb-1 block font-semibold text-slate-300">Carpeta de instalación de LoL</span>
+            <span className="mb-1 block text-[13px] text-[#9BA8A8]">Carpeta de instalación de LoL</span>
             <input
               value={lolInstallPath}
               onChange={(e) => setLolInstallPath(e.target.value)}
-              className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+              className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
             />
           </label>
 
-          {/* Editor de Champion Pool */}
           <div>
-            <span className="mb-1.5 block font-semibold text-slate-300">
-              Tu Champion Pool (el Draft Engine priorizará estos campeones)
-            </span>
-            <div className="mb-2 flex flex-wrap gap-1.5">
+            <span className="mb-1.5 block text-[13px] text-[#9BA8A8]">Tu champion pool</span>
+            <div className="mb-2 flex flex-wrap gap-2">
               {pool.map((c) => (
                 <span
                   key={c}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#C8AA6E]/40 bg-[#C8AA6E]/10 px-2.5 py-1 font-semibold text-[#C8AA6E]"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 text-[13px] text-[#E9EEEC]"
                 >
                   {c}
                   <button
+                    type="button"
                     onClick={() => removeChamp(c)}
-                    className="text-[#C8AA6E]/70 hover:text-white"
+                    className="text-[#9BA8A8] hover:text-[#E9EEEC]"
                     aria-label={`Quitar ${c}`}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </span>
               ))}
@@ -218,34 +217,43 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                     addChamp();
                   }
                 }}
-                placeholder="Ej: Syndra, Orianna, Lee Sin..."
-                className="flex-1 rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
+                placeholder="Shaco, Teemo, Shen..."
+                className="min-h-[38px] flex-1 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
               />
               <button
+                type="button"
                 onClick={addChamp}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-2 font-semibold text-white hover:bg-slate-700"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
               >
-                <Plus className="h-3.5 w-3.5" /> Añadir
+                <Plus className="h-4 w-4" /> Añadir
               </button>
             </div>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#1F2937] px-5 py-3">
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-[#1F2937] px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={() => void handleSave()}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0AC8B9] px-4 py-2 text-xs font-bold text-[#090D16] hover:bg-[#1ad6c7] disabled:opacity-50"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? 'Guardando...' : 'Guardar Ajustes'}
-          </button>
+        <div className="space-y-3 border-t border-[#2C3437] px-5 py-4">
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[38px] rounded-[4px] border border-[#2C3437] px-4 text-[14px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] bg-[#E9EEEC] px-4 text-[14px] font-semibold text-[#101314] disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? 'Guardando...' : 'Guardar'}
+            </button>
+          </div>
+
+          <p className="text-[13px] leading-snug text-[#9BA8A8]">
+            Prio no cuenta con el respaldo de Riot Games y no refleja las opiniones ni los puntos de vista de Riot Games ni de ninguna persona involucrada oficialmente en la producción o gestión de League of Legends. League of Legends y Riot Games son marcas comerciales o marcas registradas de Riot Games, Inc.
+          </p>
         </div>
       </div>
     </div>

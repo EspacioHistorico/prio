@@ -1,21 +1,23 @@
-import { Activity, Crosshair, Radio, Swords } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import type { RunePagePayload, SimulatorScenario } from '../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import type { RunePagePayload, TimelineAutopsy } from '../../shared/types';
 import { AutopsyView } from './components/AutopsyView';
 import { DraftView } from './components/DraftView';
 import { GameplanView } from './components/GameplanView';
 import { LiveCoachView } from './components/LiveCoachView';
+import { ProfileView } from './components/ProfileView';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBar } from './components/StatusBar';
+import { useMatches } from './hooks/useMatches';
 import { usePrio } from './hooks/usePrio';
 
-type Tab = SimulatorScenario;
+type Tab = 'profile' | 'draft' | 'plan' | 'live' | 'autopsy';
 
-const TABS: { id: Tab; label: string; icon: typeof Swords }[] = [
-  { id: 'champ_select', label: 'Draft', icon: Swords },
-  { id: 'loading_gameplan', label: 'Gameplan 30s', icon: Crosshair },
-  { id: 'live_in_game', label: 'En Vivo (Próximo Back)', icon: Radio },
-  { id: 'post_game_autopsy', label: 'Autopsia & LP Guard', icon: Activity },
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'profile', label: 'Perfil' },
+  { id: 'draft', label: 'Draft' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'live', label: 'En Vivo' },
+  { id: 'autopsy', label: 'Autopsia' },
 ];
 
 export default function App() {
@@ -32,9 +34,18 @@ export default function App() {
     setDraftVariant,
   } = usePrio();
 
-  const [activeTab, setActiveTab] = useState<Tab>('live_in_game');
+  const matchData = useMatches(snapshot?.mode, snapshot?.historyRevision);
+
+  const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
+
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [selectedAutopsy, setSelectedAutopsy] = useState<TimelineAutopsy | null>(null);
+  const [autopsyLoading, setAutopsyLoading] = useState(false);
+  const [autopsyError, setAutopsyError] = useState<string | null>(null);
+
+  const prevPhaseRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!snapshot?.lastToast) return;
@@ -43,19 +54,60 @@ export default function App() {
     return () => clearTimeout(t);
   }, [snapshot?.lastToast?.id]);
 
-  // Sincronización automática de pestaña cuando estás en modo LIVE real
+  // Limpiar selección de Autopsia al cambiar entre En vivo y Demo
   useEffect(() => {
-    if (!snapshot || snapshot.mode !== 'live') return;
-    if (snapshot.phase === 'ChampSelect') setActiveTab('champ_select');
-    else if (snapshot.phase === 'GameStart') setActiveTab('loading_gameplan');
-    else if (snapshot.phase === 'InProgress') setActiveTab('live_in_game');
-    else if (snapshot.phase === 'EndOfGame') setActiveTab('post_game_autopsy');
+    setSelectedGameId(null);
+    setSelectedAutopsy(null);
+    setAutopsyError(null);
+  }, [snapshot?.mode]);
+
+  // Cambio automático SOLO al cambiar de fase (respeta navegación manual)
+  useEffect(() => {
+    if (!snapshot || snapshot.mode !== 'live') {
+      prevPhaseRef.current = snapshot?.phase ?? null;
+      return;
+    }
+    if (prevPhaseRef.current === null) {
+      prevPhaseRef.current = snapshot.phase;
+      return;
+    }
+    if (prevPhaseRef.current !== snapshot.phase) {
+      prevPhaseRef.current = snapshot.phase;
+      if (snapshot.phase === 'ChampSelect') setActiveTab('draft');
+      else if (snapshot.phase === 'GameStart') setActiveTab('plan');
+      else if (snapshot.phase === 'InProgress') setActiveTab('live');
+      else if (snapshot.phase === 'EndOfGame') {
+        setSelectedGameId(null);
+        setSelectedAutopsy(null);
+        setActiveTab('autopsy');
+      }
+    }
   }, [snapshot?.mode, snapshot?.phase]);
 
-  const handleSelectTab = (tab: Tab) => {
-    setActiveTab(tab);
-    if (snapshot?.mode === 'simulator') {
-      void setMode('simulator', tab);
+  const openMatchAutopsy = async (gameId: string) => {
+    setActiveTab('autopsy');
+    setSelectedGameId(gameId);
+    setAutopsyLoading(true);
+    setAutopsyError(null);
+    try {
+      const res = await matchData.fetchMatchAutopsy(gameId);
+      setSelectedAutopsy(res.autopsy);
+    } catch (err) {
+      setAutopsyError(err instanceof Error ? err.message : 'No se pudo abrir la Autopsia.');
+    } finally {
+      setAutopsyLoading(false);
+    }
+  };
+
+  const handleUseMission = async (gameId: string) => {
+    try {
+      const m = await matchData.activateMission(gameId);
+      setToast({ type: 'success', message: `Misión activa: ${m.title}` });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'No se pudo guardar la misión.',
+      });
     }
   };
 
@@ -66,19 +118,21 @@ export default function App() {
 
   if (!snapshot) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090D16] text-slate-300">
-        <div className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#C8AA6E]/40 bg-[#C8AA6E]/10 text-2xl font-black text-[#C8AA6E]">
-            P
-          </div>
-          <p className="text-sm font-semibold">Conectando con el motor de Prio...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-[#101314] text-[#E9EEEC]">
+        <p className="font-display text-[32px] font-bold">Prio</p>
       </div>
     );
   }
 
+  const displayedAutopsy = selectedAutopsy || snapshot.autopsy;
+  const activeIdx = selectedGameId
+    ? matchData.matches.findIndex((m) => m.gameId === selectedGameId)
+    : displayedAutopsy
+      ? matchData.matches.findIndex((m) => m.gameId === displayedAutopsy.matchId.replace(/\D/g, ''))
+      : -1;
+
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[#101314] text-[#E9EEEC]">
       <StatusBar
         connection={snapshot.connection}
         mode={snapshot.mode}
@@ -89,44 +143,58 @@ export default function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-5">
-        {/* Navegación por fases */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <nav className="flex flex-wrap gap-1.5 rounded-xl border border-[#1F2937] bg-[#111827] p-1">
-            {TABS.map(({ id, label, icon: Icon }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => handleSelectTab(id)}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                    active
-                      ? 'bg-[#1F2937] text-white shadow ring-1 ring-[#C8AA6E]/40'
-                      : 'text-slate-400 hover:bg-[#1F2937]/50 hover:text-white'
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#C8AA6E]' : ''}`} />
-                  {label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {snapshot.mode === 'simulator' ? (
-            <span className="rounded-full border border-[#C8AA6E]/30 bg-[#C8AA6E]/10 px-3 py-1 text-[11px] font-semibold text-[#C8AA6E]">
-              Modo Simulador activo · Cambia a LIVE LoL cuando abras el juego
-            </span>
-          ) : (
-            snapshot.connection.lcuConnected && (
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-                Cuenta real conectada · Fase: {snapshot.phase}
-              </span>
-            )
-          )}
+      {/* Navegación principal */}
+      <nav
+        aria-label="Secciones de Prio"
+        className="border-b border-[#2C3437] bg-[#101314]"
+      >
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-1 px-4 sm:px-6">
+          {TABS.map(({ id, label }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[44px] border-b-2 px-3.5 text-[15px] font-semibold transition sm:px-4 ${
+                  active
+                    ? 'border-[#E9EEEC] text-[#E9EEEC]'
+                    : 'border-transparent text-[#9BA8A8] hover:text-[#E9EEEC]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
+      </nav>
 
-        {/* Vista activa */}
-        {activeTab === 'champ_select' && (
+      <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+        {activeTab === 'profile' && (
+          <ProfileView
+            mode={snapshot.mode}
+            profile={snapshot.profile}
+            lcuConnected={snapshot.connection.lcuConnected}
+            activeMission={snapshot.activeMission}
+            matches={matchData.matches}
+            totalStored={matchData.totalStored}
+            stats={matchData.stats}
+            loading={matchData.loading}
+            syncing={matchData.syncing}
+            error={matchData.error}
+            queueFilter={matchData.queueFilter}
+            championFilter={matchData.championFilter}
+            onQueueFilterChange={matchData.setQueueFilter}
+            onChampionFilterChange={matchData.setChampionFilter}
+            onOpenMatchAutopsy={(id) => void openMatchAutopsy(id)}
+            onSync={() => void matchData.syncMatches()}
+            onRetry={() => void matchData.retry()}
+            onSwitchToDemo={() => void setMode('simulator')}
+          />
+        )}
+
+        {activeTab === 'draft' && (
           <DraftView
             champSelect={snapshot.champSelect}
             draftAnalysis={snapshot.draftAnalysis}
@@ -142,9 +210,9 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'loading_gameplan' && <GameplanView gameplan={snapshot.gameplan} />}
+        {activeTab === 'plan' && <GameplanView gameplan={snapshot.gameplan} />}
 
-        {activeTab === 'live_in_game' && (
+        {activeTab === 'live' && (
           <LiveCoachView
             liveGame={snapshot.liveGame}
             adaptiveBuild={snapshot.adaptiveBuild}
@@ -153,14 +221,33 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'post_game_autopsy' && (
+        {activeTab === 'autopsy' && (
           <AutopsyView
-            autopsy={snapshot.autopsy}
+            autopsy={displayedAutopsy}
+            patchVersion={snapshot.connection.patchVersion}
+            loading={autopsyLoading}
+            error={autopsyError}
             riotApiConfigured={snapshot.connection.riotApiConfigured}
             lcuConnected={snapshot.connection.lcuConnected}
-            summonerDisplay={snapshot.connection.summonerDisplay}
             busy={busy}
+            activeMissionGameId={snapshot.activeMission?.sourceGameId}
+            canPrev={activeIdx > 0}
+            canNext={activeIdx >= 0 && activeIdx < matchData.matches.length - 1}
+            onPrev={
+              activeIdx > 0
+                ? () => void openMatchAutopsy(matchData.matches[activeIdx - 1].gameId)
+                : undefined
+            }
+            onNext={
+              activeIdx >= 0 && activeIdx < matchData.matches.length - 1
+                ? () => void openMatchAutopsy(matchData.matches[activeIdx + 1].gameId)
+                : undefined
+            }
+            onUseMission={(id) => void handleUseMission(id)}
             onAnalyzeLatest={() => void analyzeLatestMatch()}
+            onRetry={
+              selectedGameId ? () => void openMatchAutopsy(selectedGameId) : undefined
+            }
             onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
@@ -175,14 +262,14 @@ export default function App() {
       )}
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+        <div className="fixed bottom-4 right-4 z-50 max-w-sm" role="status">
           <div
-            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-2xl ${
+            className={`border-l-2 bg-[#181D1F] px-4 py-3 text-[14px] text-[#E9EEEC] ${
               toast.type === 'success'
-                ? 'border-emerald-500/50 bg-[#0D1F1B] text-emerald-200'
+                ? 'border-[#58BD90]'
                 : toast.type === 'error'
-                  ? 'border-red-500/50 bg-[#231012] text-red-200'
-                  : 'border-[#0AC8B9]/50 bg-[#0E1E24] text-[#0AC8B9]'
+                  ? 'border-[#F0646A]'
+                  : 'border-[#E9EEEC]'
             }`}
           >
             {toast.message}

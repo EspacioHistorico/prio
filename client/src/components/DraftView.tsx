@@ -1,9 +1,10 @@
-import { AlertTriangle, CheckCircle2, Shield, Sparkles, Swords } from 'lucide-react';
 import type {
   ChampSelectState,
   DraftAnalysisResult,
   RunePagePayload,
 } from '../../../shared/types';
+import { ChampionSplash } from './ChampionSplash';
+import { PrioritySlab } from './PrioritySlab';
 
 interface DraftViewProps {
   champSelect: ChampSelectState | null;
@@ -32,294 +33,249 @@ export function DraftView({
   topMasteryChampions,
   busy,
 }: DraftViewProps) {
-  if (!champSelect || !draftAnalysis) {
+  if (!champSelect || !draftAnalysis || draftAnalysis.recommendations.length === 0) {
     return (
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-8 text-center">
-        <Swords className="mx-auto mb-3 h-10 w-10 text-[#0AC8B9]/70" />
-        <h2 className="text-lg font-bold text-white">
-          {lcuConnected && summonerDisplay
-            ? `${summonerDisplay} · Esperando Champ Select`
-            : 'Esperando Champ Select en LoL'}
-        </h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-slate-400">
-          {lcuConnected
-            ? `Cliente vinculado en vivo (fase actual: ${clientPhase || 'Lobby'}). Cuando entres a selección de campeón, Prio analizará tu composición y recomendará el Top 3 de tu champion pool.`
-            : 'Cuando entres a selección de campeón en el cliente oficial, Prio analizará la composición y te recomendará el Top 3 de tu champion pool.'}
-        </p>
-        {lcuConnected && topMasteryChampions && topMasteryChampions.length > 0 && onSyncPool && (
-          <div className="mt-5 flex flex-col items-center gap-2">
-            <p className="text-xs text-slate-400">
-              Tus campeones con más maestría:{' '}
-              <strong className="text-[#C8AA6E]">{topMasteryChampions.join(', ')}</strong>
-            </p>
-            <button
-              onClick={onSyncPool}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#C8AA6E]/50 bg-[#C8AA6E]/15 px-4 py-2 text-xs font-bold text-[#C8AA6E] transition hover:bg-[#C8AA6E]/25 disabled:opacity-50"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Sincronizar mis mains de LoL como Champion Pool
-            </button>
-          </div>
-        )}
+      <div className="space-y-6">
+        <PrioritySlab label="Draft">
+          <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+            {lcuConnected && summonerDisplay
+              ? `${summonerDisplay} · Esperando Champ Select`
+              : 'Esperando selección de campeón'}
+          </h2>
+          <p className="mt-2 text-[15px] text-[#4A5658]">
+            {lcuConnected
+              ? `Cliente conectado (fase: ${clientPhase || 'Lobby'}). Al entrar a Champ Select, Prio sugerirá tus 3 mejores opciones con runas listas.`
+              : 'Al entrar a Champ Select en LoL, Prio analizará la composición y sugerirá 3 opciones de tu pool.'}
+          </p>
+          {lcuConnected && topMasteryChampions && topMasteryChampions.length > 0 && onSyncPool && (
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <p className="text-[14px] text-[#4A5658]">
+                Tus campeones con más maestría:{' '}
+                <strong className="text-[#101314]">{topMasteryChampions.join(', ')}</strong>
+              </p>
+              <button
+                type="button"
+                onClick={onSyncPool}
+                disabled={busy}
+                className="min-h-[38px] rounded-[4px] bg-[#101314] px-4 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+              >
+                Sincronizar mis mains
+              </button>
+            </div>
+          )}
+        </PrioritySlab>
       </div>
     );
   }
 
-  const { compAnalysis, recommendations, summary } = draftAnalysis;
+  const { compAnalysis, recommendations } = draftAnalysis;
+  const topPick = recommendations[0];
+  const alternatives = recommendations.slice(1);
+
+  const renderPersonal = (rec: typeof topPick, onSlab: boolean) => {
+    if (!rec.personal) return null;
+    if (zenMode && rec.personal.losses > rec.personal.wins) return null;
+    return (
+      <span className={`tabular-nums ${onSlab ? 'text-[#4A5658]' : 'text-[#9BA8A8]'}`}>
+        Tu récord: {rec.personal.wins}–{rec.personal.losses}
+        {rec.personal.games >= 5 && rec.personal.winrate !== null
+          ? ` (${Math.round(rec.personal.winrate * 100)}%)`
+          : ''}
+      </span>
+    );
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Cabecera de resumen */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C8AA6E]/30 bg-gradient-to-r from-[#111827] to-[#131C2E] p-4">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8AA6E]">
-            Draft Inteligente · Rol {champSelect.playerRole}
-          </span>
-          <h2 className="mt-0.5 text-lg font-bold text-white">{summary}</h2>
-        </div>
-        {champSelect.bans.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-            <span className="font-semibold text-slate-500">Bans:</span>
-            {champSelect.bans.map((b) => (
-              <span key={b} className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 text-slate-300">
-                {b}
-              </span>
-            ))}
+    <div className="space-y-6">
+      {/* Splash del pick #1 */}
+      <ChampionSplash championKey={topPick.championKey} heightClass="h-[190px] sm:h-[230px]">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[13px] text-[#9BA8A8]">Rol {champSelect.playerRole}</p>
+            <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[52px]">
+              Draft sugerido
+            </h2>
           </div>
-        )}
-      </div>
-
-      {/* Grid principal: Selecciones + Balance de Composición */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Equipo aliado */}
-        <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0AC8B9]">
-            <Shield className="h-3.5 w-3.5" /> Tu Equipo
-          </h3>
-          <div className="space-y-2">
-            {champSelect.allies.map((ally, i) => {
-              const isNeg =
-                (typeof ally.recentWinrate === 'number' && ally.recentWinrate < 49) ||
-                (ally.streak ?? 0) <= -2;
-              return (
-                <div
-                  key={`${ally.role}-${i}`}
-                  className={`flex items-center justify-between rounded-lg border px-3 py-2 ${
-                    ally.isPlayer
-                      ? 'border-[#C8AA6E]/50 bg-[#C8AA6E]/10'
-                      : 'border-[#1F2937] bg-[#090D16]/60'
-                  }`}
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-white">
-                      {ally.isPlayer
-                        ? 'TÚ (Eligiendo...)'
-                        : ally.championName || 'Sin pickear'}
-                    </p>
-                    <p className="text-[11px] text-slate-400">{ally.role}</p>
-                  </div>
-                  {!ally.isPlayer && typeof ally.recentWinrate === 'number' && (
-                    <span
-                      className={`text-[11px] font-medium tabular-nums ${
-                        zenMode && isNeg
-                          ? 'text-[#0AC8B9]'
-                          : ally.recentWinrate >= 55
-                            ? 'text-emerald-400'
-                            : isNeg
-                              ? 'text-red-400'
-                              : 'text-slate-400'
-                      }`}
-                    >
-                      {zenMode && isNeg ? 'Zen ON' : `${ally.recentWinrate}% WR`}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Análisis de Composición */}
-        <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
-          <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#C8AA6E]">
-            Balance de tu Composición
-          </h3>
-
-          <div className="space-y-3">
-            <div>
-              <div className="mb-1 flex justify-between text-xs font-semibold tabular-nums">
-                <span className="text-amber-400">AD {compAnalysis.adPct}%</span>
-                <span className="text-sky-400">AP {compAnalysis.apPct}%</span>
-              </div>
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-[#090D16]">
-                <div className="bg-amber-500 transition-all" style={{ width: `${compAnalysis.adPct}%` }} />
-                <div className="bg-sky-400 transition-all" style={{ width: `${compAnalysis.apPct}%` }} />
-              </div>
-            </div>
-
-            <MetricBar label="Frontline / Aguante" value={compAnalysis.frontlineScore} color="bg-emerald-500" />
-            <MetricBar label="Control de Masas (CC)" value={compAnalysis.ccScore} color="bg-[#0AC8B9]" />
-            <MetricBar label="Escalado Late-Game" value={compAnalysis.scalingScore} color="bg-[#C8AA6E]" />
-          </div>
-
-          {compAnalysis.warnings.length > 0 && (
-            <div className="mt-4 space-y-2">
-              {compAnalysis.warnings.map((w, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200"
-                >
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span>{w}</span>
-                </div>
-              ))}
-            </div>
+          {champSelect.bans.length > 0 && (
+            <p className="text-[13px] text-[#9BA8A8]">
+              Baneados: {champSelect.bans.join(' · ')}
+            </p>
           )}
         </div>
+      </ChampionSplash>
 
-        {/* Equipo enemigo */}
-        <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-400">
-            <Swords className="h-3.5 w-3.5" /> Equipo Enemigo
-          </h3>
-          <div className="space-y-2">
-            {champSelect.enemies.map((enemy, i) => (
-              <div
-                key={`${enemy.role}-${i}`}
-                className="flex items-center justify-between rounded-lg border border-[#1F2937] bg-[#090D16]/60 px-3 py-2"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {enemy.championName || 'Oculto / Pendiente'}
-                  </p>
-                  <p className="text-[11px] text-slate-400">{enemy.role}</p>
-                </div>
-                <span className="rounded bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">
-                  Rival
+      {/* La Losa (única): Pick #1 */}
+      <PrioritySlab label="Sugerencia 1">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 items-start gap-4">
+            <img
+              src={topPick.iconUrl}
+              alt={topPick.champName}
+              className="h-16 w-16 shrink-0 rounded-[4px] object-cover"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h3 className="font-display text-[40px] font-bold leading-none text-[#101314]">
+                  {topPick.champName}
+                </h3>
+                <span className="text-[15px] font-semibold text-[#4A5658] tabular-nums">
+                  encaje {topPick.score}/100
                 </span>
+                {topPick.coverage !== 'curated' && (
+                  <span className="text-[13px] font-medium text-[#4A5658]">
+                    {topPick.coverage === 'base' ? 'Guía base' : 'Estimado'}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-[15px] text-[#101314]">{topPick.rationale}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+                <span className="font-medium text-[#4A5658]">
+                  {topPick.runePage.keystoneName} · {topPick.runePage.secondaryName}
+                </span>
+                {renderPersonal(topPick, true)}
+              </div>
+              {topPick.variants.length > 1 && onSelectVariant && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {topPick.variants.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => onSelectVariant(topPick.champId, v.id)}
+                      className={`min-h-[36px] rounded-[4px] border px-3 text-[13px] font-semibold transition ${
+                        topPick.variantId === v.id
+                          ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
+                          : 'border-[#4A5658]/50 bg-transparent text-[#101314] hover:border-[#101314]'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onImportRunes(topPick.runePage)}
+            disabled={busy}
+            className="min-h-[40px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+          >
+            Importar runas
+          </button>
+        </div>
+      </PrioritySlab>
+
+      {/* Otras 2 alternativas con el mismo nivel de detalle */}
+      {alternatives.length > 0 && (
+        <section aria-label="Otras opciones">
+          <h3 className="mb-3 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+            Otras opciones
+          </h3>
+          <div className="divide-y divide-[#2C3437]">
+            {alternatives.map((rec, idx) => (
+              <div
+                key={rec.champName}
+                className="flex flex-wrap items-center justify-between gap-4 py-4"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <img
+                    src={rec.iconUrl}
+                    alt={rec.champName}
+                    className="h-12 w-12 shrink-0 rounded-[4px] object-cover"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <span className="text-[14px] text-[#9BA8A8] tabular-nums">#{idx + 2}</span>
+                      <span className="text-[18px] font-semibold text-[#E9EEEC]">{rec.champName}</span>
+                      <span className="text-[14px] text-[#9BA8A8] tabular-nums">
+                        encaje {rec.score}/100
+                      </span>
+                      {rec.coverage !== 'curated' && (
+                        <span className="text-[13px] text-[#9BA8A8]">
+                          {rec.coverage === 'base' ? 'Guía base' : 'Estimado'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[15px] text-[#E9EEEC]">{rec.rationale}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#9BA8A8]">
+                      <span>
+                        {rec.runePage.keystoneName} · {rec.runePage.secondaryName}
+                      </span>
+                      {renderPersonal(rec, false)}
+                    </div>
+                    {rec.variants.length > 1 && onSelectVariant && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {rec.variants.map((v) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => onSelectVariant(rec.champId, v.id)}
+                            className={`min-h-[36px] rounded-[4px] border px-3 text-[13px] font-semibold transition ${
+                              rec.variantId === v.id
+                                ? 'border-[#E9EEEC] bg-[#181D1F] text-[#E9EEEC]'
+                                : 'border-[#2C3437] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                            }`}
+                          >
+                            {v.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onImportRunes(rec.runePage)}
+                  disabled={busy}
+                  className="min-h-[38px] shrink-0 rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-4 text-[14px] font-semibold text-[#E9EEEC] transition hover:border-[#9BA8A8] disabled:opacity-50"
+                >
+                  Importar runas
+                </button>
               </div>
             ))}
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
-      {/* Top 3 Recomendaciones del pool */}
-      <div>
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
-          <Sparkles className="h-4 w-4 text-[#C8AA6E]" />
-          Top 3 Recomendados para esta Partida
-        </h3>
-        <div className="grid gap-4 md:grid-cols-3">
-          {recommendations.map((rec, idx) => (
-            <div
-              key={rec.champName}
-              className={`flex flex-col justify-between rounded-xl border p-4 transition ${
-                idx === 0
-                  ? 'border-[#C8AA6E]/60 bg-gradient-to-b from-[#171E2E] to-[#111827] shadow-lg shadow-[#C8AA6E]/5'
-                  : 'border-[#1F2937] bg-[#111827]'
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={rec.iconUrl}
-                      alt={rec.champName}
-                      className="h-12 w-12 rounded-lg border border-[#1F2937] object-cover"
-                    />
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-extrabold text-[#C8AA6E]">#{idx + 1}</span>
-                        <h4 className="text-base font-bold text-white">{rec.champName}</h4>
-                      </div>
-                      <p className="text-[11px] text-slate-400">{rec.teamNeedFilled}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xl font-black text-[#0AC8B9] tabular-nums">{rec.score}</div>
-                    <div className="text-[10px] font-semibold text-slate-500">encaje /100</div>
-                  </div>
-                </div>
-
-                {rec.personal && !(zenMode && rec.personal.losses > rec.personal.wins) && (
-                  <p className="mt-2 text-[11px] font-semibold text-slate-300 tabular-nums">
-                    Tu récord: {rec.personal.wins}–{rec.personal.losses}
-                    {rec.personal.games >= 5 && rec.personal.winrate !== null
-                      ? ` (${Math.round(rec.personal.winrate * 100)}%)`
-                      : ''}
-                  </p>
-                )}
-
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span className="rounded bg-[#0AC8B9]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0AC8B9]">
-                    {rec.winConditionTag}
-                  </span>
-                  <span className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                    {rec.inUserPool ? 'En tu Pool' : 'Sugerencia Extra'}
-                  </span>
-                  {rec.coverage !== 'curated' && (
-                    <span className="rounded border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                      {rec.coverage === 'base' ? 'Guía base' : 'Estimado'}
-                    </span>
-                  )}
-                </div>
-
-                {rec.variants.length > 1 && onSelectVariant && (
-                  <div className="mt-3 flex gap-1.5">
-                    {rec.variants.map((v) => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => onSelectVariant(rec.champId, v.id)}
-                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
-                          rec.variantId === v.id
-                            ? 'border-[#C8AA6E] bg-[#C8AA6E]/20 text-[#C8AA6E]'
-                            : 'border-[#1F2937] bg-[#090D16] text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {v.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <p className="mt-3 text-xs leading-relaxed text-slate-300">{rec.rationale}</p>
-
-                <div className="mt-3 rounded-lg border border-[#1F2937] bg-[#090D16]/70 p-2.5 text-[11px]">
-                  <p className="font-semibold text-[#C8AA6E]">
-                    {rec.runePage.keystoneName} · {rec.runePage.secondaryName}
-                  </p>
-                  <p className="mt-0.5 text-slate-400">{rec.runePage.reason}</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => onImportRunes(rec.runePage)}
-                disabled={busy}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#C8AA6E] px-3 py-2 text-xs font-bold text-[#090D16] transition hover:bg-[#d8bc82] disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Importar Runas ({rec.runePage.keystoneName})
-              </button>
+      {/* Franja de composición */}
+      <section className="space-y-4 border-t border-[#2C3437] pt-5" aria-label="Composición del equipo">
+        <div className="grid gap-6 md:grid-cols-4">
+          <div>
+            <div className="mb-1.5 flex justify-between text-[13px] font-semibold tabular-nums">
+              <span className="text-[#F0803C]">AD {compAnalysis.adPct}%</span>
+              <span className="text-[#6AA8F7]">AP {compAnalysis.apPct}%</span>
             </div>
-          ))}
+            <div className="flex h-2 overflow-hidden bg-[#181D1F]">
+              <div className="bg-[#F0803C]" style={{ width: `${compAnalysis.adPct}%` }} />
+              <div className="bg-[#6AA8F7]" style={{ width: `${compAnalysis.apPct}%` }} />
+            </div>
+          </div>
+          <StatLine label="Frontline" value={`${compAnalysis.frontlineScore}/100`} />
+          <StatLine label="Control (CC)" value={`${compAnalysis.ccScore}/100`} />
+          <StatLine label="Escalado" value={`${compAnalysis.scalingScore}/100`} />
         </div>
-      </div>
+
+        {compAnalysis.warnings.length > 0 && (
+          <ul className="space-y-1.5 text-[14px] text-[#E9EEEC]">
+            {compAnalysis.warnings.map((w, i) => (
+              <li key={i} className="border-l-2 border-[#F0803C] pl-3">
+                {w}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
-function MetricBar({ label, value, color }: { label: string; value: number; color: string }) {
+function StatLine({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div className="mb-1 flex justify-between text-xs">
-        <span className="text-slate-300">{label}</span>
-        <span className="font-semibold text-slate-200 tabular-nums">{value}/100</span>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-[#090D16]">
-        <div className={`h-full transition-all ${color}`} style={{ width: `${value}%` }} />
-      </div>
+    <div className="flex items-baseline justify-between border-b border-[#2C3437] pb-1.5">
+      <span className="text-[13px] text-[#9BA8A8]">{label}</span>
+      <span className="text-[15px] font-semibold text-[#E9EEEC] tabular-nums">{value}</span>
     </div>
   );
 }
