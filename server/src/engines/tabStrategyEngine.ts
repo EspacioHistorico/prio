@@ -192,71 +192,71 @@ export function buildTabHudSnapshot(
   const playerMeta = resolveChampion(live.activePlayer.championName, { warn: false });
 
   let badge = 'PAREJO · BUSCAR VENTAJA';
-  let headline = 'Mantén tempo de oleadas y llega primero a visión de objetivos.';
+  let headline = 'Tempo de oleadas y llegada temprana a visión de objetivos como prioridad.';
   let directives: string[] = [];
 
   if (hudMode === 'soloq') {
     if (gameState === 'ahead') {
       badge = 'SOLO Q · CERRAR 1V9';
       if (stage === 'early') {
-        headline = 'Asegura tu ventaja individual: placas, camps y cero muertes tontas.';
+        headline = 'Ventaja individual: placas, campamentos y preservación de la racha.';
         directives = [
-          'Si tienes recompensa (700–1000g), no regales peleas 1v2 ni persigas en la niebla.',
-          'Empuja tu oleada y presiona el lado débil del mapa para abrir la primera torre.',
+          'Con recompensa acumulada, las peleas 1v2 sin información suelen regalar oro.',
+          'Oleada empujada y presión en el lado débil del mapa ayudan a abrir la primera torre.',
         ];
       } else if (stage === 'mid') {
-        headline = 'Genera presión lateral tú solo: obliga a 2 rivales a responder y rota primero (4v3).';
+        headline = 'Presión lateral individual: forzar respuesta de dos rivales y rotar primero (4v3).';
         directives = [
-          'Convierte cada baja o retirada rival en torre o campamentos enemigos de oro seguro.',
-          'No dependas de calls de equipo: limpia visión de un lado y juega donde tengas ventaja clara.',
+          'Cada baja o retirada rival abre opción de torre o campamentos de oro seguro.',
+          'Controlar visión de un solo lado permite jugar con ventaja sin depender del equipo.',
         ];
       } else {
-        headline = 'Cierra sin arriesgar tu carry: cada error en late regala la partida entera.';
+        headline = 'Cierre sin arriesgar al carry: en late cada error cuesta la partida entera.';
         directives = [
-          'Acompaña la oleada con cañón hacia torre/Barón; evita perseguir kills sin objetivo detrás.',
-          'Espera a ver su CC principal antes de comprometer tu Flash o tu posición.',
+          'La oleada con cañón hacia torre o Barón rinde más que perseguir bajas sin objetivo.',
+          'Esperar a que el rival gaste su CC principal mejora mucho la entrada.',
         ];
       }
     } else if (gameState === 'behind') {
       badge = 'SOLO Q · REMONTAR SOLO';
       if (stage === 'early') {
-        headline = 'No sigas peleas perdidas de tus aliados: prioriza tu XP, oro seguro y powerspikes.';
+        headline = 'Prioridad en XP, oro seguro y powerspikes propios ante peleas desfavorables.';
         directives = [
-          'Cede súbditos peligrosos en vez de morir; cada muerte te saca del juego 2 oleadas.',
-          'Compra componente defensivo barato si te están haciendo dive o burst en línea.',
+          'Ceder súbditos peligrosos preserva oleadas frente a una caída temprana.',
+          'Un componente defensivo temprano reduce el riesgo de dive o ráfaga en línea.',
         ];
       } else if (stage === 'mid') {
-        headline = 'Intercambia mapa: si pelean sin ti por un objetivo imposible, cobra 2 oleadas + torre.';
+        headline = 'Cambio de mapa: ante objetivos imposibles, dos oleadas y torre compensan.';
         directives = [
-          'Ignora calls suicidas de aliados atrás; busca bounties aislados cuando el rival se separe.',
-          'Farmea líneas laterales hasta la mitad y vuelve a defender torres para alargar la partida.',
+          'Las recompensas aisladas cuando el rival se separa valen más que forzar un 5v5 atrás.',
+          'Farmear líneas laterales hasta mitad y defender torres alarga la partida.',
         ];
       } else {
-        headline = 'En Solo Q late todo es remontable: juega paciente y espera el error del rival.';
+        headline = 'En Solo Q late todo es remontable: juego paciente esperando el error rival.';
         directives = [
-          'No te separes ni entres a arbustos sin visión; una sola baja tuya cierra la base.',
-          'Enfoca tu daño en el rival más vulnerable y convierte la pelea en Barón o inhibidor.',
+          'Evitar separarse o entrar sin información protege la base ante una baja tardía.',
+          'Foco en el rival más vulnerable para convertir la pelea en Barón o inhibidor.',
         ];
       }
     } else {
       badge = 'SOLO Q · ABRIR BRECHA';
       if (stage === 'early') {
-        headline = 'Construye tu propia ventaja: oleadas limpias, backs precisos y cero ego trades.';
+        headline = 'Ventaja propia: oleadas limpias, resets precisos e intercambios medidos.';
         directives = [
-          'Vuelve a base con oro de componente clave y castiga al rival cuando se quede sin maná/vida.',
-          'Castiga siempre al rival más rezagado o sin Destello cuando puedas rotar sin perder oleada.',
+          'Reset con oro de componente clave prepara la vuelta con ventaja en línea.',
+          'El rival más rezagado suele ofrecer mejores ventanas de rotación sin perder oleada.',
         ];
       } else if (stage === 'mid') {
-        headline = 'En Solo Q gana quien mete presión consistente y elige solo peleas de alto porcentaje.';
+        headline = 'En Solo Q rinde más la presión consistente y las peleas de alto porcentaje.';
         directives = [
-          'Empuja línea lateral antes de aparecer en medio para garantizar oro y experiencia extra.',
-          'Llega con tiempo a tu zona de visión y no sigas persecuciones largas hacia su jungla.',
+          'Empujar línea lateral antes de aparecer en medio suma oro y experiencia extra.',
+          'Llegar con tiempo a la zona de visión evita persecuciones largas hacia su jungla.',
         ];
       } else {
-        headline = 'Una sola jugada limpia tuya decide el elo: disciplina total en torno a objetivos.';
+        headline = 'Disciplina en torno a objetivos: una jugada limpia decide la partida.';
         directives = [
-          'Resetea con tiempo antes de Barón o Dragón para llegar siempre con ítem completo y vida llena.',
-          'Juega alrededor de tu mejor aliado o espera su iniciación; evita abrir peleas solo.',
+          'Reset con tiempo antes de Barón o Dragón permite llegar con ítem completo y vida llena.',
+          'Jugar cerca del mejor aliado o esperar su iniciación reduce el riesgo de abrir solo.',
         ];
       }
     }
@@ -265,49 +265,49 @@ export function buildTabHudSnapshot(
     if (gameState === 'ahead') {
       badge = 'VENTAJA · CERRAR PARTIDA';
       if (stage === 'early') {
-        headline = 'Convierte tu ventaja en placas, torres y control de río antes de que escalen.';
+        headline = 'Ventaja en placas, torres y control de río antes del escalado rival.';
         directives = [
-          'Empuja tu línea antes de rotar y niega visión en la entrada de su jungla.',
-          'Juega alrededor del jugador más fuerte; no regales recompensas en peleas 1v2.',
+          'Línea empujada antes de rotar y control de entrada en su jungla.',
+          'Jugar cerca del aliado más fuerte protege recompensas frente a peleas 1v2.',
         ];
       } else if (stage === 'mid') {
-        headline = 'Abre el mapa en torno a torres exteriores y prepara visión profunda de objetivo.';
+        headline = 'Apertura del mapa en torres exteriores y visión profunda de objetivo.';
         directives = [
           hasFrontline || hasEngage
-            ? 'Agrupa para forzar peleas por Dragón/Barón aprovechando tu línea frontal.'
-            : 'Presiona 2 líneas a la vez (1-3-1 o 4-1) y caza rotaciones en la jungla rival.',
-          'Resetea 45 s antes del próximo objetivo para pelear siempre con ítems recién comprados.',
+            ? 'Agrupar para Dragón o Barón aprovecha la línea frontal del equipo.'
+            : 'Presión en dos líneas (1-3-1 o 4-1) para cazar rotaciones en su jungla.',
+          'Reset 45 s antes del próximo objetivo permite pelear con ítems recién comprados.',
         ];
       } else {
-        headline = 'Cierra con disciplina: una buena pelea alrededor de Barón o Dragón Ancestral define.';
+        headline = 'Cierre con disciplina: una pelea limpia en Barón o Ancestral define.';
         directives = [
-          'No fuerces inhibidores sin oleadas sincronizadas ni sin visión de sus flancos.',
-          'Juega unido a tu carry y transforma cada baja rival en torre o Barón inmediato.',
+          'Los inhibidores rinden mejor con oleadas sincronizadas y flancos cubiertos.',
+          'Cada baja rival abre ventana inmediata para torre o Barón.',
         ];
       }
     } else if (gameState === 'behind') {
       badge = 'DESVENTAJA · CÓMO REMONTAR';
       if (stage === 'early') {
-        headline = 'Frena el snowball: cede súbditos peligrosos, defiende placas y espera powerspikes.';
+        headline = 'Ritmo de contención: ceder súbditos peligrosos, defender placas y escalar.';
         directives = [
-          'Evita peleas forzadas en desventaja numérica; farmea seguro bajo torre y pide ayuda solo en ganks claros.',
-          'Invierte en defensa temprana o componente clave antes de volver a intercambiar.',
+          'Farmear bajo torre y evitar inferioridad numérica frena el snowball rival.',
+          'Inversión en defensa temprana o componente clave antes de intercambiar.',
         ];
       } else if (stage === 'mid') {
-        headline = 'Alarga la partida y busca cazar recompensas aisladas (bounties) fuera de sus 5v5.';
+        headline = 'Alargar la partida y buscar recompensas aisladas fuera del 5v5 frontal.';
         directives = [
-          'Empuja líneas laterales solo hasta la mitad y limpia oleadas rápido para negar torres.',
+          'Líneas laterales hasta la mitad y limpieza rápida de oleadas para negar torres.',
           hasPick
-            ? 'Prepara emboscadas con visión defensiva en su jungla para bajar al rival más fuerte.'
-            : 'Defiende en equipo cerca de tus torres y cede objetivos menores si no pueden disputarse.',
+            ? 'Emboscadas con visión defensiva en su jungla para bajar al rival más fuerte.'
+            : 'Defensa compacta cerca de torres y cesión de objetivos menores imposibles.',
         ];
       } else {
-        headline = 'En late una sola pelea ganada remonta todo: paciencia, visión y cero errores solo.';
+        headline = 'En late una pelea ganada remonta la partida: paciencia y cero errores aislados.';
         directives = [
-          'Espera a que el rival cometa un error de posición o se separe antes de iniciar.',
+          'Esperar un error de posición o separación rival antes de iniciar.',
           hasScaling
-            ? 'Protege al carry que escala y deja que decida las peleas alrededor de tu base o Barón.'
-            : 'Juega compacto en torno a tu control de masas y enfoca al objetivo más vulnerable.',
+            ? 'Protección al carry que escala para decidir peleas cerca de la base o Barón.'
+            : 'Posicionamiento compacto alrededor del control de masas sobre el objetivo vulnerable.',
         ];
       }
     } else {
@@ -315,22 +315,22 @@ export function buildTabHudSnapshot(
       if (stage === 'early') {
         headline = 'Partida equilibrada: la prioridad de oleada y el primer reset definen el río.';
         directives = [
-          'Gestiona oleadas para acompañar a tu jungla en escaramuzas de río.',
-          'Aprovecha tu ventaja de back para volver a línea con mejor componente.',
+          'Gestión de oleadas para acompañar al jungla en escaramuzas de río.',
+          'Ventaja de reset para volver a línea con mejor componente.',
         ];
       } else if (stage === 'mid') {
-        headline = 'Rompe el empate ganando visión 45 s antes del siguiente Dragón o torre central.';
+        headline = 'Visión 45 s antes del siguiente Dragón o torre central para romper el empate.';
         directives = [
           hasFrontline && hasScaling
-            ? 'Juega compacto 5v5: tu frontline y escalado ganan peleas frontales.'
-            : 'Busca picks con ventaja numérica antes de comprometer el objetivo mayor.',
-          'Presiona oleadas laterales antes de agruparte para obligar al rival a decidir.',
+            ? 'Juego compacto 5v5: la línea frontal y el escalado favorecen peleas frontales.'
+            : 'Buscar picks con ventaja numérica antes de comprometer el objetivo mayor.',
+          'Oleadas laterales empujadas antes de agrupar obligan al rival a decidir.',
         ];
       } else {
-        headline = 'Todo se decide por quién controla el área de Barón y quién inicia primero.';
+        headline = 'Control del área de Barón y orden de iniciación deciden el cierre.';
         directives = [
-          'No muestres tu posición solo en el mapa cuando Barón o Dragón estén vivos.',
-          'Coordina resets simultáneos con tu equipo para llegar con ítems y maná completo.',
+          'Evitar mostrarse solo en el mapa cuando Barón o Dragón siguen vivos.',
+          'Resets simultáneos con el equipo para llegar con ítems y maná completo.',
         ];
       }
     }

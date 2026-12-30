@@ -286,4 +286,31 @@ describe('S3-F3 — BrainRuntime, histéresis en servidor y casos de Demo', () =
       }
     });
   });
+
+  it('S3-F7 guardrail de lenguaje en headline/directives legados de tabStrategyEngine', () => {
+    const forbidden = /\b(debes|tienes que|obligatorio|ve a|haz|ataca|flash|destello|cooldown|definitiva|niebla)\b/i;
+    const modes = ['soloq', 'team'] as const;
+    const times = [10 * 60, 18 * 60, 27 * 60];
+    const states = [
+      { allyKills: 8, enemyKills: 1 },
+      { allyKills: 2, enemyKills: 2 },
+      { allyKills: 1, enemyKills: 8 },
+    ];
+    for (const mode of modes) {
+      for (const gameTime of times) {
+        for (const st of states) {
+          const live = makeBaseLive(gameTime);
+          live.allies = live.allies.map((a) => ({ ...a, kills: st.allyKills }));
+          live.enemies = live.enemies.map((e) => ({ ...e, kills: st.enemyKills }));
+          const snap = makeAppSnapshotForTabHud(live, null);
+          snap.config.overlay.tabHudMode = mode;
+          const hud = buildTabHudSnapshot(snap, true);
+          expect(forbidden.test(hud.macroPlan.headline), hud.macroPlan.headline).toBe(false);
+          for (const d of hud.macroPlan.directives) {
+            expect(forbidden.test(d), d).toBe(false);
+          }
+        }
+      }
+    }
+  });
 });

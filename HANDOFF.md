@@ -14,6 +14,16 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **COMPLETO (`S3-F0` a `S3-F7`)** · El Cerebro de Prio
+- **`S3-F7` (Cumplimiento Riot + QA visual + Instalador):**
+  - `docs/RIOT_COMPLIANCE.md`: actualizadas Sección 1 (tiempos de reaparición redondeados a 5 s y `BRAIN_LIVE_LEVEL`), Sección 2 (`:2999` nuevos campos y eventos) y Sección 4 (preguntas #4, #5, #6 para el Developer Portal).
+  - `server/src/engines/tabStrategyEngine.ts`: reescritos `headline` y `directives` antiguos sin palabras imperativas/prohibidas; añadido test de guardrail en `s3-runtime.test.ts`.
+  - **Checks finales:** `typecheck` + `desktop:typecheck` → 0 errores · **`172/172` tests pasando** (18 archivos, 110 previos intactos + 62 nuevos S3) · `build` OK.
+  - **QA visual en navegador (`PORT=4749`, 0 errores de consola):** verificados **En Vivo** (6 botones Demo en `1280×800` y apilado limpio en `420×800`), **Plan** ("Guerra de composiciones" con barras `Early/Mid/Late`), **Autopsia** ("Autopsia macro" con 3 veredictos, takeaway, curva SVG y hallazgos) y **`/?view=tab-hud`** (`1920×1080`, centro y parte inferior 100% libres).
+  - **Instalador Windows reconstruido:** `desktop\release\Prio Setup 0.1.0.exe` (**117.06 MB**, `verify-pack.mjs` OK sin filtraciones).
+- **Nota de decisión pública:** `BRAIN_LIVE_LEVEL` en `shared/overlayPolicy.ts` queda en `'options'` para pruebas/uso personal; antes de enviar a Riot se puede cambiar en 1 línea a `'context'` (solo hechos) si se prefiere.
+- **Pendiente opcional del usuario:** jugar una partida con bots con `npm.cmd run capture:live` abierto para resolver los `[VERIFICAR]` de torres/épicos en `:2999`.
+
 ## Sprint 3 — **S3-F6 COMPLETA** (Autopsia macro pro: `macroAutopsyEngine.ts` + UI + T51–T59)
 - **`shared/types.ts`:** añadidos `MacroFindingKind`, `MacroFinding`, `MacroVerdict`, `MacroAutopsy` y `TimelineAutopsy.macro` (sin nota numérica global, solo veredictos cualitativos `solid` / `review` / `critical` / `no_data`).
 - **`server/src/engines/macroAutopsyEngine.ts`:** cobertura real (`teamGold`, `structures`, `objectives`), 7 reglas de auditoría (`death_before_objective`, `lead_thrown`, `missed_trade`, `baron_unused`, `numbers_unused`, `good_conversion`, `good_trade`), exclusión de Larvas (`HORDE`) y últimos 60 s, selección máx. 6 / máx. 2 por tipo con 1 puesto reservado para hallazgo positivo, orden cronológico y tono no culpabilizante.
