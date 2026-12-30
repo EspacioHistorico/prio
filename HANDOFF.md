@@ -2,14 +2,33 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 · Fases S2-F0, S2-F1, S2-F2 y S2-F3 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 · Fases S2-F0 a S2-F4 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
-- **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
+- **Instalador Windows:** `desktop\release\Prio Setup 0.1.0.exe` (**116.39 MB**, NSIS x64 por usuario, sin firma de código en pruebas)
+- **App portable:** `desktop\release\win-unpacked\Prio.exe`
+- **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat` o `Prio.exe`)
 - **Estado de checks:**
-  - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **85/85 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3)
-  - `npm.cmd run build` → OK (`client/dist/` con fuentes `.woff2` locales y `server/dist/` compilados)
-- **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json` con `from`/`into`/`baseCost`/`maxStacks`/`consumed`)
+  - `npm.cmd run typecheck` + `npm.cmd run desktop:typecheck` → OK (0 errores en servidor, cliente y escritorio)
+  - `npm.cmd test` → **88/88 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3 + 3 S2-F4)
+  - `npm.cmd run build` → OK (`client/dist/` + `server/dist/`)
+  - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
+- **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
+
+## Resumen de fase S2-F4 (App de escritorio con Electron)
+- **`server/src/index.ts` y `start.ts`:** Refactorizado a `createPrioServer(options)` (`start()`/`stop()` limpio, sin abrir el puerto al importar). `/api/health` añade `version: "0.1.0"`. `config.ts` compatible con bundle CJS (`esbuild`).
+- **`desktop/` (`main.ts`, `serverHost.ts`, `serverEntry.ts`, `windowState.ts`, `preload.cts`):**
+  - Electron `45.8.3`, electron-builder `26.18.0`, esbuild `0.28.2`, sin módulos nativos.
+  - Servidor empaquetado (`server-bundle.cjs`, `1.6 MB`) ejecutado en `utilityProcess` con reinicio automático (máx. 3 en 1 min) y detección de conflicto de puerto `4747`.
+  - Ventana `1100×760` (mín. `420×600`), fondo `#101314`, posición validada en pantalla (`ensureOnScreen`), instancia única, bandeja del sistema (minimizar al cerrar, abrir, iniciar con Windows apagado por defecto, importar datos de carpeta anterior copiando sin mover, salir).
+  - Seguridad: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity: true`, CSP estricta, permisos denegados, navegación limitada a `127.0.0.1:4747`, sin admin (`asInvoker`).
+  - Icono propio **"Prioridad Uno"** (`desktop/assets/icon.png` y `icon.ico`, embebido en `Prio.exe` con `signExecutable: false`).
+  - `SettingsModal.tsx` añade sección **"Aplicación de escritorio"** cuando se ejecuta dentro de Electron.
+- **A13 (`scripts/check-build.mjs`, `start-prio.bat`):** Recompila automáticamente cuando las fuentes son más nuevas que `dist` y abre `Prio.exe` (manteniendo navegador como respaldo).
+- **Mediciones (sección 6.4):**
+  - Tamaño del instalador `.exe`: **116.39 MB**
+  - Memoria RAM en reposo (3 procesos al arrancar con diálogo de bienvenida): **182.9 MB** (objetivo `< 350 MB`)
+  - CPU inicial acumulada: **0.52 s** (medición en partida pendiente en `S2-F5`)
+  - Nota: sin firma de código, Windows puede mostrar *"Windows protegió su PC"* al instalar; firmar es requisito del lanzamiento público.
 
 ## Resumen de fase S2-F3 (Importación en 1 clic: Runas, Hechizos D/F y Sets de ítems seguros)
 - **`server/src/connectors/lcuWrite.ts`:** Puerta única de escritura al LCU con lista blanca estricta (4 operaciones: `POST/DELETE` páginas `Prio - `, `PATCH my-selection` solo con `spell1Id`/`spell2Id`, `PUT item-sets` validado). Verificado con escaneo estático en `s2-f3.test.ts` (0 escrituras directas fuera de `lcuWrite.ts`).
@@ -81,5 +100,5 @@
   1. `ChampionSplash.tsx`: faltaba `absolute inset-0` en el contenedor de imagen (empujaba el texto fuera del hero); corregido y verificado en Perfil, Draft, Plan y Autopsia.
   2. `historyService.ts`: en modo Demo, `getMatchAutopsy` devolvía siempre Ahri; ahora refleja la partida elegida (`Syndra 8/2/9`, `Orianna 3/6/4`, etc.) y `Anterior`/`Siguiente` funcionan.
 
-## Próximo paso sugerido: **Sprint 2 · Fase S2-F4 (App de escritorio con Electron)**
-- Crear `desktop/` (`main.ts`, `serverHost.ts`, `preload.cts`, `electron-builder.yml`), separar `createPrioServer` en `server/src/index.ts`, añadir `desktop:dev` / `desktop:build` y actualizar `start-prio.bat` según la sección 6 de `SPRINT_2_SPEC.md`.
+## Próximo paso sugerido: **Sprint 2 · Fase S2-F5 (Mini-Overlay sobre LoL y `docs/RIOT_COMPLIANCE.md`)**
+- Implementar `desktop/src/overlay.ts`, `OverlayView`, atajo global configurable (`Alt+P` / alternativa `Alt+Z` si abre la tienda), detección de modo `Sin bordes` y `docs/RIOT_COMPLIANCE.md` según la sección 7 y 2.3 de `SPRINT_2_SPEC.md`.

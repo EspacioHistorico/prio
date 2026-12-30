@@ -1,0 +1,24 @@
+{
+  "name": "prio-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prio — Aplicación de escritorio para League of Legends",
+  "main": "dist/main.cjs",
+  "author": "Prio",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:main": "esbuild src/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/main.cjs",
+    "build:preload": "esbuild src/preload.cts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.cjs",
+    "build:server": "esbuild src/serverEntry.ts --bundle --platform=node --format=cjs --outfile=dist/server-bundle.cjs",
+    "build": "npm.cmd run build:main && npm.cmd run build:preload && npm.cmd run build:server",
+    "dev": "electron .",
+    "dist": "npm.cmd run build && electron-builder --win nsis --x64 --config electron-builder.yml && node scripts/verify-pack.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.0",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.7.3"
+  }
+}

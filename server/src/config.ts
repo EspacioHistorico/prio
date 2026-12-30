@@ -3,7 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { UserConfig } from '../../shared/types.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const moduleDir =
+  typeof __dirname === 'string' && __dirname.length > 0
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 export const DEFAULT_SPELLS_BY_ROLE: Record<UserConfig['primaryRole'], [number, number]> = {
   TOP: [4, 12],
@@ -29,7 +32,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   spellsByChampion: {},
 };
 
-export function findRepoRoot(startDir: string = __dirname): string {
+export function findRepoRoot(startDir: string = moduleDir): string {
   let current = path.resolve(startDir);
   for (let i = 0; i < 8; i++) {
     const pkgPath = path.join(current, 'package.json');
@@ -50,7 +53,7 @@ export function findRepoRoot(startDir: string = __dirname): string {
   return path.resolve(startDir, '../..');
 }
 
-export function resolveDataDir(startDir: string = __dirname): string {
+export function resolveDataDir(startDir: string = moduleDir): string {
   const override = process.env.PRIO_DATA_DIR?.trim();
   if (override) {
     return path.resolve(override);
@@ -59,14 +62,14 @@ export function resolveDataDir(startDir: string = __dirname): string {
 }
 
 export function getDataDir(): string {
-  return resolveDataDir(__dirname);
+  return resolveDataDir(moduleDir);
 }
 
-export const DATA_DIR = resolveDataDir(__dirname);
+export const DATA_DIR = resolveDataDir(moduleDir);
 
 export function migrateLegacyDataIfNeeded(
   dataDir: string = getDataDir(),
-  repoRoot: string = findRepoRoot(__dirname)
+  repoRoot: string = findRepoRoot(moduleDir)
 ): void {
   const legacyDir = path.join(repoRoot, 'server', 'dist', 'data');
   if (path.resolve(legacyDir) === path.resolve(dataDir)) return;

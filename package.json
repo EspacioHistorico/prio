@@ -11,6 +11,10 @@
     "build:client": "npm.cmd --prefix client run build",
     "build:server": "npm.cmd --prefix server run build",
     "build": "npm.cmd --prefix client run build && npm.cmd --prefix server run build",
+    "desktop:install": "npm.cmd --prefix desktop install",
+    "desktop:typecheck": "npm.cmd --prefix desktop run typecheck",
+    "desktop:dev": "npm.cmd run build && npm.cmd --prefix desktop run build && npm.cmd --prefix desktop run dev",
+    "desktop:build": "npm.cmd run build && npm.cmd --prefix desktop run dist",
     "typecheck": "npm.cmd --prefix server run typecheck && npm.cmd --prefix client run typecheck",
     "test": "npm.cmd --prefix server run test",
     "start": "npm.cmd --prefix server run start"

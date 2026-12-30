@@ -1,5 +1,5 @@
 import { Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   FlashKey,
   ImportPartsConfig,
@@ -8,6 +8,17 @@ import type {
   Role,
   UpdateConfigRequest,
 } from '../../../shared/types';
+
+declare global {
+  interface Window {
+    prioDesktop?: {
+      getInfo: () => Promise<{ version: string; isPackaged: boolean; dataDir: string }>;
+      getAutoLaunch: () => Promise<boolean>;
+      setAutoLaunch: (enabled: boolean) => Promise<boolean>;
+      importPreviousData: () => Promise<{ ok: boolean; message: string }>;
+    };
+  }
+}
 
 interface SettingsModalProps {
   config: PublicUserConfig;
@@ -63,8 +74,15 @@ export function SettingsModal({
   );
   const [spellsByRole, setSpellsByRole] = useState<Record<Role, [number, number]>>(config.spellsByRole);
   const [itemSetNotice, setItemSetNotice] = useState<string | null>(null);
+  const [autoLaunch, setAutoLaunch] = useState<boolean>(false);
+  const [desktopNotice, setDesktopNotice] = useState<string | null>(null);
   const [newChamp, setNewChamp] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!window.prioDesktop) return;
+    void window.prioDesktop.getAutoLaunch().then(setAutoLaunch).catch(() => {});
+  }, []);
 
   const addChamp = () => {
     const clean = newChamp.trim();
@@ -207,7 +225,7 @@ export function SettingsModal({
               placeholder={
                 config.riotApiKeySet && !clearKey
                   ? 'Clave guardada (deja vacío para conservar)'
-                  : 'RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+                  : 'Pega aquí tu clave de Riot Developer Portal'
               }
               className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
             />
@@ -406,6 +424,38 @@ export function SettingsModal({
               <p className="text-[13px] text-[#E9EEEC]">{itemSetNotice}</p>
             )}
           </div>
+
+          {typeof window !== 'undefined' && window.prioDesktop && (
+            <div className="space-y-2.5 border-t border-[#2C3437] pt-4">
+              <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Aplicación de escritorio</h3>
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
+                <input
+                  type="checkbox"
+                  checked={autoLaunch}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    void window.prioDesktop?.setAutoLaunch(next).then(setAutoLaunch);
+                  }}
+                  className="h-4 w-4 accent-[#E9EEEC]"
+                />
+                Iniciar con Windows
+              </label>
+              <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void window.prioDesktop?.importPreviousData().then((r) => setDesktopNotice(r.message))
+                  }
+                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                >
+                  Importar datos de una carpeta anterior
+                </button>
+              </div>
+              {desktopNotice && (
+                <p className="text-[13px] text-[#E9EEEC]">{desktopNotice}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 border-t border-[#2C3437] px-5 py-4">

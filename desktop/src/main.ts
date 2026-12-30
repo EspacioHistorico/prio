@@ -1,0 +1,371 @@
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  session,
+  shell,
+  Tray,
+  type IpcMainInvokeEvent,
+} from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { PRIO_URL, PRIO_VERSION, ServerHost } from './serverHost.js';
+import {
+  ensureOnScreen,
+  loadDesktopState,
+  saveDesktopState,
+  type PersistedDesktopState,
+} from './windowState.js';
+
+const hasSingleInstance = app.requestSingleInstanceLock();
+if (!hasSingleInstance) {
+  app.quit();
+}
+
+let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let serverHost: ServerHost | null = null;
+let isQuitting = false;
+let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
+
+const stateFilePath = () => path.join(app.getPath('userData'), 'window-state.json');
+
+function getDataDir(): string {
+  return app.isPackaged
+    ? path.join(app.getPath('userData'), 'data')
+    : path.resolve(__dirname, '../../data');
+}
+
+function getClientDir(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'client-dist')
+    : path.resolve(__dirname, '../../client/dist');
+}
+
+function getIconPath(): string {
+  const ico = path.resolve(__dirname, '../assets/icon.ico');
+  if (fs.existsSync(ico)) return ico;
+  return path.resolve(__dirname, '../assets/icon.png');
+}
+
+function isTrustedSender(event: IpcMainInvokeEvent): boolean {
+  const url = event.senderFrame?.url || '';
+  return url.startsWith(`${PRIO_URL}/`) || url === PRIO_URL;
+}
+
+function copyDirectoryRecursive(src: string, dest: string): number {
+  let copied = 0;
+  if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      copied += copyDirectoryRecursive(srcPath, destPath);
+    } else if (entry.isFile()) {
+      if (!fs.existsSync(destPath)) {
+        fs.copyFileSync(srcPath, destPath);
+        copied += 1;
+      }
+    }
+  }
+  return copied;
+}
+
+async function importPreviousDataInteractive(): Promise<{ ok: boolean; message: string }> {
+  const result = await dialog.showOpenDialog(mainWindow || undefined!, {
+    title: 'Selecciona tu carpeta anterior de datos de Prio (data)',
+    properties: ['openDirectory'],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return { ok: false, message: 'Importación cancelada.' };
+  }
+  const srcDir = result.filePaths[0];
+  const targetDir = getDataDir();
+  if (path.resolve(srcDir) === path.resolve(targetDir)) {
+    return { ok: false, message: 'Esa carpeta ya es la actual de Prio.' };
+  }
+  const hasConfig = fs.existsSync(path.join(srcDir, 'config.json'));
+  const hasProfiles = fs.existsSync(path.join(srcDir, 'profiles'));
+  if (!hasConfig && !hasProfiles) {
+    return {
+      ok: false,
+      message: 'No se encontró config.json ni la carpeta profiles en esa ubicación.',
+    };
+  }
+  const copied = copyDirectoryRecursive(srcDir, targetDir);
+  return {
+    ok: true,
+    message: `Se copiaron ${copied} archivo(s) sin mover el original. Reinicia Prio para aplicar todo.`,
+  };
+}
+
+function setupSecurityHandlers(): void {
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {
+    callback(false);
+  });
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (!details.url.startsWith(PRIO_URL)) {
+      callback({ responseHeaders: details.responseHeaders });
+      return;
+    }
+    const headers = { ...(details.responseHeaders || {}) };
+    headers['Content-Security-Policy'] = [
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://ddragon.leagueoflegends.com; connect-src 'self' http://127.0.0.1:4747 ws://127.0.0.1:4747; object-src 'none'; frame-ancestors 'none'; base-uri 'self'",
+    ];
+    callback({ responseHeaders: headers });
+  });
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle('prio:get-info', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return {
+      version: PRIO_VERSION,
+      isPackaged: app.isPackaged,
+      dataDir: getDataDir(),
+    };
+  });
+
+  ipcMain.handle('prio:get-auto-launch', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return app.getLoginItemSettings().openAtLogin;
+  });
+
+  ipcMain.handle('prio:set-auto-launch', (event, enabled: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    if (typeof enabled !== 'boolean') throw new Error('Invalid argument');
+    app.setLoginItemSettings({ openAtLogin: enabled });
+    updateTrayMenu();
+    return app.getLoginItemSettings().openAtLogin;
+  });
+
+  ipcMain.handle('prio:import-previous-data', async (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return importPreviousDataInteractive();
+  });
+}
+
+function showMainWindow(): void {
+  if (!mainWindow) {
+    createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function updateTrayMenu(): void {
+  if (!tray) return;
+  const openAtLogin = app.getLoginItemSettings().openAtLogin;
+  const menu = Menu.buildFromTemplate([
+    { label: 'Abrir Prio', click: () => showMainWindow() },
+    {
+      label: 'Mostrar overlay',
+      click: () => {
+        dialog.showMessageBox({
+          type: 'info',
+          title: 'Prio — Overlay',
+          message: 'El Mini-Overlay se incorpora en la fase S2-F5.',
+        });
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Iniciar con Windows',
+      type: 'checkbox',
+      checked: openAtLogin,
+      click: (item) => {
+        app.setLoginItemSettings({ openAtLogin: item.checked });
+      },
+    },
+    {
+      label: 'Importar datos de una carpeta anterior',
+      click: () => {
+        void importPreviousDataInteractive().then((res) => {
+          dialog.showMessageBox({
+            type: res.ok ? 'info' : 'warning',
+            title: 'Prio — Importar datos',
+            message: res.message,
+          });
+        });
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Salir',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+  tray.setContextMenu(menu);
+}
+
+function createTray(): void {
+  const iconImg = nativeImage.createFromPath(getIconPath());
+  tray = new Tray(iconImg);
+  tray.setToolTip('Prio — League of Legends');
+  tray.on('double-click', () => showMainWindow());
+  updateTrayMenu();
+}
+
+function createMainWindow(): void {
+  const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+  const bounds = ensureOnScreen(desktopState, workAreas);
+
+  mainWindow = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    minWidth: 420,
+    minHeight: 600,
+    backgroundColor: '#101314',
+    title: 'Prio — League of Legends',
+    icon: getIconPath(),
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(PRIO_URL)) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  const persistBounds = () => {
+    if (!mainWindow) return;
+    const b = mainWindow.getBounds();
+    desktopState = { ...desktopState, x: b.x, y: b.y, width: b.width, height: b.height };
+    saveDesktopState(stateFilePath(), desktopState);
+  };
+
+  mainWindow.on('resize', persistBounds);
+  mainWindow.on('move', persistBounds);
+
+  mainWindow.on('close', (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    persistBounds();
+    mainWindow?.hide();
+    if (!desktopState.trayNoticeShown && tray) {
+      desktopState.trayNoticeShown = true;
+      saveDesktopState(stateFilePath(), desktopState);
+      tray.displayBalloon({
+        title: 'Prio',
+        content: 'Prio sigue activo en la bandeja del sistema. Clic derecho en el icono para salir.',
+      });
+    }
+  });
+
+  void mainWindow.loadURL(PRIO_URL);
+}
+
+app.on('second-instance', () => {
+  showMainWindow();
+});
+
+app.on('before-quit', (event) => {
+  if (!serverHost || isQuitting) {
+    if (serverHost) {
+      void serverHost.stop();
+      serverHost = null;
+    }
+    return;
+  }
+  event.preventDefault();
+  isQuitting = true;
+  void serverHost.stop().finally(() => {
+    serverHost = null;
+    app.quit();
+  });
+});
+
+app.on('window-all-closed', () => {
+  // Permanecer en la bandeja hasta que el usuario elija "Salir"
+});
+
+void app.whenReady().then(async () => {
+  if (!hasSingleInstance) return;
+  Menu.setApplicationMenu(null);
+  desktopState = loadDesktopState(stateFilePath());
+
+  const dataDir = getDataDir();
+  if (app.isPackaged && !fs.existsSync(path.join(dataDir, 'config.json')) && !desktopState.firstImportPrompted) {
+    desktopState.firstImportPrompted = true;
+    saveDesktopState(stateFilePath(), desktopState);
+    const choice = await dialog.showMessageBox({
+      type: 'question',
+      title: 'Bienvenido a Prio',
+      message: '¿Quieres importar tus datos de una carpeta anterior de Prio?',
+      detail: 'Se hará una copia segura; la carpeta original no se moverá ni se borrará.',
+      buttons: ['Importar carpeta', 'Empezar de cero'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (choice.response === 0) {
+      await importPreviousDataInteractive();
+    }
+  }
+
+  setupSecurityHandlers();
+  registerIpcHandlers();
+
+  serverHost = new ServerHost({
+    bundlePath: path.join(__dirname, 'server-bundle.cjs'),
+    dataDir,
+    clientDir: getClientDir(),
+    onFatalError: (msg) => {
+      dialog.showErrorBox('Prio — Error del servidor', msg);
+    },
+  });
+
+  try {
+    const res = await serverHost.start();
+    if (res.mode === 'port_conflict') {
+      dialog.showErrorBox(
+        'Prio — Puerto 4747 ocupado',
+        'Otro programa usa el puerto 4747. Ciérralo y vuelve a abrir Prio.'
+      );
+      isQuitting = true;
+      app.quit();
+      return;
+    }
+  } catch (err) {
+    dialog.showErrorBox(
+      'Prio — No se pudo iniciar',
+      err instanceof Error ? err.message : 'Error inesperado al iniciar el servidor.'
+    );
+    isQuitting = true;
+    app.quit();
+    return;
+  }
+
+  createTray();
+  createMainWindow();
+});

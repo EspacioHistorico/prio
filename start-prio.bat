@@ -8,12 +8,28 @@ echo   100%% APIs oficiales de Riot · Cero bloatware
 echo ================================================
 echo.
 
-if not exist "server\dist\server\src\index.js" (
-  echo [Prio] Compilando primera vez...
+node scripts\check-build.mjs
+if %errorlevel% neq 0 (
+  echo [Prio] Detectados cambios en el codigo. Recompilando...
   call npm.cmd run build
+  if %errorlevel% neq 0 (
+    echo [Prio] Error al compilar.
+    pause
+    exit /b 1
+  )
 )
 
-start "Prio Server" /min cmd /c "node server\dist\server\src\index.js"
+if exist "desktop\release\win-unpacked\Prio.exe" (
+  start "" "desktop\release\win-unpacked\Prio.exe"
+  exit /b 0
+)
+
+if exist "desktop\node_modules\.bin\electron.cmd" if exist "desktop\dist\main.cjs" (
+  start "" "desktop\node_modules\.bin\electron.cmd" "desktop"
+  exit /b 0
+)
+
+start "Prio Server" /min cmd /c "node server\dist\server\src\start.js"
 timeout /t 2 /nobreak >nul
 
 where msedge >nul 2>nul

@@ -2,8 +2,11 @@
 node_modules/
 server/node_modules/
 client/node_modules/
+desktop/node_modules/
 server/dist/
 client/dist/
+desktop/dist/
+desktop/release/
 
 # Datos locales y claves privadas (NO subir Riot API Keys)
 data/
