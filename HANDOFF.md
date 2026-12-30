@@ -14,6 +14,11 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — Fase 1 (Investigación Pro-Macro lista para Claude Code)
+- **Documento base:** `docs/PRO_MACRO_RESEARCH.md` (creado por Antigravity).
+- **Contenido:** arquitectura en 2 capas (Motor Táctico Determinista Local `< 5 ms` + Coach Profundo Pre/Post-partida), campos legales aún sin usar en `:2999` (`isDead`, `respawnTimer`, `wardScore`, `summonerSpells`/TP, `DragonType`, `HordeKill`/`HeraldKill`, ventana 180 s de Barón, `TurretKilled` por carril/tier, `InhibKilled`, `Ace`), taxonomía 5v5 (`Front-to-Back`, `Dive`, `Pick`, `Poke/Siege`, `Splitpush`) con curvas `early/mid/late`, playbook LCK/LEC/Worlds (90/60 s, cross-mapping, 1-4 vs 1-3-1, comeback con bounties/stop bleeding), adaptación real `Solo Q (1v9)` vs `Equipo/Flex` y guardrails Riot Games (`OVERLAY_LIVE_ALLOWED`).
+- **Siguiente paso:** Claude Code lee `docs/PRO_MACRO_RESEARCH.md` y diseña `SPRINT_3_BRAIN_SPEC.md` para que Antigravity lo implemente por fases.
+
 ## Resumen de rediseño **Hextech Cyber-Obsidian** + Suite Blitz-Killer (0% anuncios) + Icono de escritorio
 - **Icono propio Hextech Cyber-Obsidian:** generado y empaquetado en `desktop/assets/icon.png` (`256×256`, 111 KB), `desktop/assets/icon.ico` (multi-res `16/32/48/64/128/256`, 157 KB) y `client/public/favicon.png` (`64×64`). Embebido en `Prio.exe` y en `Prio Setup 0.1.0.exe`.
 - **Sistema de diseño Hextech Cyber-Obsidian (`client/src/index.css`, `PrioritySlab.tsx`, `ChampionSplash.tsx`, `StatusBar.tsx`, `App.tsx`, `desktop/src/main.ts`):** fondo obsidiana profundo (`#06090F`) con micro-grilla táctica sutil, paneles de vidrio oscuro (`.hex-panel`), Command Slab con línea energética cian→oro (`.hex-slab`), emblema hexagonal SVG en barra superior y cero texto oscuro sobre oscuro. Transparencia intacta en `?view=overlay` y `?view=tab-hud`.
