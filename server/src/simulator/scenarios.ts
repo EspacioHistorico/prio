@@ -1,6 +1,7 @@
 import type {
   ChampSelectState,
   LiveGameState,
+  LiveTelemetry,
   MatchSummary,
   PlayerProfile,
   TimelineAutopsy,
@@ -145,6 +146,304 @@ export function buildSimulatedLiveGame(
       { eventName: 'TurretKilled', eventTime: 780 },
     ],
   };
+}
+
+export type DemoBrainCase =
+  | 'parejo'
+  | 'ventaja_5v4'
+  | 'remontada'
+  | 'baron_activo'
+  | 'alma_rival'
+  | 'inferioridad';
+
+export const VALID_DEMO_BRAIN_CASES: readonly DemoBrainCase[] = [
+  'parejo',
+  'ventaja_5v4',
+  'remontada',
+  'baron_activo',
+  'alma_rival',
+  'inferioridad',
+];
+
+function emptySeenTelemetry(): LiveTelemetry {
+  return {
+    epicFeed: 'seen',
+    dragons: [],
+    barons: [],
+    heralds: [],
+    hordes: [],
+    turretsLost: [],
+    inhibitorsLost: [],
+    aces: [],
+    kills: [],
+    allyWardScore: null,
+  };
+}
+
+export function applyDemoBrainCase(
+  base: LiveGameState,
+  brainCase: DemoBrainCase
+): LiveGameState {
+  const live: LiveGameState = {
+    ...base,
+    activePlayer: { ...base.activePlayer },
+    allies: base.allies.map((a) => ({
+      ...a,
+      isDead: false,
+      respawnTimer: 0,
+      hasSmite: a.position === 'JUNGLE',
+    })),
+    enemies: base.enemies.map((e) => ({
+      ...e,
+      isDead: false,
+      respawnTimer: 0,
+      hasSmite: e.position === 'JUNGLE',
+    })),
+    events: [...base.events],
+  };
+
+  const telemetry = emptySeenTelemetry();
+  let allyDragons = 0;
+  let enemyDragons = 0;
+  let allyTowers = 0;
+  let enemyTowers = 0;
+  let allyBarons = 0;
+  let enemyBarons = 0;
+
+  switch (brainCase) {
+    case 'parejo': {
+      // 18:00, 5v5, even kills/towers, dragon recently taken (next in 180 s), baron not yet spawned
+      live.gameTime = 1080;
+      live.allies = live.allies.map((a, idx) => ({
+        ...a,
+        kills: idx === 2 ? 2 : 1,
+        deaths: 1,
+        assists: 2,
+        level: 11,
+        creepScore: a.position === 'UTILITY' ? 24 : 135,
+      }));
+      live.enemies = live.enemies.map((e, idx) => ({
+        ...e,
+        kills: idx === 2 ? 2 : 1,
+        deaths: 1,
+        assists: 2,
+        level: 11,
+        creepScore: e.position === 'UTILITY' ? 22 : 134,
+      }));
+      live.activePlayer.kills = 2;
+      live.activePlayer.deaths = 1;
+      live.activePlayer.assists = 2;
+      telemetry.dragons = [
+        { time: 600, by: 'ally', kind: 'fire', stolen: false },
+        { time: 960, by: 'enemy', kind: 'earth', stolen: false },
+      ];
+      allyDragons = 1;
+      enemyDragons = 1;
+      allyTowers = 1;
+      enemyTowers = 1;
+      break;
+    }
+
+    case 'ventaja_5v4': {
+      // 27:00, 5v4 with enemy jungler dead 38 s, Baron alive, dragon recently killed
+      live.gameTime = 1620;
+      live.allies = live.allies.map((a, idx) => ({
+        ...a,
+        kills: idx === 1 ? 5 : 3,
+        deaths: 2,
+        assists: 4,
+        level: 15,
+        creepScore: a.position === 'UTILITY' ? 35 : 195,
+      }));
+      live.enemies = live.enemies.map((e) => {
+        const isJg = e.position === 'JUNGLE';
+        return {
+          ...e,
+          kills: 2,
+          deaths: isJg ? 4 : 3,
+          assists: 2,
+          level: 14,
+          creepScore: e.position === 'UTILITY' ? 30 : 175,
+          isDead: isJg,
+          respawnTimer: isJg ? 38 : 0,
+        };
+      });
+      live.activePlayer.kills = 3;
+      live.activePlayer.deaths = 2;
+      live.activePlayer.assists = 4;
+      telemetry.dragons = [
+        { time: 720, by: 'ally', kind: 'water', stolen: false },
+        { time: 1080, by: 'enemy', kind: 'air', stolen: false },
+        { time: 1450, by: 'ally', kind: 'hextech', stolen: false },
+      ];
+      allyDragons = 2;
+      enemyDragons = 1;
+      allyTowers = 4;
+      enemyTowers = 2;
+      break;
+    }
+
+    case 'remontada': {
+      // 18:00, behind, enemy Zed on a 4-kill streak, no objective <= 60 s -> hunt_streak + enemy_streak alert
+      live.gameTime = 1080;
+      live.allies = live.allies.map((a) => ({
+        ...a,
+        kills: a.isActivePlayer ? 2 : 1,
+        deaths: 4,
+        assists: 2,
+        level: 10,
+        creepScore: a.position === 'UTILITY' ? 22 : 118,
+      }));
+      live.enemies = live.enemies.map((e) => {
+        const isZed = e.championName === 'Zed';
+        return {
+          ...e,
+          kills: isZed ? 8 : 3,
+          deaths: isZed ? 1 : 2,
+          assists: 3,
+          level: isZed ? 13 : 11,
+          creepScore: e.position === 'UTILITY' ? 26 : 150,
+        };
+      });
+      live.activePlayer.kills = 2;
+      live.activePlayer.deaths = 4;
+      live.activePlayer.assists = 2;
+      telemetry.dragons = [
+        { time: 600, by: 'enemy', kind: 'fire', stolen: false },
+        { time: 960, by: 'enemy', kind: 'earth', stolen: false },
+      ];
+      telemetry.kills = [
+        { time: 700, killerName: 'ShadowDiff', victimName: 'VientoSur', by: 'enemy' },
+        { time: 800, killerName: 'ShadowDiff', victimName: 'RuinaLAT', by: 'enemy' },
+        { time: 900, killerName: 'ShadowDiff', victimName: 'PowPow99', by: 'enemy' },
+        { time: 1000, killerName: 'ShadowDiff', victimName: 'LanternGod', by: 'enemy' },
+      ];
+      allyDragons = 0;
+      enemyDragons = 2;
+      allyTowers = 1;
+      enemyTowers = 4;
+      break;
+    }
+
+    case 'baron_activo': {
+      // 28:00, ally Baron killed 40 s ago (140 s remaining), ahead -> baron_lanes + ally_baron
+      live.gameTime = 1680;
+      live.allies = live.allies.map((a, idx) => ({
+        ...a,
+        kills: idx === 2 ? 6 : 4,
+        deaths: 2,
+        assists: 5,
+        level: 15,
+        creepScore: a.position === 'UTILITY' ? 40 : 210,
+      }));
+      live.enemies = live.enemies.map((e) => ({
+        ...e,
+        kills: 2,
+        deaths: 4,
+        assists: 2,
+        level: 13,
+        creepScore: e.position === 'UTILITY' ? 32 : 175,
+      }));
+      live.activePlayer.kills = 6;
+      live.activePlayer.deaths = 2;
+      live.activePlayer.assists = 5;
+      telemetry.barons = [{ time: 1640, by: 'ally', stolen: false }];
+      telemetry.dragons = [
+        { time: 720, by: 'ally', kind: 'fire', stolen: false },
+        { time: 1140, by: 'ally', kind: 'water', stolen: false },
+        { time: 1560, by: 'enemy', kind: 'air', stolen: false },
+      ];
+      allyBarons = 1;
+      allyDragons = 2;
+      enemyDragons = 1;
+      allyTowers = 5;
+      enemyTowers = 2;
+      break;
+    }
+
+    case 'alma_rival': {
+      // 26:00, enemy at 3 dragons (last at 1320 -> next in 60 s), slightly behind -> deny_soul
+      live.gameTime = 1560;
+      live.allies = live.allies.map((a) => ({
+        ...a,
+        kills: 2,
+        deaths: 3,
+        assists: 3,
+        level: 14,
+        creepScore: a.position === 'UTILITY' ? 34 : 185,
+      }));
+      live.enemies = live.enemies.map((e) => ({
+        ...e,
+        kills: 3,
+        deaths: 2,
+        assists: 3,
+        level: 14,
+        creepScore: e.position === 'UTILITY' ? 34 : 192,
+      }));
+      live.activePlayer.kills = 2;
+      live.activePlayer.deaths = 3;
+      live.activePlayer.assists = 3;
+      telemetry.dragons = [
+        { time: 420, by: 'enemy', kind: 'fire', stolen: false },
+        { time: 840, by: 'enemy', kind: 'earth', stolen: false },
+        { time: 1320, by: 'enemy', kind: 'water', stolen: false },
+      ];
+      allyDragons = 0;
+      enemyDragons = 3;
+      allyTowers = 2;
+      enemyTowers = 3;
+      break;
+    }
+
+    case 'inferioridad': {
+      // 23:00, 3v5 for 28 s -> give_ground critical + numbers_down alert
+      live.gameTime = 1380;
+      live.allies = live.allies.map((a, idx) => {
+        const dead = idx === 0 || idx === 4;
+        return {
+          ...a,
+          kills: 2,
+          deaths: dead ? 4 : 2,
+          assists: 2,
+          level: 13,
+          creepScore: a.position === 'UTILITY' ? 28 : 165,
+          isDead: dead,
+          respawnTimer: idx === 0 ? 28 : idx === 4 ? 35 : 0,
+        };
+      });
+      live.enemies = live.enemies.map((e) => ({
+        ...e,
+        kills: 3,
+        deaths: 2,
+        assists: 3,
+        level: 13,
+        creepScore: e.position === 'UTILITY' ? 28 : 172,
+      }));
+      live.activePlayer.kills = 2;
+      live.activePlayer.deaths = 2;
+      live.activePlayer.assists = 2;
+      telemetry.dragons = [
+        { time: 660, by: 'ally', kind: 'air', stolen: false },
+        { time: 1100, by: 'enemy', kind: 'hextech', stolen: false },
+      ];
+      allyDragons = 1;
+      enemyDragons = 1;
+      allyTowers = 2;
+      enemyTowers = 3;
+      break;
+    }
+  }
+
+  live.telemetry = telemetry;
+  live.objectives = {
+    allyDragons,
+    enemyDragons,
+    allyTowers,
+    enemyTowers,
+    allyBarons,
+    enemyBarons,
+  };
+  return live;
 }
 
 export function buildSimulatedProfile(config: UserConfig): PlayerProfile {

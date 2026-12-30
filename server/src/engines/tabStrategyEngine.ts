@@ -33,7 +33,9 @@ function buildNeutralTabHudSnapshot(
       enemyTowers: 0,
       allyBarons: 0,
       enemyBarons: 0,
+      epicKnown: false,
     },
+    brain: null,
     macroPlan: {
       badge: hudMode === 'soloq' ? 'SOLO Q · EN ESPERA' : 'EN ESPERA',
       phaseLabel: 'Sin datos en vivo',
@@ -150,10 +152,16 @@ export function buildTabHudSnapshot(
     enemyBarons: 0,
   };
 
+  const brain = liveAllowed ? (snapshot.tacticalBrain ?? null) : null;
   const powerDiff = computePowerDiff(live);
 
-  const gameState: TabHudSnapshot['gameState'] =
-    powerDiff >= 8 ? 'ahead' : powerDiff <= -8 ? 'behind' : 'even';
+  const gameState: TabHudSnapshot['gameState'] = brain
+    ? brain.gameState
+    : powerDiff >= 8
+      ? 'ahead'
+      : powerDiff <= -8
+        ? 'behind'
+        : 'even';
 
   const stage = mins < 14 ? 'early' : mins < 25 ? 'mid' : 'late';
   const phaseLabel =
@@ -571,7 +579,9 @@ export function buildTabHudSnapshot(
       enemyTowers: obj.enemyTowers,
       allyBarons: obj.allyBarons,
       enemyBarons: obj.enemyBarons,
+      epicKnown: live.telemetry?.epicFeed === 'seen',
     },
+    brain,
     macroPlan: {
       badge,
       phaseLabel,

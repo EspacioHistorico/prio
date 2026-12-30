@@ -14,6 +14,14 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F3 COMPLETA** (Runtime en servidor, histéresis viva y 6 casos de Demo)
+- **`server/src/state/brainRuntime.ts`:** `BrainRuntime` con memoria de histéresis aislada en `tick()`, lectura pura sin efectos `current()` (usada por `buildSnapshot()`), memoización de `CompMatchup` por `rosterKey` y respeto de `resolveBrainLevel()` en servidor. Exporta `computeMatchupForLiveGame`.
+- **`server/src/simulator/scenarios.ts`:** `DemoBrainCase` y `applyDemoBrainCase` para los 6 casos (`parejo`, `ventaja_5v4`, `remontada`, `baron_activo`, `alma_rival`, `inferioridad`).
+- **`server/src/engines/tabStrategyEngine.ts`:** rellena `scoreSummary.epicKnown`, adjunta `brain` (respetando `liveAllowed`) y sincroniza `gameState` con `brain.gameState`.
+- **`server/src/index.ts`:** integra `brainRuntime.tick()` en `pollLiveClientOnce()`, `reset()` al cambiar modo/fase/`tabHudMode`, `tacticalBrain` en `buildSnapshot()`, y endpoint `POST /api/simulator/brain-case` (`400 INVALID_INPUT` para inválidos).
+- **Tests:** `server/src/engines/__tests__/s3-runtime.test.ts` (**T42–T44, T46–T49**). **`161/161` tests pasando** (17 archivos), `typecheck` 0 errores, `build` OK.
+- **Siguiente:** implementar **S3-F4** (`TabHudView` Tarjeta 1 + `LiveCoachView` tarjeta compacta del Cerebro).
+
 ## Sprint 3 — **S3-F2 COMPLETA** (Motor Táctico Puro: `winCondition.ts` + `tacticalBrainEngine.ts` + `overlayPolicy`)
 - **Commit de extracción previa (`49d5f2c`):** extraídos `computePowerDiff` y `selectWinCondition` a `server/src/engines/winCondition.ts`, consumidos por `tabStrategyEngine.ts` con sus 7 tests en verde sin tocar lógica.
 - **`shared/types.ts` y `shared/overlayPolicy.ts`:** tipos `TacticalBrainSnapshot`, `MacroPlay`, `BrainAlert`, `BrainLevel`, `PlayId`, `PlayFamily`; interruptor por niveles `BRAIN_LIVE_LEVEL` + `resolveBrainLevel()` (`options` / `context` / `off`).

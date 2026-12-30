@@ -5,11 +5,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { resolveBrainLevel } from '../../shared/overlayPolicy.js';
 import type {
   AppMode,
   AppSnapshot,
   ClientPhase,
   LcuTransport,
+  LiveGameState,
   LoadoutExecutionState,
   LoadoutPart,
   MissionCard,
@@ -41,6 +43,7 @@ import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
 import { buildTabHudSnapshot } from './engines/tabStrategyEngine.js';
+import { createBrainMemory, evaluateBrain } from './engines/tacticalBrainEngine.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -55,11 +58,15 @@ import {
   LoadoutSessionTracker,
 } from './services/loadoutService.js';
 import {
+  applyDemoBrainCase,
   buildSimulatedAutopsy,
   buildSimulatedChampSelect,
   buildSimulatedGameplanLobby,
   buildSimulatedLiveGame,
+  VALID_DEMO_BRAIN_CASES,
+  type DemoBrainCase,
 } from './simulator/scenarios.js';
+import { BrainRuntime, computeMatchupForLiveGame } from './state/brainRuntime.js';
 import {
   applyChampSelectDelete,
   createBroadcastCoalescer,
@@ -99,6 +106,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   const itemSetService = new ItemSetService();
   const loadoutTracker = new LoadoutSessionTracker();
   const liveEventLedger = new LiveEventLedger();
+  const brainRuntime = new BrainRuntime();
+  let demoBrainCase: DemoBrainCase | null = null;
   let lastGoodLiveAt = 0;
 
   let config: UserConfig = loadConfig();
@@ -171,7 +180,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         simulatorScenario === 'loading_gameplan'
           ? buildSimulatedGameplanLobby(config)
           : buildSimulatedChampSelect(config);
-      const simLive = buildSimulatedLiveGame(config, simulatedGold);
+      const baseSimLive = buildSimulatedLiveGame(config, simulatedGold);
+      const simLive = demoBrainCase
+        ? applyDemoBrainCase(baseSimLive, demoBrainCase)
+        : baseSimLive;
       const simAutopsy = buildSimulatedAutopsy(config);
 
       const phaseMap: Record<SimulatorScenario, ClientPhase> = {
@@ -185,6 +197,21 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       const simDraftStats = historyService.getDraftPersonalStats('simulator', config, simCs.playerRole);
       const simLiveMeta = resolveChampion(simLive.activePlayer.championName, { warn: false });
       const simLiveVariantId = simLiveMeta ? liveSession.manualDraftVariants[simLiveMeta.key] : undefined;
+      const simHudMode = config.overlay.tabHudMode === 'team' ? 'team' : 'soloq';
+      const simBrainLevel = resolveBrainLevel();
+      const simBrain =
+        simBrainLevel === 'off'
+          ? null
+          : evaluateBrain(
+              {
+                live: simLive,
+                mode: simHudMode,
+                role: simCs.playerRole,
+                matchup: computeMatchupForLiveGame(simLive),
+                level: simBrainLevel,
+              },
+              createBrainMemory()
+            ).snapshot;
 
       return {
         mode,
@@ -210,6 +237,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           playerRole: simCs.playerRole,
           personalStats: simDraftStats,
         }),
+        tacticalBrain: simBrain,
         autopsy: simAutopsy,
         activeMission,
         profile: historyService.getProfile('simulator', config),
@@ -268,6 +296,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       gameplan,
       liveGame,
       adaptiveBuild,
+      tacticalBrain: brainRuntime.current(),
       autopsy: cachedLiveAutopsy,
       activeMission,
       profile: historyService.getProfile('live', config),
@@ -545,6 +574,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.post('/api/mode', (req, res) => {
     const body = req.body as { mode?: AppMode; scenario?: SimulatorScenario };
+    const prevMode = mode;
     if (body.mode === 'live' || body.mode === 'simulator') {
       mode = body.mode;
       userChoseMode = true;
@@ -556,6 +586,12 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       simulatorScenario = body.scenario;
       mode = 'simulator';
       userChoseMode = true;
+    }
+    if (mode !== prevMode) {
+      brainRuntime.reset();
+      if (mode === 'live' && cachedLiveGame) {
+        tickLiveBrain(cachedLiveGame);
+      }
     }
     broadcast();
     res.json(buildSnapshot());
@@ -572,11 +608,39 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     res.json(buildSnapshot());
   });
 
+  app.post('/api/simulator/brain-case', (req, res) => {
+    const rawCase = req.body?.case;
+    if (
+      typeof rawCase !== 'string' ||
+      !(VALID_DEMO_BRAIN_CASES as readonly string[]).includes(rawCase)
+    ) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Caso de demo inválido.',
+      });
+      return;
+    }
+    demoBrainCase = rawCase as DemoBrainCase;
+    mode = 'simulator';
+    userChoseMode = true;
+    broadcast();
+    const snapshot = buildSnapshot();
+    res.json({ ok: true, case: demoBrainCase, tacticalBrain: snapshot.tacticalBrain, snapshot });
+  });
+
   app.post('/api/config', (req, res) => {
     const prevApiKey = config.riotApiKey;
+    const prevTabHudMode = config.overlay.tabHudMode;
     config = saveConfig(sanitizeConfigUpdate(req.body, config));
     if (config.riotApiKey !== prevApiKey) {
       historyService.onApiKeyChanged();
+    }
+    if (config.overlay.tabHudMode !== prevTabHudMode) {
+      brainRuntime.reset();
+      if (cachedLiveGame) {
+        tickLiveBrain(cachedLiveGame);
+      }
     }
     pushToast('success', 'Ajustes de Prio guardados.');
     broadcast();
@@ -858,7 +922,33 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       schedulePostGameSyncRetries();
     }
 
+    if (
+      !liveClientConnected &&
+      (livePhase === 'EndOfGame' ||
+        livePhase === 'WaitingForStats' ||
+        livePhase === 'PreEndOfGame' ||
+        livePhase === 'Lobby' ||
+        livePhase === 'None' ||
+        livePhase === 'Disconnected')
+    ) {
+      brainRuntime.reset();
+    }
+
     rearmLiveClientPoll();
+  }
+
+  function tickLiveBrain(live: LiveGameState): void {
+    const effectiveRole =
+      liveSession.manualDraftRole ??
+      liveSession.champSelect?.playerRole ??
+      liveSession.planChampSelect?.playerRole ??
+      config.primaryRole;
+    const hudMode = config.overlay.tabHudMode === 'team' ? 'team' : 'soloq';
+    brainRuntime.tick({
+      live,
+      mode: hudMode,
+      role: effectiveRole,
+    });
   }
 
   function rearmLiveClientPoll(): void {
@@ -887,12 +977,15 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       const liveRes = await pollLiveClient(liveEventLedger);
       if (liveRes.connected && liveRes.liveGame) {
         lastGoodLiveAt = Date.now();
+        const prevBrain = JSON.stringify(brainRuntime.current());
         const changed =
           !liveClientConnected ||
           JSON.stringify(cachedLiveGame) !== JSON.stringify(liveRes.liveGame);
         liveClientConnected = true;
         cachedLiveGame = liveRes.liveGame;
-        if (changed) {
+        tickLiveBrain(cachedLiveGame);
+        const brainChanged = JSON.stringify(brainRuntime.current()) !== prevBrain;
+        if (changed || brainChanged) {
           broadcastCoalescer.schedule();
         }
       } else {
@@ -903,6 +996,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         const changed = liveClientConnected || cachedLiveGame !== null;
         liveClientConnected = false;
         cachedLiveGame = null;
+        brainRuntime.reset();
         if (changed) {
           broadcastCoalescer.schedule();
         }
