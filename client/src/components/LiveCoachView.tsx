@@ -1,13 +1,29 @@
 import { useState } from 'react';
-import type { AdaptiveBuildAdvice, AppMode, LiveGameState } from '../../../shared/types';
+import type {
+  AdaptiveBuildAdvice,
+  AppMode,
+  LiveGameState,
+  TacticalBrainSnapshot,
+} from '../../../shared/types';
 import { PrioritySlab } from './PrioritySlab';
 
 interface LiveCoachViewProps {
   liveGame: LiveGameState | null;
   adaptiveBuild: AdaptiveBuildAdvice | null;
+  brain?: TacticalBrainSnapshot | null;
   mode: AppMode;
   onAdjustGold: (payload: { delta?: number; gold?: number }) => void;
+  onSelectBrainCase?: (brainCase: string) => void;
 }
+
+const DEMO_BRAIN_CASES: { id: string; label: string }[] = [
+  { id: 'parejo', label: 'Parejo' },
+  { id: 'ventaja_5v4', label: 'Ventaja 5v4' },
+  { id: 'remontada', label: 'Remontada' },
+  { id: 'baron_activo', label: 'Barón activo' },
+  { id: 'alma_rival', label: 'Alma rival' },
+  { id: 'inferioridad', label: 'Inferioridad' },
+];
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -19,10 +35,13 @@ function formatClock(sec: number): string {
 export function LiveCoachView({
   liveGame,
   adaptiveBuild,
+  brain,
   mode,
   onAdjustGold,
+  onSelectBrainCase,
 }: LiveCoachViewProps) {
   const [selectedOptionId, setSelectedOptionId] = useState<'spike' | 'respuesta' | 'flexible'>('spike');
+  const [activeDemoCase, setActiveDemoCase] = useState<string | null>(null);
 
   if (!liveGame || !adaptiveBuild) {
     return (
@@ -153,6 +172,131 @@ export function LiveCoachView({
           </div>
         )}
       </PrioritySlab>
+
+      {/* Tarjeta compacta del Cerebro Táctico (debajo de la Losa, encima del oro) */}
+      {brain && (
+        <section
+          aria-label="Cerebro táctico en vivo"
+          className="hex-panel overflow-hidden rounded-[2px] border-l-2 border-l-[#22D3EE]"
+        >
+          <div className="grid items-center gap-3 px-4 py-3 md:grid-cols-12">
+            {/* Izquierda: hechos y alerta */}
+            <div className="flex flex-wrap items-center gap-2 md:col-span-3 md:flex-col md:items-start md:gap-1">
+              <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em]">
+                <span
+                  className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold ${
+                    brain.mode === 'soloq'
+                      ? 'bg-[#E9B949] text-[#050910]'
+                      : 'bg-[#22D3EE] text-[#050910]'
+                  }`}
+                >
+                  {brain.mode === 'soloq' ? 'SOLO Q' : 'EQUIPO'}
+                </span>
+                {brain.numbers && brain.numbers.allyAlive !== brain.numbers.enemyAlive && (
+                  <span className="text-[#F0F6FC] tabular-nums">
+                    {brain.numbers.label}
+                    {brain.numbers.windowBucketSec !== null && (
+                      <span className="ml-1 text-[#94ADC7]">
+                        · ~{brain.numbers.windowBucketSec} s
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {brain.alert ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[12px] font-bold ${
+                    brain.alert.tone === 'good'
+                      ? 'border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399]'
+                      : 'border-[#FB7185]/50 bg-[#FB7185]/15 text-[#FB7185]'
+                  }`}
+                >
+                  <span aria-hidden="true">{brain.alert.tone === 'good' ? '★' : '▲'}</span>
+                  {brain.alert.text}
+                </span>
+              ) : (
+                <span
+                  className={`text-[12.5px] font-bold ${
+                    brain.momentumScore >= 20
+                      ? 'text-[#34D399]'
+                      : brain.momentumScore <= -20
+                        ? 'text-[#FB7185]'
+                        : 'text-[#E9B949]'
+                  }`}
+                >
+                  {brain.momentumScore >= 20
+                    ? '▲ Ventaja'
+                    : brain.momentumScore <= -20
+                      ? '▼ Desventaja'
+                      : '◆ Parejo'}
+                </span>
+              )}
+            </div>
+
+            {/* Centro: opción principal */}
+            <div className="min-w-0 md:col-span-5">
+              {brain.level === 'options' && brain.primaryPlay ? (
+                <>
+                  <p className="truncate text-[17px] font-bold leading-tight text-[#F0F6FC]">
+                    {brain.primaryPlay.title}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#94ADC7]">
+                    {brain.playerDead ? 'Al reaparecer · ' : ''}
+                    {brain.primaryPlay.reason}
+                  </p>
+                </>
+              ) : (
+                <p className="text-[13px] font-semibold text-[#94ADC7]">
+                  Modo hechos en vivo
+                </p>
+              )}
+            </div>
+
+            {/* Derecha: alternativas */}
+            <div className="min-w-0 md:col-span-4 md:border-l md:border-[#1B2A3E] md:pl-3.5">
+              {brain.level === 'options' && brain.alternatives.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
+                    También
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#C9D7E8]">
+                    {brain.alternatives.map((a) => a.title).join(' · ')}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {mode === 'simulator' && onSelectBrainCase && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#1B2A3E] bg-[#080E18]/90 px-4 py-2">
+              <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.06em] text-[#8BA0B8]">
+                Escenario Demo:
+              </span>
+              {DEMO_BRAIN_CASES.map((c) => {
+                const active = activeDemoCase === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveDemoCase(c.id);
+                      onSelectBrainCase(c.id);
+                    }}
+                    className={`rounded-[2px] border px-2.5 py-1 text-[12px] font-semibold transition ${
+                      active
+                        ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                        : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:border-[#22D3EE]/50 hover:text-[#F0F6FC]'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Oro gigante + Daño enemigo AD/AP + Mayor amenaza */}
       <div className="space-y-4">

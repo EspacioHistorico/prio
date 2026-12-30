@@ -91,6 +91,18 @@ export function usePrio() {
     }
   }, []);
 
+  const selectDemoBrainCase = useCallback(async (brainCase: string) => {
+    const res = await fetch('/api/simulator/brain-case', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ case: brainCase }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { ok?: boolean; snapshot?: AppSnapshot };
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }, []);
+
   const updateConfig = useCallback(async (partial: UpdateConfigRequest) => {
     const res = await fetch('/api/config', {
       method: 'POST',
@@ -214,6 +226,7 @@ export function usePrio() {
     busy,
     setMode,
     adjustSimulatedGold,
+    selectDemoBrainCase,
     updateConfig,
     importRunes,
     analyzeLatestMatch,

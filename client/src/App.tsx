@@ -29,6 +29,7 @@ export default function App() {
     busy,
     setMode,
     adjustSimulatedGold,
+    selectDemoBrainCase,
     updateConfig,
     importRunes,
     analyzeLatestMatch,
@@ -315,8 +316,10 @@ export default function App() {
           <LiveCoachView
             liveGame={snapshot.liveGame}
             adaptiveBuild={snapshot.adaptiveBuild}
+            brain={snapshot.tacticalBrain ?? null}
             mode={snapshot.mode}
             onAdjustGold={(payload) => void adjustSimulatedGold(payload)}
+            onSelectBrainCase={(brainCase) => void selectDemoBrainCase(brainCase)}
           />
         )}
 

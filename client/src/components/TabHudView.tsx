@@ -114,7 +114,11 @@ export function TabHudView() {
               Kills <span className="text-[#34D399]">{scoreSummary.allyKills}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyKills}</span>
             </span>
             <span>
-              Drag <span className="text-[#34D399]">{scoreSummary.allyDragons}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyDragons}</span>
+              {scoreSummary.epicKnown === false ? (
+                <>Drag <span className="text-[#8BA0B8]">–</span></>
+              ) : (
+                <>Drag <span className="text-[#34D399]">{scoreSummary.allyDragons}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyDragons}</span></>
+              )}
             </span>
             <span>
               Torres <span className="text-[#34D399]">{scoreSummary.allyTowers}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyTowers}</span>
@@ -126,23 +130,90 @@ export function TabHudView() {
             )}
           </div>
 
-          <div className="space-y-2 p-3">
-            <p className="text-[14px] font-bold leading-snug text-[#F0F6FC]">
-              {isWaiting
-                ? 'Vista previa — en partida verás aquí tu plan macro para cerrar o remontar.'
-                : macroPlan.headline}
-            </p>
-            {macroPlan.directives.length > 0 && (
-              <div className="space-y-1.5">
-                {macroPlan.directives.map((d, i) => (
-                  <p
-                    key={i}
-                    className="border-l-2 border-[#E9B949] pl-2.5 text-[12.5px] leading-snug text-[#D6E2F0]"
-                  >
-                    {d}
-                  </p>
-                ))}
-              </div>
+          <div className="space-y-1.5 p-3">
+            {data.brain ? (
+              <>
+                <div className="flex items-center justify-between gap-2 text-[12px] font-bold tabular-nums">
+                  <div className="min-w-0 truncate text-[#22D3EE]">
+                    {data.brain.numbers &&
+                    data.brain.numbers.allyAlive !== data.brain.numbers.enemyAlive ? (
+                      <>
+                        <span className="text-[#F0F6FC]">{data.brain.numbers.label}</span>
+                        {data.brain.numbers.windowBucketSec !== null && (
+                          <span className="ml-1 text-[#94ADC7]">
+                            · ~{data.brain.numbers.windowBucketSec} s
+                          </span>
+                        )}
+                      </>
+                    ) : null}
+                  </div>
+                  {data.brain.alert ? (
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[11px] font-bold ${
+                        data.brain.alert.tone === 'good'
+                          ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/50'
+                          : 'bg-[#FB7185]/20 text-[#FB7185] border border-[#FB7185]/50'
+                      }`}
+                    >
+                      <span aria-hidden="true">{data.brain.alert.tone === 'good' ? '★' : '▲'}</span>
+                      {data.brain.alert.text}
+                    </span>
+                  ) : (
+                    <span
+                      className={`shrink-0 text-[12px] font-bold ${
+                        data.brain.momentumScore >= 20
+                          ? 'text-[#34D399]'
+                          : data.brain.momentumScore <= -20
+                            ? 'text-[#FB7185]'
+                            : 'text-[#E9B949]'
+                      }`}
+                    >
+                      {data.brain.momentumScore >= 20
+                        ? '▲ Ventaja'
+                        : data.brain.momentumScore <= -20
+                          ? '▼ Desventaja'
+                          : '◆ Parejo'}
+                    </span>
+                  )}
+                </div>
+
+                {data.brain.level === 'options' && data.brain.primaryPlay && (
+                  <>
+                    <p className="text-[17px] font-bold leading-tight text-[#F0F6FC]">
+                      {data.brain.primaryPlay.title}
+                    </p>
+                    <p className="text-[12.5px] leading-snug text-[#D6E2F0]">
+                      {data.brain.playerDead ? 'Al reaparecer · ' : ''}
+                      {data.brain.primaryPlay.reason}
+                    </p>
+                    {data.brain.alternatives.length > 0 && (
+                      <p className="text-[12px] leading-snug text-[#8BA0B8]">
+                        También: {data.brain.alternatives.map((a) => a.title).join(' · ')}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-[14px] font-bold leading-snug text-[#F0F6FC]">
+                  {isWaiting
+                    ? 'Vista previa — en partida verás aquí tu plan macro para cerrar o remontar.'
+                    : macroPlan.headline}
+                </p>
+                {macroPlan.directives.length > 0 && (
+                  <div className="space-y-1.5">
+                    {macroPlan.directives.map((d, i) => (
+                      <p
+                        key={i}
+                        className="border-l-2 border-[#E9B949] pl-2.5 text-[12.5px] leading-snug text-[#D6E2F0]"
+                      >
+                        {d}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

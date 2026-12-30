@@ -14,6 +14,12 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F4 COMPLETA** (Integración del Cerebro en `TabHudView` y `LiveCoachView`)
+- **`client/src/components/TabHudView.tsx`:** modificada **solo la Tarjeta 1** manteniendo intacta la geometría de 2 columnas. Si `epicKnown === false`, muestra `Drag –`. Con `data.brain`, reemplaza `headline`/`directives` por fila de hechos (`5v4 · ~35 s` si hay diferencia numérica + alerta o momentum en palabras), título (`17px` bold), motivo (prefijo `"Al reaparecer · "` si `playerDead`) y `"También:"` con alternativas. En `level === 'context'` solo muestra hechos y alerta sin caer en los textos antiguos.
+- **`client/src/components/LiveCoachView.tsx`, `usePrio.ts`, `App.tsx`:** tarjeta compacta `.hex-panel` del Cerebro debajo de `PrioritySlab` y encima del Oro gigante (sin segunda Losa), con barra de 6 botones de escenario Demo (`Parejo`, `Ventaja 5v4`, `Remontada`, `Barón activo`, `Alma rival`, `Inferioridad`) conectada a `POST /api/simulator/brain-case`.
+- **Checks:** `typecheck` 0 errores, **`161/161` tests pasando**, `build` OK.
+- **Siguiente:** implementar **S3-F5** ("Guerra de composiciones" y reloj de escalado en `GameplanView.tsx` + `T50`).
+
 ## Sprint 3 — **S3-F3 COMPLETA** (Runtime en servidor, histéresis viva y 6 casos de Demo)
 - **`server/src/state/brainRuntime.ts`:** `BrainRuntime` con memoria de histéresis aislada en `tick()`, lectura pura sin efectos `current()` (usada por `buildSnapshot()`), memoización de `CompMatchup` por `rosterKey` y respeto de `resolveBrainLevel()` en servidor. Exporta `computeMatchupForLiveGame`.
 - **`server/src/simulator/scenarios.ts`:** `DemoBrainCase` y `applyDemoBrainCase` para los 6 casos (`parejo`, `ventaja_5v4`, `remontada`, `baron_activo`, `alma_rival`, `inferioridad`).
