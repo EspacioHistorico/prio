@@ -69,6 +69,9 @@ export function OverlayView() {
   }, []);
 
   const opacity = data?.opacity ?? 0.92;
+  const scale = Math.max(0.7, Math.min(1.25, data?.scale ?? 0.88));
+  const scaledW = Math.round(276 * scale);
+  const scaledH = Math.round(126 * scale);
   const showLive = Boolean(data?.liveAllowed && data?.liveBack && data?.liveBackData);
   const plan = data?.plan;
   const live = data?.liveBackData;
@@ -89,28 +92,35 @@ export function OverlayView() {
   ].slice(0, 5);
 
   return (
-    <div
-      className={`h-[126px] w-[276px] overflow-hidden rounded-none border border-[#2C3437] transition-opacity duration-150 motion-reduce:transition-none ${
-        isPositioning ? 'overlay-drag cursor-move border-[#E9EEEC]/70' : ''
-      }`}
-      style={{ opacity }}
-    >
-      {/* Top Strip (28px) */}
-      <div className="flex h-[28px] items-center justify-between gap-1.5 bg-[#E9EEEC] px-2.5 text-[#101314]">
-        {isPositioning ? (
-          <>
-            <span className="font-display text-[17px] font-bold leading-none">
-              Mover panel
-            </span>
-            <button
-              type="button"
-              onClick={() => void window.prioDesktop?.stopOverlayPositioning()}
-              className="overlay-no-drag flex h-[20px] items-center bg-[#101314] px-2 text-[11px] font-semibold text-[#E9EEEC]"
-            >
-              Guardar
-            </button>
-          </>
-        ) : (
+    <div style={{ width: scaledW, height: scaledH, overflow: 'hidden' }}>
+      <div
+        className={`h-[126px] w-[276px] overflow-hidden rounded-none transition-opacity duration-150 motion-reduce:transition-none ${
+          isPositioning
+            ? 'overlay-drag cursor-move border-2 border-dashed border-[#E9EEEC]'
+            : 'border border-[#2C3437]'
+        }`}
+        style={{
+          opacity,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+      >
+        {/* Top Strip (28px) */}
+        <div className="flex h-[28px] items-center justify-between gap-1.5 bg-[#E9EEEC] px-2.5 text-[#101314]">
+          {isPositioning ? (
+            <>
+              <span className="font-display text-[17px] font-bold leading-none">
+                Arrastra donde quieras
+              </span>
+              <button
+                type="button"
+                onClick={() => void window.prioDesktop?.stopOverlayPositioning()}
+                className="overlay-no-drag flex h-[20px] items-center bg-[#101314] px-2 text-[11px] font-semibold text-[#E9EEEC]"
+              >
+                Guardar
+              </button>
+            </>
+          ) : (
           <>
             <div className="flex min-w-0 items-center gap-1.5">
               {plan?.championIconUrl && (
@@ -298,6 +308,7 @@ export function OverlayView() {
             </p>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

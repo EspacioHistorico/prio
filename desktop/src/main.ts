@@ -202,6 +202,12 @@ function updateTrayMenu(): void {
         overlayController?.toggleManual();
       },
     },
+    {
+      label: 'Mover overlay libremente',
+      click: () => {
+        overlayController?.startPositioning();
+      },
+    },
     { type: 'separator' },
     {
       label: 'Iniciar con Windows',

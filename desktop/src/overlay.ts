@@ -35,6 +35,7 @@ export class OverlayController {
     anchor: 'bottom-left',
     hotkey: 'Alt+P',
     opacity: 0.92,
+    scale: 0.88,
     positions: {},
   };
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -74,44 +75,46 @@ export class OverlayController {
     };
   }
 
+  private getScaledSize(): { width: number; height: number } {
+    const s = Math.max(0.7, Math.min(1.25, this.overlayConfig.scale ?? 0.88));
+    return {
+      width: Math.round(OVERLAY_WIDTH * s),
+      height: Math.round(OVERLAY_HEIGHT * s),
+    };
+  }
+
   private resolvePosition(): { x: number; y: number; displayId: string } {
     const primary = screen.getPrimaryDisplay();
     const allDisplays = screen.getAllDisplays();
     const positions = this.overlayConfig.positions || {};
     const anchor = this.overlayConfig.anchor || 'bottom-left';
+    const size = this.getScaledSize();
 
     if (anchor === 'custom') {
       for (const d of allDisplays) {
         const saved = positions[String(d.id)];
         if (saved) {
-          const coords = resolveOverlayAnchorBounds(
-            'custom',
-            d.workArea,
-            { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT },
-            saved
-          );
+          const coords = resolveOverlayAnchorBounds('custom', d.workArea, size, saved);
           return { x: coords.x, y: coords.y, displayId: String(d.id) };
         }
       }
     }
 
-    const coords = resolveOverlayAnchorBounds(anchor, primary.workArea, {
-      width: OVERLAY_WIDTH,
-      height: OVERLAY_HEIGHT,
-    });
+    const coords = resolveOverlayAnchorBounds(anchor, primary.workArea, size);
     return { x: coords.x, y: coords.y, displayId: String(primary.id) };
   }
 
   private createWindow(positioning: boolean): BrowserWindow {
     this.destroyWindow();
     const pos = this.resolvePosition();
+    const size = this.getScaledSize();
     this.isPositioning = positioning;
 
     const win = new BrowserWindow({
       x: pos.x,
       y: pos.y,
-      width: OVERLAY_WIDTH,
-      height: OVERLAY_HEIGHT,
+      width: size.width,
+      height: size.height,
       frame: false,
       transparent: true,
       resizable: false,
@@ -241,18 +244,19 @@ export class OverlayController {
         });
       } else {
         const pos = this.resolvePosition();
+        const size = this.getScaledSize();
         const bounds = this.win.getBounds();
         if (
           bounds.x !== pos.x ||
           bounds.y !== pos.y ||
-          bounds.width !== OVERLAY_WIDTH ||
-          bounds.height !== OVERLAY_HEIGHT
+          bounds.width !== size.width ||
+          bounds.height !== size.height
         ) {
           this.win.setBounds({
             x: pos.x,
             y: pos.y,
-            width: OVERLAY_WIDTH,
-            height: OVERLAY_HEIGHT,
+            width: size.width,
+            height: size.height,
           });
         }
         if (!this.win.isVisible()) {
@@ -267,19 +271,15 @@ export class OverlayController {
   }
 
   public startPositioning(): { ok: boolean; message: string } {
-    if (this.currentPhase === 'InProgress') {
-      return {
-        ok: false,
-        message: 'No puedes colocar el overlay durante una partida en curso.',
-      };
-    }
     const win = this.createWindow(true);
     win.once('ready-to-show', () => {
       if (!win.isDestroyed()) {
         win.show();
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        win.moveTop();
       }
     });
-    return { ok: true, message: 'Arrastra el panel donde prefieras y pulsa "Guardar posición".' };
+    return { ok: true, message: 'Arrastra el panel donde quieras y pulsa "Guardar".' };
   }
 
   public async stopPositioning(): Promise<{ ok: boolean; message: string }> {

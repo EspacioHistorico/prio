@@ -104,6 +104,7 @@ export function SettingsModal({
       anchor: 'bottom-left',
       hotkey: 'Alt+P',
       opacity: 0.92,
+      scale: 0.88,
       positions: {},
     }
   );
@@ -596,25 +597,61 @@ export function SettingsModal({
                 />
               </label>
             </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] text-[#9BA8A8]">
+                  Tamaño del Mini-Overlay ({Math.round((overlayCfg.scale ?? 0.88) * 100)}%)
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    [0.75, 'Mini'],
+                    [0.88, 'Compacto'],
+                    [1.0, 'Normal'],
+                    [1.15, 'Grande'],
+                  ] as [number, string][]).map(([val, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setOverlayCfg({ ...overlayCfg, scale: val })}
+                      className={`rounded-[3px] border px-2 py-0.5 text-[11px] font-semibold transition ${
+                        Math.abs((overlayCfg.scale ?? 0.88) - val) < 0.02
+                          ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
+                          : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0.7}
+                max={1.25}
+                step={0.01}
+                value={overlayCfg.scale ?? 0.88}
+                onChange={(e) =>
+                  setOverlayCfg({ ...overlayCfg, scale: Number(e.target.value) })
+                }
+                className="w-full accent-[#E9EEEC]"
+              />
+            </div>
             {typeof window !== 'undefined' && window.prioDesktop && (
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={clientPhase === 'InProgress'}
                   onClick={() =>
                     void window.prioDesktop
                       ?.startOverlayPositioning()
                       .then((r) => setDesktopNotice(r.message))
                   }
-                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8] disabled:opacity-50"
+                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
                 >
-                  Colocar manualmente
+                  Mover libremente en pantalla
                 </button>
-                {clientPhase === 'InProgress' && (
-                  <span className="text-[13px] text-[#9BA8A8]">
-                    Bloqueado durante la partida.
-                  </span>
-                )}
+                <span className="text-[12px] text-[#9BA8A8]">
+                  Arrastra el panel donde te quede más cómodo (incluso en partida) y pulsa Guardar.
+                </span>
               </div>
             )}
           </div>

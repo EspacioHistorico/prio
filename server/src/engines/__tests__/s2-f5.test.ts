@@ -224,18 +224,28 @@ describe('S2-F5 — Atajos, game.cfg, visibilidad y payload mínimo del Overlay'
     expect(serialized).not.toContain('winrate');
   });
 
-  it('sanitizeConfigUpdate valida overlay.stayVisible y overlay.anchor', () => {
+  it('sanitizeConfigUpdate valida overlay.stayVisible, overlay.anchor y overlay.scale', () => {
     const updated = sanitizeConfigUpdate(
-      { overlay: { stayVisible: true, anchor: 'bottom-right' } },
+      { overlay: { stayVisible: true, anchor: 'bottom-right', scale: 0.85 } },
       DEFAULT_CONFIG
     );
     expect(updated.overlay.stayVisible).toBe(true);
     expect(updated.overlay.anchor).toBe('bottom-right');
+    expect(updated.overlay.scale).toBe(0.85);
+
+    const tooSmall = sanitizeConfigUpdate({ overlay: { scale: 0.5 } }, updated);
+    expect(tooSmall.overlay.scale).toBe(0.7);
+
+    const tooBig = sanitizeConfigUpdate({ overlay: { scale: 1.8 } }, updated);
+    expect(tooBig.overlay.scale).toBe(1.25);
 
     const invalid = sanitizeConfigUpdate(
       { overlay: { anchor: 'invalid-corner' } },
       updated
     );
     expect(invalid.overlay.anchor).toBe('bottom-right');
+
+    const ov = buildOverlaySnapshot(makeSnapshot({ config: toPublicConfig(updated) }), true);
+    expect(ov.scale).toBe(0.85);
   });
 });

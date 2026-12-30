@@ -39,6 +39,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   anchor: 'bottom-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
+  scale: 0.88,
   positions: {},
 };
 
@@ -184,6 +185,10 @@ export function loadConfig(): UserConfig {
               typeof parsed.overlay?.opacity === 'number' && Number.isFinite(parsed.overlay.opacity)
                 ? Math.max(0.6, Math.min(1, parsed.overlay.opacity))
                 : DEFAULT_OVERLAY_CONFIG.opacity,
+            scale:
+              typeof parsed.overlay?.scale === 'number' && Number.isFinite(parsed.overlay.scale)
+                ? Math.round(Math.max(0.7, Math.min(1.25, parsed.overlay.scale)) * 100) / 100
+                : DEFAULT_OVERLAY_CONFIG.scale,
             positions,
           };
         })(),
@@ -256,6 +261,10 @@ export function saveConfig(next: UserConfig): UserConfig {
           typeof next.overlay?.opacity === 'number' && Number.isFinite(next.overlay.opacity)
             ? Math.max(0.6, Math.min(1, next.overlay.opacity))
             : DEFAULT_OVERLAY_CONFIG.opacity,
+        scale:
+          typeof next.overlay?.scale === 'number' && Number.isFinite(next.overlay.scale)
+            ? Math.round(Math.max(0.7, Math.min(1.25, next.overlay.scale)) * 100) / 100
+            : DEFAULT_OVERLAY_CONFIG.scale,
         positions,
       };
     })(),

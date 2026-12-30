@@ -186,6 +186,9 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     if (typeof ov.opacity === 'number' && Number.isFinite(ov.opacity)) {
       next.overlay.opacity = Math.max(0.6, Math.min(1, ov.opacity));
     }
+    if (typeof ov.scale === 'number' && Number.isFinite(ov.scale)) {
+      next.overlay.scale = Math.round(Math.max(0.7, Math.min(1.25, ov.scale)) * 100) / 100;
+    }
     if (ov.positions && typeof ov.positions === 'object') {
       for (const [displayId, pos] of Object.entries(ov.positions as Record<string, unknown>)) {
         if (!/^[a-zA-Z0-9_-]{1,40}$/.test(displayId)) continue;

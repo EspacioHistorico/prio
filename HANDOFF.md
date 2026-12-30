@@ -28,7 +28,8 @@
   - Si Prio se reinicia a mitad de partida sin `gameplan`, resuelve `playerMeta` desde `liveGame.activePlayer.championName` para que el overlay siempre muestre datos.
   - Incluye `championIconUrl`, `bootsItem`, `buildTrack` (ruta propia de hasta 5 ítems con estado `'owned' | 'next' | 'planned'`, cero datos enemigos) y `nextTarget` (próximo componente/ítem con `payNow` y barra de progreso cuando aún no alcanza para comprar).
 - **`desktop/src/overlay.ts` y `client/src/components/OverlayView.tsx`:**
-  - Rediseño ultracompacto a `276×126` (~58% menos superficie en pantalla) con fondo `#101314/[0.94]` de alto contraste: cabecera Losa `#E9EEEC` (`28px`), franja `TU BUILD` (`40px`) con iconos `28×28` (`✓` en comprados, borde dorado en siguiente) y bloque de compra/progreso (`58px`) con iconos `20×20` / barra de `3px`.
+  - Rediseño ultracompacto a `276×126` base con escala configurable **`scale` (`70%`–`125%`, por defecto `88%` ≈ `243×111 px`)**, presets rápidos (**Mini 75%**, **Compacto 88%**, **Normal 100%**, **Grande 115%**) y fondo `#101314/[0.94]` de alto contraste.
+  - **Posicionamiento libre desbloqueado en cualquier momento** (incluso durante partida / Herramienta de Práctica), accesible desde **Ajustes → `Mover libremente en pantalla`** o desde la bandeja del sistema (**`Mover overlay libremente`**).
   - Refuerzo de capa superior Z-order en Windows 11 (`alwaysOnTop: true`, `setAlwaysOnTop(true, 'screen-saver', 1)`, `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` y `moveTop()` sin robar foco).
 - **`client/src/components/SettingsModal.tsx` y `DraftView.tsx`:**
   - Ajustes añade **"Mantener siempre visible en partida"** y selector rápido de esquina (**Abajo izq.**, **Abajo der.**, **Izquierda**, **Arriba izq.**).
