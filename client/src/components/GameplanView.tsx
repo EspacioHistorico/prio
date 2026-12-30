@@ -33,14 +33,22 @@ export function GameplanView({ gameplan }: GameplanViewProps) {
               Tu Gameplan de 30 Segundos
             </span>
             <h2 className="text-xl font-black text-white">
-              {gameplan.playerChampion} <span className="text-slate-500">vs</span> {gameplan.enemyLaner}
+              {gameplan.playerChampion}
+              {gameplan.enemyLaner && (
+                <>
+                  {' '}
+                  <span className="text-slate-500">vs</span> {gameplan.enemyLaner}
+                </>
+              )}
             </h2>
           </div>
-          <img
-            src={gameplan.enemyIconUrl}
-            alt={gameplan.enemyLaner}
-            className="h-14 w-14 rounded-xl border-2 border-red-500/70 object-cover"
-          />
+          {gameplan.enemyIconUrl && gameplan.enemyLaner && (
+            <img
+              src={gameplan.enemyIconUrl}
+              alt={gameplan.enemyLaner}
+              className="h-14 w-14 rounded-xl border-2 border-red-500/70 object-cover"
+            />
+          )}
         </div>
 
         <span
@@ -73,7 +81,10 @@ export function GameplanView({ gameplan }: GameplanViewProps) {
               <p className="font-semibold text-red-300">{gameplan.laneBriefing.keyThreat}</p>
             </div>
             <div className="rounded-lg border border-[#1F2937] bg-[#090D16]/70 p-3 text-xs leading-relaxed text-slate-300">
-              <strong className="text-[#C8AA6E]">Regla de Trade:</strong> {gameplan.laneBriefing.tradeRule}
+              <strong className="text-[#0AC8B9]">Cómo jugarlo:</strong> {gameplan.laneBriefing.playTip}
+            </div>
+            <div className="rounded-lg border border-[#1F2937] bg-[#090D16]/70 p-3 text-xs leading-relaxed text-slate-300">
+              <strong className="text-[#C8AA6E]">Cómo enfrentarlo:</strong> {gameplan.laneBriefing.tradeRule}
             </div>
           </div>
         </div>

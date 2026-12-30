@@ -29,6 +29,7 @@ export default function App() {
     importRunes,
     analyzeLatestMatch,
     syncPoolFromLcu,
+    setDraftVariant,
   } = usePrio();
 
   const [activeTab, setActiveTab] = useState<Tab>('live_in_game');
@@ -131,6 +132,7 @@ export default function App() {
             draftAnalysis={snapshot.draftAnalysis}
             zenMode={snapshot.config.zenMode}
             onImportRunes={(rp) => void handleImportRunes(rp)}
+            onSelectVariant={(cid, vid) => void setDraftVariant(cid, vid)}
             onSyncPool={() => void syncPoolFromLcu()}
             lcuConnected={snapshot.connection.lcuConnected}
             summonerDisplay={snapshot.connection.summonerDisplay}

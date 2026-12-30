@@ -78,9 +78,26 @@ export interface CompAnalysis {
   warnings: string[];
 }
 
+export type ChampionCoverage = 'curated' | 'base' | 'auto';
+
+export interface ChampionCatalogEntry {
+  championId: number;
+  championKey: string;
+  championName: string;
+  iconUrl: string;
+  splashUrl: string;
+  roles: Role[];
+  damageType: 'AD' | 'AP' | 'MIXED';
+  coverage: ChampionCoverage;
+  variants: { id: string; label: string }[];
+}
+
 export interface DraftRecommendation {
   champId: number;
   champName: string;
+  championKey: string;
+  splashUrl: string;
+  coverage: ChampionCoverage;
   score: number; // 0..100
   inUserPool: boolean;
   laneFit: string;
@@ -89,6 +106,8 @@ export interface DraftRecommendation {
   winConditionTag: string;
   runePage: RunePagePayload;
   iconUrl: string;
+  variantId?: string;
+  variants: { id: string; label: string; runePage: RunePagePayload }[];
 }
 
 export interface DraftAnalysisResult {
@@ -106,13 +125,16 @@ export interface GameplanAlert {
 export interface Gameplan30s {
   patch: string;
   playerChampion: string;
+  playerChampionKey: string;
   playerIconUrl: string;
-  enemyLaner: string;
-  enemyIconUrl: string;
+  enemyLaner: string | null;
+  enemyChampionKey: string | null;
+  enemyIconUrl: string | null;
   laneBriefing: {
     powerspike: string;
     enemyPowerspike: string;
     keyThreat: string;
+    playTip: string;
     tradeRule: string;
   };
   teamWinCondition: {
@@ -193,6 +215,7 @@ export interface EnemyThreat {
   threatScore: number; // 0..100
   threatLevel: 'EXTREMA' | 'ALTA' | 'MEDIA' | 'BAJA';
   damageType: 'AD' | 'AP' | 'MIXED';
+  coverage: ChampionCoverage;
   reason: string;
   keyItems: LiveItem[];
   iconUrl: string;

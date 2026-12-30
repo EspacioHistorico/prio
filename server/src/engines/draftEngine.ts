@@ -6,19 +6,22 @@ import type {
   Role,
   UserConfig,
 } from '../../../shared/types.js';
-import { getChampionIconUrl } from '../ddragon.js';
-import { getAllCuratedChampions, getChampionMeta, type ChampionMeta } from './championMeta.js';
+import { getChampionIconUrl, getChampionSplashUrl } from '../ddragon.js';
+import {
+  getAllCuratedChampions,
+  resolveChampion,
+  selectChampionVariant,
+  type ChampionMeta,
+} from './championMeta.js';
 
-function analyzeTeamComp(allyNames: string[]): CompAnalysis {
+function analyzeTeamComp(allyMetas: ChampionMeta[]): CompAnalysis {
   let adScore = 0;
   let apScore = 0;
   let frontlineCount = 0;
   let ccScore = 0;
   let scalingScore = 0;
 
-  for (const name of allyNames) {
-    if (!name) continue;
-    const meta = getChampionMeta(name);
+  for (const meta of allyMetas) {
     if (meta.damageType === 'AD') adScore += 1;
     else if (meta.damageType === 'AP') apScore += 1;
     else {
@@ -41,16 +44,16 @@ function analyzeTeamComp(allyNames: string[]): CompAnalysis {
   const finalScaling = Math.min(100, scalingScore);
 
   const warnings: string[] = [];
-  if (allyNames.length >= 2) {
+  if (allyMetas.length >= 2) {
     if (adPct >= 75) {
       warnings.push(`Composición ${adPct}% AD: el rival puede apilar armadura con gran valor. Prioriza daño mágico (AP).`);
     } else if (apPct >= 75) {
       warnings.push(`Composición ${apPct}% AP: el rival puede comprar Resistencia Mágica barata. Prioriza daño físico (AD).`);
     }
-    if (frontlineScore < 40 && allyNames.length >= 3) {
+    if (frontlineScore < 40 && allyMetas.length >= 3) {
       warnings.push('Sin frontline clara: busca CC confiable o peleas cortas sin extender teamfights.');
     }
-    if (finalCC < 35 && allyNames.length >= 3) {
+    if (finalCC < 35 && allyMetas.length >= 3) {
       warnings.push('Bajo control de masas (CC): será difícil frenar asesinos o divers enemigos.');
     }
   }
@@ -87,7 +90,6 @@ function scoreCandidate(
     score -= 12;
   }
 
-  // Balance de daño faltante
   if (comp.adPct >= 75 && candidate.damageType === 'AP') {
     score += 16;
     teamNeedFilled = 'Aporta daño AP necesario';
@@ -98,7 +100,6 @@ function scoreCandidate(
     reasons.push(`balancea tu equipo (${comp.apPct}% AP) con daño físico`);
   }
 
-  // Frontline / CC
   if (comp.frontlineScore < 40 && candidate.tags.includes('frontline')) {
     score += 10;
     teamNeedFilled = 'Cubre falta de Frontline';
@@ -110,7 +111,6 @@ function scoreCandidate(
     reasons.push('suma CC confiable para asegurar picks');
   }
 
-  // Respuestas contra amenazas enemigas
   const enemyHasDive = enemies.some((e) => e.tags.includes('dive') || e.tags.includes('assassin'));
   const enemyHasHeal = enemies.some((e) => e.tags.includes('heavyHeal'));
   const enemyHasTank = enemies.some((e) => e.tags.includes('frontline'));
@@ -139,71 +139,108 @@ function scoreCandidate(
   const rationale =
     reasons.length > 0
       ? `${poolLabel} ${reasons[0].charAt(0).toUpperCase() + reasons[0].slice(1)}${reasons[1] ? ` y ${reasons[1]}` : ''}.`
-      : `${poolLabel} Pick sólido en ${playerRole} con buen encaje en tu composición.`;
+      : `${poolLabel} Encaja bien en ${playerRole} con tu composición.`;
 
   return { score: finalScore, teamNeedFilled, rationale, winConditionTag };
 }
 
 export function analyzeDraft(
   champSelect: ChampSelectState,
-  config: UserConfig
+  config: UserConfig,
+  manualVariants?: Record<number, string>
 ): DraftAnalysisResult {
   const playerRole = champSelect.playerRole || config.primaryRole || 'MIDDLE';
-  const allyNames = champSelect.allies
-    .filter((a) => !a.isPlayer && a.championName)
-    .map((a) => a.championName);
-  const enemyNames = champSelect.enemies
-    .filter((e) => e.championName)
-    .map((e) => e.championName);
-  const unavailable = new Set(
-    [...allyNames, ...enemyNames, ...champSelect.bans]
-      .filter(Boolean)
-      .map((n) => n.toLowerCase())
-  );
 
-  const compAnalysis = analyzeTeamComp(allyNames);
-  const enemyMetas = enemyNames.map((n) => getChampionMeta(n));
+  const allyMetas = champSelect.allies
+    .filter((a) => !a.isPlayer && (a.championId || a.championName))
+    .map((a) => resolveChampion(a.championId || a.championName, { warn: false }))
+    .filter((m): m is ChampionMeta => m !== null);
 
-  const seen = new Set<string>();
+  const enemyMetas = champSelect.enemies
+    .filter((e) => e.championId || e.championName)
+    .map((e) => resolveChampion(e.championId || e.championName, { warn: false }))
+    .filter((m): m is ChampionMeta => m !== null);
+
+  const unavailableIds = new Set<number>();
+  const unavailableKeys = new Set<string>();
+  const markUnavailable = (m: ChampionMeta | null) => {
+    if (!m) return;
+    if (m.key > 0) unavailableIds.add(m.key);
+    unavailableKeys.add(m.id.toLowerCase());
+  };
+
+  for (const m of allyMetas) markUnavailable(m);
+  for (const m of enemyMetas) markUnavailable(m);
+  for (const ban of champSelect.bans) {
+    markUnavailable(resolveChampion(ban, { warn: false }));
+  }
+
+  const compAnalysis = analyzeTeamComp(allyMetas);
+
+  const seenKeys = new Set<string>();
   const candidates: { meta: ChampionMeta; inUserPool: boolean }[] = [];
 
-  for (const name of config.championPool) {
-    const meta = getChampionMeta(name, playerRole);
+  const isUnavailable = (m: ChampionMeta): boolean =>
+    (m.key > 0 && unavailableIds.has(m.key)) || unavailableKeys.has(m.id.toLowerCase());
+
+  for (const ref of config.championPool) {
+    const meta = resolveChampion(ref, { warn: false });
+    if (!meta) continue;
     const key = meta.id.toLowerCase();
-    if (seen.has(key) || unavailable.has(key) || unavailable.has(meta.name.toLowerCase())) continue;
-    seen.add(key);
+    if (seenKeys.has(key) || isUnavailable(meta)) continue;
+    seenKeys.add(key);
     candidates.push({ meta, inUserPool: true });
   }
 
-  // Si hay menos de 3 picks viables en el pool del usuario, completar con meta curada del rol
   if (candidates.length < 3) {
     for (const meta of getAllCuratedChampions()) {
       const key = meta.id.toLowerCase();
       if (!meta.roles.includes(playerRole)) continue;
-      if (seen.has(key) || unavailable.has(key) || unavailable.has(meta.name.toLowerCase())) continue;
-      seen.add(key);
+      if (seenKeys.has(key) || isUnavailable(meta)) continue;
+      seenKeys.add(key);
       candidates.push({ meta, inUserPool: false });
       if (candidates.length >= 6) break;
     }
   }
 
   const recommendations: DraftRecommendation[] = candidates
-    .map(({ meta, inUserPool }) => {
+    .map(({ meta: rawMeta, inUserPool }) => {
+      const { meta, variantId } = selectChampionVariant(rawMeta, playerRole, {
+        manualVariantId: manualVariants?.[rawMeta.key],
+      });
       const scored = scoreCandidate(meta, inUserPool, playerRole, compAnalysis, enemyMetas);
+      const variants = (rawMeta.variants || []).map((v) => ({
+        id: v.id,
+        label: v.label,
+        runePage: {
+          ...v.runes,
+          name: `Prio - ${rawMeta.name} (${v.label})`,
+        },
+      }));
+      const activeVariant = variantId ? variants.find((v) => v.id === variantId) : undefined;
+      const runePage = activeVariant
+        ? activeVariant.runePage
+        : {
+            ...meta.defaultRunes,
+            name: `Prio - ${rawMeta.name}`,
+          };
+
       return {
-        champId: meta.key,
-        champName: meta.name,
+        champId: rawMeta.key,
+        champName: rawMeta.name,
+        championKey: rawMeta.id,
+        splashUrl: getChampionSplashUrl(rawMeta.id),
+        coverage: rawMeta.coverage || 'curated',
         score: scored.score,
         inUserPool,
         laneFit: meta.roles.includes(playerRole) ? `${playerRole} principal` : `${meta.roles[0]} flex`,
         teamNeedFilled: scored.teamNeedFilled,
         rationale: scored.rationale,
         winConditionTag: scored.winConditionTag,
-        runePage: {
-          ...meta.defaultRunes,
-          name: `Prio - ${meta.name}`,
-        },
-        iconUrl: getChampionIconUrl(meta.id),
+        runePage,
+        iconUrl: getChampionIconUrl(rawMeta.id),
+        variantId,
+        variants,
       };
     })
     .sort((a, b) => b.score - a.score)
@@ -211,8 +248,8 @@ export function analyzeDraft(
 
   const summary =
     recommendations.length > 0
-      ? `Prioridad #1: ${recommendations[0].champName} (${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
-      : 'Esperando selecciones en Champ Select para calcular tu mejor pick.';
+      ? `Sugerencia #1: ${recommendations[0].champName} (encaje ${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
+      : 'Esperando selecciones en Champ Select para sugerir tu mejor pick.';
 
   return { compAnalysis, recommendations, summary };
 }

@@ -10,6 +10,7 @@ interface DraftViewProps {
   draftAnalysis: DraftAnalysisResult | null;
   zenMode: boolean;
   onImportRunes: (runePage: RunePagePayload) => void;
+  onSelectVariant?: (championId: number, variantId: string) => void;
   onSyncPool?: () => void;
   lcuConnected?: boolean;
   summonerDisplay?: string;
@@ -23,6 +24,7 @@ export function DraftView({
   draftAnalysis,
   zenMode,
   onImportRunes,
+  onSelectVariant,
   onSyncPool,
   lcuConnected,
   summonerDisplay,
@@ -247,7 +249,31 @@ export function DraftView({
                   <span className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
                     {rec.inUserPool ? 'En tu Pool' : 'Sugerencia Extra'}
                   </span>
+                  {rec.coverage !== 'curated' && (
+                    <span className="rounded border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                      {rec.coverage === 'base' ? 'Guía base' : 'Estimado'}
+                    </span>
+                  )}
                 </div>
+
+                {rec.variants.length > 1 && onSelectVariant && (
+                  <div className="mt-3 flex gap-1.5">
+                    {rec.variants.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => onSelectVariant(rec.champId, v.id)}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                          rec.variantId === v.id
+                            ? 'border-[#C8AA6E] bg-[#C8AA6E]/20 text-[#C8AA6E]'
+                            : 'border-[#1F2937] bg-[#090D16] text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <p className="mt-3 text-xs leading-relaxed text-slate-300">{rec.rationale}</p>
 

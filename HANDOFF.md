@@ -2,45 +2,41 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Fase 0 (F0) completada** sobre `SPRINT_1_SPEC.md`
+## Estado actual: **Fase 0 (F0) y Fase 1 (F1) completadas** sobre `SPRINT_1_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
   - `node --check scripts/dev.mjs` → OK
   - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **15/15 tests en verde** (`vitest`: 8 de F0 + 7 existentes)
+  - `npm.cmd test` → **24/24 tests en verde** (`vitest`: 8 F0 + 9 F1 + 7 engines)
   - `npm.cmd run build` → OK (`client/dist/` y `server/dist/` compilados)
-- **Parche DataDragon activo en caché:** `16.24.1` (173 campeones en `es_MX`)
+- **Parche DataDragon activo:** `16.24.1` (`championFull.json` en `es_MX`, **173 campeones**)
 
-## Qué se completó en F0 (Seguridad y confianza)
-1. **Runas seguras (`server/src/connectors/lcu.ts`)**
-   - Nunca borra páginas de runas del usuario: solo reemplaza páginas cuyo nombre empiece por `Prio - `.
-   - Si no hay página de Prio y no queda espacio, devuelve HTTP `409` con `code: 'NO_SLOT'` y el mensaje en español.
-   - Si falla el `POST` tras borrar una página anterior de Prio, restaura la página previa automáticamente.
-2. **Protección de Riot API Key y orígenes locales (`server/src/security.ts`, `server/src/index.ts`, `SettingsModal.tsx`)**
-   - Eliminada la dependencia `cors` de `server/package.json`.
-   - Middleware REST + verificación de upgrade `/ws`: rechaza con `403` cualquier `Host` fuera de `127.0.0.1`/`localhost` o cualquier `Origin` distinto de `:4747`/`:5173`.
-   - `PublicUserConfig` en `AppSnapshot`: la `riotApiKey` **nunca** se envía al cliente; solo `riotApiKeySet: boolean`.
-   - `sanitizeConfigUpdate`: conserva la clave si llega vacía u omitida y permite borrarla con `clearRiotApiKey: true` (botón **Borrar clave** en Ajustes).
-3. **Carpeta de datos única (`server/src/config.ts`, `server/src/ddragon.ts`)**
-   - `resolveDataDir()` resuelve siempre `<raíz>/data` buscando `package.json` con `"name": "prio"`, con soporte `PRIO_DATA_DIR` para tests.
-   - Migración automática: copia `config.json` y `ddragon-cache.json` desde `server/dist/data` si faltan en `data/`, conservando los originales.
-4. **Runa e ítems vigentes (`server/src/engines/championMeta.ts`, `server/src/ddragon.ts`)**
-   - `RUNES_ELECTROCUTE`: `8138` → `8140` (*Recuerdos Macabros*).
-   - `Zed`: `[3142, 6697, 6694, 3026]`.
-   - `Pyke`: `[3142, 3179, 3026, 3156]`.
-   - `Khazix`: `[3142, 6697, 6694, 3026]` (sin `6701`).
-   - Fallback `getChampionMeta`: `3191` → `2420` (*Guardabrazo del Buscador*).
-   - Añadido `3179` (*Guja Sombría*) y retirado `6701` de `FALLBACK_ITEMS`.
-5. **Arranque de desarrollo y normalización LCU**
-   - Corregido `scripts/dev.mjs` (sin anotaciones TypeScript).
-   - `normalizeLcuGame` exportada: solo atribuye `participants[0]` si `participants.length === 1`; si no encuentra al jugador devuelve `null`. Eliminado el fallback `'Ahri'`.
+## Qué se completó en F1 (Cobertura de 173 campeones)
+1. **DataDragon enriquecido (`server/src/ddragon.ts`)**
+   - Ahora descarga `championFull.json` (`es_MX`) con `tags`, `info`, `attackRange`, `ultimateName`, `enemytips`, tooltips HTML y `purchasable`/`map11` en ítems.
+   - Añadido `getChampionSplashUrl(id)` con excepción `Fiddlesticks` → `FiddleSticks_0.jpg`.
+   - Añadidos ítems de las 14 plantillas y 4 mains curados a `FALLBACK_ITEMS`.
+2. **173 campeones cubiertos (`championBase.ts`, `championClassifier.ts`, `championMeta.ts`)**
+   - **55 `curated`** (51 anteriores + **Shaco AD/AP**, **Teemo**, **Shen**, **Heimerdinger**), **118 `base`** (con las 14 plantillas de build exactas de la spec) y **0 `auto`** en `16.24.1`.
+   - **Yasuo**: añadido `playTip`. **Ezreal**: `coreItems: [3078, 3004, 6694, 3026]` + `playTip`.
+   - **Shaco**: variantes `ad` (`SHACO_AD`, default JUNGLE) y `ap` (`SHACO_AP`, default UTILITY) con las 3 reglas de selección (`selectChampionVariant`) e inferencia de daño por ítems en vivo (`inferLiveVariantDamage`).
+   - `resolveChampion(ref)` acepta ID numérico, ID DataDragon, prefijo `game_character_displayname_*` y nombre `es_MX` sin tildes/signos; campeón inexistente devuelve `null` (nunca `'Ahri'`).
+   - Clasificador automático (`classifyChampionAuto`) listo para campeones futuros con `coverage: 'auto'`.
+3. **Integración en motores, Live Client, endpoints y UI**
+   - `liveClient.ts`: lee `rawChampionName` antes que `championName`.
+   - `adaptiveBuildEngine.ts`: respeta `penItem === 0` (nunca recomienda penetración en `tank`/`engage`/`enchanter`/`Shen`), infiere daño real de Shaco enemigo e incluye `coverage`.
+   - `gameplanEngine.ts`: `enemyLaner` / `enemyIconUrl` nullable (no inventa Zed) + `playTip` y `tradeRule` separados.
+   - `draftEngine.ts`: compara ocupados/baneados por ID numérico, acepta `manualVariants`, incluye `championKey`, `splashUrl`, `coverage`, `variantId` y `variants`.
+   - Nuevos endpoints: `GET /api/champions` (173) y `POST /api/draft/variant`.
+   - Ajustes mínimos en `DraftView.tsx` (badge `Guía base`/`Estimado` + selector de variante) y `GameplanView.tsx` (`playTip` + `tradeRule`).
+4. **Fixture offline y tests (`f1.test.ts` + `fixtures/ddragon-16-24-1.json`)**
+   - Valida resolución de los 173, conteo exacto `55/118/0`, Draven/Riven/Tryndamere/Maestro Yi como AD, **100% de ítems comprables en mapa 11**, **100% de runas válidas por árbol y fila**, reglas de Shaco, `pen: 0`, clasificador `auto` y splash de Fiddlesticks.
 
 ## Próximas fases de `SPRINT_1_SPEC.md`
-- **F1:** Cobertura de los 173 campeones (`championBase.ts`, `championClassifier.ts`, fichas `curated` para Shaco AD/AP, Teemo, Shen, Heimerdinger, Ezreal, Yasuo).
-- **F2:** `matchStore.ts`, `historyService.ts`, `statsEngine.ts`, historial persistente y Autopsia por partida.
-- **F3:** Draft Engine con estadísticas personales y variantes de Shaco.
+- **F2:** `matchStore.ts`, `historyService.ts`, `statsEngine.ts`, historial persistente en disco, Autopsia por partida y endpoints `/api/profile`, `/api/matches`, `/api/matches/sync`, `/api/matches/:gameId/autopsy`, `/api/mission`, `/api/champions/stats`.
+- **F3:** Draft Engine con estadísticas personales (±6 máx) y selector de variantes integrado.
 - **F4:** Interfaz **"Prioridad Uno"** (Losa, Sofia Sans, Splash Art dinámico, Perfil inicial).
 
 ## Próximo paso inmediato
-Continuar con la **Fase 1 (F1 — 173 campeones)** de `SPRINT_1_SPEC.md`.
+Continuar con la **Fase 2 (F2 — Historial, perfil y Autopsia por partida en servidor)** de `SPRINT_1_SPEC.md`.

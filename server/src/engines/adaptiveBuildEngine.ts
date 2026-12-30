@@ -8,7 +8,7 @@ import type {
   RecommendedBuy,
 } from '../../../shared/types.js';
 import { getChampionIconUrl, getItemById, getItemIconUrl } from '../ddragon.js';
-import { getChampionMeta } from './championMeta.js';
+import { getChampionMeta, inferLiveVariantDamage, resolveChampion } from './championMeta.js';
 
 const HEALING_ITEM_IDS = new Set([3074, 3153, 6673, 6617, 6610, 3065, 3152]);
 const ARMOR_ITEM_IDS = new Set([3047, 3068, 3075, 3110, 3157, 3190, 3109, 3742, 6333, 6662, 6665, 2502, 3026, 1031, 3076]);
@@ -30,7 +30,9 @@ export function computeAdaptiveBuild(
   live: LiveGameState,
   activeMission: MissionCard | null
 ): AdaptiveBuildAdvice {
-  const playerMeta = getChampionMeta(live.activePlayer.championName);
+  const playerMeta =
+    resolveChampion(live.activePlayer.championName) ||
+    getChampionMeta(live.activePlayer.championName);
   const ownedIds = new Set(live.activePlayer.items.map((i) => i.itemId));
   const currentGold = Math.max(0, Math.round(live.activePlayer.currentGold));
 
@@ -41,64 +43,69 @@ export function computeAdaptiveBuild(
   let enemyArmorItems = 0;
   let enemyMrItems = 0;
 
-  const enemyThreats: EnemyThreat[] = live.enemies.map((e) => {
-    const meta = getChampionMeta(e.championName);
-    const kdaNum = e.kills * 1.4 + e.assists * 0.5 - e.deaths * 0.8;
-    const itemPower = e.items.filter((i) => (getItemById(i.itemId).cost || i.cost) >= 2200).length;
-    const rawScore = 30 + kdaNum * 11 + itemPower * 9 + e.level * 1.5;
-    const threatScore = Math.max(10, Math.min(100, Math.round(rawScore)));
-    const isFed = e.kills >= 3 && e.kills > e.deaths + 1;
+  const enemyThreats: EnemyThreat[] = live.enemies
+    .map((e): EnemyThreat | null => {
+      const meta = resolveChampion(e.championName);
+      if (!meta) return null;
+      const effectiveDamage = inferLiveVariantDamage(meta, e.items);
+      const kdaNum = e.kills * 1.4 + e.assists * 0.5 - e.deaths * 0.8;
+      const itemPower = e.items.filter((i) => (getItemById(i.itemId).cost || i.cost) >= 2200).length;
+      const rawScore = 30 + kdaNum * 11 + itemPower * 9 + e.level * 1.5;
+      const threatScore = Math.max(10, Math.min(100, Math.round(rawScore)));
+      const isFed = e.kills >= 3 && e.kills > e.deaths + 1;
 
-    let threatLevel: EnemyThreat['threatLevel'] = 'BAJA';
-    if (threatScore >= 82 || e.kills >= 5) threatLevel = 'EXTREMA';
-    else if (threatScore >= 65 || isFed) threatLevel = 'ALTA';
-    else if (threatScore >= 45) threatLevel = 'MEDIA';
+      let threatLevel: EnemyThreat['threatLevel'] = 'BAJA';
+      if (threatScore >= 82 || e.kills >= 5) threatLevel = 'EXTREMA';
+      else if (threatScore >= 65 || isFed) threatLevel = 'ALTA';
+      else if (threatScore >= 45) threatLevel = 'MEDIA';
 
-    // Ponderar daño por amenaza real
-    const w = Math.max(1, threatScore / 25);
-    if (meta.damageType === 'AD') adWeight += w;
-    else if (meta.damageType === 'AP') apWeight += w;
-    else {
-      adWeight += w * 0.5;
-      apWeight += w * 0.5;
-      trueWeight += w * 0.1;
-    }
+      // Ponderar daño por amenaza real
+      const w = Math.max(1, threatScore / 25);
+      if (effectiveDamage === 'AD') adWeight += w;
+      else if (effectiveDamage === 'AP') apWeight += w;
+      else {
+        adWeight += w * 0.5;
+        apWeight += w * 0.5;
+        trueWeight += w * 0.1;
+      }
 
-    const hasHealItem = e.items.some((i) => HEALING_ITEM_IDS.has(i.itemId));
-    if (meta.tags.includes('heavyHeal') || hasHealItem) healSources += 1;
+      const hasHealItem = e.items.some((i) => HEALING_ITEM_IDS.has(i.itemId));
+      if (meta.tags.includes('heavyHeal') || hasHealItem) healSources += 1;
 
-    for (const item of e.items) {
-      if (ARMOR_ITEM_IDS.has(item.itemId)) enemyArmorItems += 1;
-      if (MR_ITEM_IDS.has(item.itemId)) enemyMrItems += 1;
-    }
+      for (const item of e.items) {
+        if (ARMOR_ITEM_IDS.has(item.itemId)) enemyArmorItems += 1;
+        if (MR_ITEM_IDS.has(item.itemId)) enemyMrItems += 1;
+      }
 
-    let reason = `Nv ${e.level} · ${meta.archetype}`;
-    if (threatLevel === 'EXTREMA') {
-      reason = `Carry enemigo fedeado (${e.kills}/${e.deaths}) · Prioriza respuesta defensiva`;
-    } else if (threatLevel === 'ALTA') {
-      reason = `Amenaza fuerte (${e.kills}/${e.deaths}) · Daño ${meta.damageType}`;
-    } else if (meta.tags.includes('heavyHeal')) {
-      reason = 'Curación alta en peleas largas';
-    }
+      let reason = `Nv ${e.level} · ${meta.archetype}`;
+      if (threatLevel === 'EXTREMA') {
+        reason = `Carry enemigo fedeado (${e.kills}/${e.deaths}) · Prioriza respuesta defensiva`;
+      } else if (threatLevel === 'ALTA') {
+        reason = `Amenaza fuerte (${e.kills}/${e.deaths}) · Daño ${effectiveDamage}`;
+      } else if (meta.tags.includes('heavyHeal')) {
+        reason = 'Curación alta en peleas largas';
+      }
 
-    return {
-      championName: e.championName,
-      kda: `${e.kills}/${e.deaths}/${e.assists}`,
-      level: e.level,
-      threatScore,
-      threatLevel,
-      damageType: meta.damageType,
-      reason,
-      keyItems: e.items
-        .filter((i) => i.itemId > 0)
-        .slice(0, 4)
-        .map((i) => ({
-          ...i,
-          iconUrl: i.iconUrl || getItemIconUrl(i.itemId),
-        })),
-      iconUrl: e.iconUrl || getChampionIconUrl(meta.id),
-    };
-  });
+      return {
+        championName: meta.name,
+        kda: `${e.kills}/${e.deaths}/${e.assists}`,
+        level: e.level,
+        threatScore,
+        threatLevel,
+        damageType: effectiveDamage,
+        coverage: meta.coverage || 'curated',
+        reason,
+        keyItems: e.items
+          .filter((i) => i.itemId > 0)
+          .slice(0, 4)
+          .map((i) => ({
+            ...i,
+            iconUrl: i.iconUrl || getItemIconUrl(i.itemId),
+          })),
+        iconUrl: e.iconUrl || getChampionIconUrl(meta.id),
+      } satisfies EnemyThreat;
+    })
+    .filter((t): t is EnemyThreat => t !== null);
 
   enemyThreats.sort((a, b) => b.threatScore - a.threatScore);
 
@@ -127,7 +134,9 @@ export function computeAdaptiveBuild(
 
   const isPlayerAP = playerMeta.damageType === 'AP';
   const relevantResCount = isPlayerAP ? enemyMrItems : enemyArmorItems;
-  const penetrationNeeded = relevantResCount >= 3 && !ownedIds.has(playerMeta.penItem);
+  const allowPen = playerMeta.penItem > 0;
+  const penetrationNeeded =
+    allowPen && relevantResCount >= 3 && !ownedIds.has(playerMeta.penItem);
   const penetrationReason = penetrationNeeded
     ? `El rival acumula ${relevantResCount} ítems de ${isPlayerAP ? 'Resistencia Mágica' : 'Armadura'}. Sube la prioridad de ${getItemById(playerMeta.penItem).name}.`
     : undefined;
@@ -173,7 +182,7 @@ export function computeAdaptiveBuild(
     });
   }
 
-  if (relevantResCount >= 3) {
+  if (allowPen && relevantResCount >= 3) {
     plannedOrder.push({
       itemId: playerMeta.penItem,
       reason: `Penetración vs ${relevantResCount} ítems defensivos`,

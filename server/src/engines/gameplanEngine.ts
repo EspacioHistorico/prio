@@ -4,42 +4,51 @@ import type {
   GameplanAlert,
   UserConfig,
 } from '../../../shared/types.js';
-import { getChampionIconUrl, getPatchVersion } from '../ddragon.js';
-import { getChampionMeta } from './championMeta.js';
+import { getChampionIconUrl, getItemById, getPatchVersion } from '../ddragon.js';
+import { resolveChampion } from './championMeta.js';
 
 export function generateGameplan30s(
   champSelect: ChampSelectState,
   config: UserConfig
 ): Gameplan30s {
   const playerSlot = champSelect.allies.find((a) => a.isPlayer) || champSelect.allies[0];
-  const playerChampName = playerSlot?.championName || config.championPool[0] || 'Ahri';
+  const playerRef = playerSlot?.championId || playerSlot?.championName || config.championPool[0];
   const playerRole = (playerSlot?.role || champSelect.playerRole || config.primaryRole) as string;
 
   const enemyLanerSlot =
-    champSelect.enemies.find((e) => e.role === playerRole) || champSelect.enemies[0];
-  const enemyLanerName = enemyLanerSlot?.championName || 'Zed';
+    champSelect.enemies.find((e) => e.role === playerRole && (e.championId || e.championName)) ||
+    null;
 
-  const playerMeta = getChampionMeta(playerChampName);
-  const enemyMeta = getChampionMeta(enemyLanerName);
+  const playerMeta = resolveChampion(playerRef);
+  const enemyMeta = enemyLanerSlot
+    ? resolveChampion(enemyLanerSlot.championId || enemyLanerSlot.championName)
+    : null;
 
-  const allyMetas = champSelect.allies.map((a) => getChampionMeta(a.championName));
-  const enemyMetas = champSelect.enemies.map((e) => getChampionMeta(e.championName));
+  const allyMetas = champSelect.allies
+    .map((a) => resolveChampion(a.championId || a.championName, { warn: false }))
+    .filter((m): m is NonNullable<typeof m> => m !== null);
+  const enemyMetas = champSelect.enemies
+    .map((e) => resolveChampion(e.championId || e.championName, { warn: false }))
+    .filter((m): m is NonNullable<typeof m> => m !== null);
 
   const alerts: GameplanAlert[] = [];
 
   // 1. Detección de curación enemiga
   const healers = enemyMetas.filter((m) => m.tags.includes('heavyHeal'));
+  const antiHealCompName = playerMeta
+    ? getItemById(playerMeta.antiHealComponent).name
+    : 'Cortacuras';
   if (healers.length >= 2) {
     alerts.push({
       severity: 'high',
       title: `Cortacuras Obligatorio (${healers.length} fuentes)`,
-      detail: `${healers.map((h) => h.name).join(', ')} tienen alta curación. Compra ${playerMeta.antiHealComponent === 3916 ? 'Orbe del Olvido' : playerMeta.antiHealComponent === 3123 ? 'Llamado del Verdugo' : 'Chaleco de Zarzas'} (800g) temprano.`,
+      detail: `${healers.map((h) => h.name).join(', ')} tienen alta curación. Compra ${antiHealCompName} temprano.`,
     });
   } else if (healers.length === 1) {
     alerts.push({
       severity: 'info',
       title: `Vigilancia de curación: ${healers[0].name}`,
-      detail: `Si ${healers[0].name} se pone por delante, prioriza Cortacuras como 2º o 3º componente.`,
+      detail: `Si ${healers[0].name} se pone por delante, prioriza ${antiHealCompName} como componente temprano.`,
     });
   }
 
@@ -47,13 +56,13 @@ export function generateGameplan30s(
   const enemyAP = enemyMetas.filter((m) => m.damageType === 'AP').length;
   const enemyAD = enemyMetas.filter((m) => m.damageType === 'AD').length;
   const totalE = Math.max(1, enemyMetas.length);
-  if (enemyAP / totalE >= 0.7) {
+  if (enemyMetas.length >= 3 && enemyAP / totalE >= 0.7) {
     alerts.push({
       severity: 'high',
       title: `Equipo enemigo mayormente AP (${Math.round((enemyAP / totalE) * 100)}%)`,
       detail: 'Botas de Mercurio / Resistencia Mágica temprano tienen un valor altísimo en esta partida.',
     });
-  } else if (enemyAD / totalE >= 0.7) {
+  } else if (enemyMetas.length >= 3 && enemyAD / totalE >= 0.7) {
     alerts.push({
       severity: 'high',
       title: `Equipo enemigo mayormente AD (${Math.round((enemyAD / totalE) * 100)}%)`,
@@ -67,14 +76,14 @@ export function generateGameplan30s(
     alerts.push({
       severity: 'medium',
       title: `Alto CC enemigo (${heavyCCEnemies.length} campeones)`,
-      detail: 'Respeta zonas sin visión y evalúa Tenacidad / Velo / Zhonya para no caer encadenado.',
+      detail: 'Respeta zonas sin visión y evalúa Tenacidad / defensivo para no caer encadenado.',
     });
   }
 
   const enemyJg = champSelect.enemies.find((e) => e.role === 'JUNGLE');
   if (enemyJg) {
-    const jgMeta = getChampionMeta(enemyJg.championName);
-    if (jgMeta.tags.includes('earlyDominant') || jgMeta.tags.includes('ganker')) {
+    const jgMeta = resolveChampion(enemyJg.championId || enemyJg.championName, { warn: false });
+    if (jgMeta && (jgMeta.tags.includes('earlyDominant') || jgMeta.tags.includes('ganker'))) {
       alerts.push({
         severity: 'medium',
         title: `Gank temprano: ${jgMeta.name}`,
@@ -114,15 +123,18 @@ export function generateGameplan30s(
 
   // Modo Zen: oculta winrates negativos o rachas malas de aliados
   const zenFilteredAllies = champSelect.allies.map((ally) => {
+    const resolved = resolveChampion(ally.championId || ally.championName, { warn: false });
+    const displayName = resolved?.name || ally.championName || 'Por elegir';
+    const iconUrl = resolved ? getChampionIconUrl(resolved.id) : '';
     const wr = ally.recentWinrate;
     const streak = ally.streak ?? 0;
     const isNegative = (typeof wr === 'number' && wr < 49) || streak <= -2;
 
     if (config.zenMode && isNegative && !ally.isPlayer) {
       return {
-        championName: ally.championName,
+        championName: displayName,
         role: String(ally.role || ''),
-        iconUrl: getChampionIconUrl(ally.championName),
+        iconUrl,
         tag: 'Modo Zen',
         statText: 'Dato filtrado para cuidar tu mental',
         hiddenByZen: true,
@@ -139,9 +151,9 @@ export function generateGameplan30s(
         : 'Sin historial reciente';
 
     return {
-      championName: ally.championName,
+      championName: displayName,
       role: String(ally.role || ''),
-      iconUrl: getChampionIconUrl(ally.championName),
+      iconUrl,
       tag,
       statText,
       hiddenByZen: false,
@@ -150,15 +162,22 @@ export function generateGameplan30s(
 
   return {
     patch: getPatchVersion(),
-    playerChampion: playerMeta.name,
-    playerIconUrl: getChampionIconUrl(playerMeta.id),
-    enemyLaner: enemyMeta.name,
-    enemyIconUrl: getChampionIconUrl(enemyMeta.id),
+    playerChampion: playerMeta?.name || playerSlot?.championName || 'Tu campeón',
+    playerChampionKey: playerMeta?.id || '',
+    playerIconUrl: playerMeta ? getChampionIconUrl(playerMeta.id) : '',
+    enemyLaner: enemyMeta?.name ?? null,
+    enemyChampionKey: enemyMeta?.id ?? null,
+    enemyIconUrl: enemyMeta ? getChampionIconUrl(enemyMeta.id) : null,
     laneBriefing: {
-      powerspike: playerMeta.powerspike,
-      enemyPowerspike: enemyMeta.powerspike,
-      keyThreat: enemyMeta.keyThreatSpell,
-      tradeRule: enemyMeta.tradeTip,
+      powerspike: playerMeta?.powerspike || 'Nivel 6 y primer ítem completo',
+      enemyPowerspike: enemyMeta?.powerspike || 'Rival aún no confirmado',
+      keyThreat: enemyMeta?.keyThreatSpell || 'Respeta habilidades clave del rival',
+      playTip:
+        playerMeta?.playTip ||
+        'Juega alrededor de tus powerspikes y coordina tu posición con tu equipo.',
+      tradeRule:
+        enemyMeta?.tradeTip ||
+        'Cuando se confirme tu rival de línea, Prio mostrará cómo intercambiar contra él.',
     },
     teamWinCondition: {
       headline,

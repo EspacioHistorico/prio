@@ -133,6 +133,17 @@ export function usePrio() {
     }
   }, []);
 
+  const setDraftVariant = useCallback(async (championId: number, variantId: string) => {
+    const res = await fetch('/api/draft/variant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ championId, variantId }),
+    });
+    if (res.ok) {
+      setSnapshot((await res.json()) as AppSnapshot);
+    }
+  }, []);
+
   return {
     snapshot,
     wsConnected,
@@ -143,5 +154,6 @@ export function usePrio() {
     importRunes,
     analyzeLatestMatch,
     syncPoolFromLcu,
+    setDraftVariant,
   };
 }

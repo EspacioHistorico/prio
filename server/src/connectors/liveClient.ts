@@ -1,6 +1,7 @@
 import https from 'node:https';
 import type { LiveGameState, LiveItem, LivePlayer } from '../../../shared/types.js';
 import { getChampionIconUrl, getItemById, getItemIconUrl } from '../ddragon.js';
+import { resolveChampion } from '../engines/championMeta.js';
 
 const liveAgent = new https.Agent({ rejectUnauthorized: false });
 
@@ -13,6 +14,7 @@ interface RawLiveItem {
 
 interface RawLivePlayer {
   championName: string;
+  rawChampionName?: string;
   riotIdGameName?: string;
   summonerName: string;
   team: 'ORDER' | 'CHAOS';
@@ -100,8 +102,13 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
       const isMe =
         p.summonerName === activeName ||
         (!!p.riotIdGameName && p.riotIdGameName === raw.activePlayer.riotIdGameName);
+      const resolved =
+        resolveChampion(p.rawChampionName, { warn: false }) ||
+        resolveChampion(p.championName, { warn: false });
+      const championName = resolved?.name || p.championName;
+      const iconKey = resolved?.id || p.championName;
       return {
-        championName: p.championName,
+        championName,
         summonerName: p.riotIdGameName || p.summonerName,
         team: p.team,
         position: p.position || '',
@@ -112,12 +119,15 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
         creepScore: p.scores?.creepScore ?? 0,
         items: normalizeItems(p.items),
         isActivePlayer: isMe,
-        iconUrl: getChampionIconUrl(p.championName),
+        iconUrl: getChampionIconUrl(iconKey),
       };
     });
 
     const me = allNormalized.find((p) => p.isActivePlayer) || allNormalized[0];
-    const myTeam = me?.team || 'ORDER';
+    if (!me) {
+      return { connected: false, liveGame: null };
+    }
+    const myTeam = me.team || 'ORDER';
     const allies = allNormalized.filter((p) => p.team === myTeam);
     const enemies = allNormalized.filter((p) => p.team !== myTeam);
 
@@ -125,17 +135,17 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
       gameTime,
       gameMode: raw.gameData?.gameMode || 'CLASSIC',
       activePlayer: {
-        championName: me?.championName || 'Ahri',
+        championName: me.championName,
         summonerName: activeShort,
-        level: raw.activePlayer.level || me?.level || 1,
+        level: raw.activePlayer.level || me.level || 1,
         currentGold: raw.activePlayer.currentGold || 0,
-        kills: me?.kills ?? 0,
-        deaths: me?.deaths ?? 0,
-        assists: me?.assists ?? 0,
-        cs: me?.creepScore ?? 0,
-        csPerMin: Number(((me?.creepScore ?? 0) / mins).toFixed(1)),
-        items: me?.items ?? [],
-        iconUrl: getChampionIconUrl(me?.championName || 'Ahri'),
+        kills: me.kills,
+        deaths: me.deaths,
+        assists: me.assists,
+        cs: me.creepScore,
+        csPerMin: Number((me.creepScore / mins).toFixed(1)),
+        items: me.items,
+        iconUrl: me.iconUrl,
       },
       allies,
       enemies,

@@ -20,6 +20,7 @@ import { pollLiveClient } from './connectors/liveClient.js';
 import { fetchAndAnalyzeLatestMatch } from './connectors/riotApi.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
+import { getChampionCatalog } from './engines/championMeta.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
 import {
@@ -58,6 +59,7 @@ let lastToast: AppSnapshot['lastToast'] = undefined;
 
 let cachedLiveChampSelect: AppSnapshot['champSelect'] = null;
 let cachedLiveGame: AppSnapshot['liveGame'] = null;
+let manualDraftVariants: Record<number, string> = {};
 let cachedLiveAutopsy: TimelineAutopsy | null = null; // SOLO partidas reales (LCU o Riot API)
 let activeMission: MissionCard | null = {
   id: 'default-cs',
@@ -107,7 +109,7 @@ function buildSnapshot(): AppSnapshot {
       connection,
       config: toPublicConfig(config),
       champSelect: simCs,
-      draftAnalysis: analyzeDraft(simCs, config),
+      draftAnalysis: analyzeDraft(simCs, config, manualDraftVariants),
       gameplan: generateGameplan30s(buildSimulatedGameplanLobby(config), config),
       liveGame: simLive,
       adaptiveBuild: computeAdaptiveBuild(simLive, activeMission),
@@ -120,7 +122,7 @@ function buildSnapshot(): AppSnapshot {
 
   // Modo LIVE real: NUNCA mostrar la demo simulada de Ahri
   const champSelect = cachedLiveChampSelect;
-  const draftAnalysis = champSelect ? analyzeDraft(champSelect, config) : null;
+  const draftAnalysis = champSelect ? analyzeDraft(champSelect, config, manualDraftVariants) : null;
   const gameplan = champSelect ? generateGameplan30s(champSelect, config) : null;
   const liveGame = cachedLiveGame;
   const adaptiveBuild = liveGame ? computeAdaptiveBuild(liveGame, activeMission) : null;
@@ -190,6 +192,21 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/state', (_req, res) => {
+  res.json(buildSnapshot());
+});
+
+app.get('/api/champions', (_req, res) => {
+  res.json(getChampionCatalog());
+});
+
+app.post('/api/draft/variant', (req, res) => {
+  const body = req.body as { championId?: number; variantId?: string };
+  if (typeof body.championId !== 'number' || typeof body.variantId !== 'string' || !body.variantId.trim()) {
+    res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'championId y variantId son requeridos.' });
+    return;
+  }
+  manualDraftVariants[body.championId] = body.variantId.trim();
+  broadcast();
   res.json(buildSnapshot());
 });
 
@@ -345,6 +362,9 @@ async function pollLoop(): Promise<void> {
     cachedLiveChampSelect = lcuRes.champSelect;
   } else if (lcuRes.phase !== 'ChampSelect' && lcuRes.phase !== 'GameStart') {
     cachedLiveChampSelect = null;
+    if (mode === 'live') {
+      manualDraftVariants = {};
+    }
   }
 
   liveClientConnected = liveRes.connected;
