@@ -195,6 +195,9 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     if (typeof ov.locked === 'boolean') {
       next.overlay.locked = ov.locked;
     }
+    if (typeof ov.autoFocusChampSelect === 'boolean') {
+      next.overlay.autoFocusChampSelect = ov.autoFocusChampSelect;
+    }
     if (ov.positions && typeof ov.positions === 'object') {
       for (const [displayId, pos] of Object.entries(ov.positions as Record<string, unknown>)) {
         if (!/^[a-zA-Z0-9_-]{1,40}$/.test(displayId)) continue;

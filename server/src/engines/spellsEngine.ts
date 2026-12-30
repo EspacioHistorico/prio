@@ -55,6 +55,27 @@ export function getSpellIconUrl(id: number, patch: string = getPatchVersion()): 
   return `https://ddragon.leagueoflegends.com/cdn/${patch}/img/spell/${meta.iconFile}`;
 }
 
+const NON_SMITE_DEFAULT_BY_ROLE: Record<Exclude<Role, 'JUNGLE'>, number> = {
+  TOP: 12,
+  MIDDLE: 14,
+  BOTTOM: 21,
+  UTILITY: 14,
+};
+
+export function sanitizeRoleSpellPair(pair: [number, number], role: Role): [number, number] {
+  const [a, b] = pair;
+  if (role === 'JUNGLE') {
+    if (a === 11 || b === 11) return [a, b];
+    if (a === 4 || b === 4) return [4, 11];
+    return [a, 11];
+  }
+  if (a !== 11 && b !== 11) return [a, b];
+  const other = a === 11 ? b : a;
+  const preferred = NON_SMITE_DEFAULT_BY_ROLE[role];
+  const replacement = preferred !== other ? preferred : other === 12 ? 14 : 12;
+  return a === 11 ? [replacement, b] : [a, replacement];
+}
+
 export function chooseSpellPair(
   championId: number,
   role: Role,
@@ -68,7 +89,7 @@ export function chooseSpellPair(
     isClassicSpellId(byChamp[0]) &&
     isClassicSpellId(byChamp[1])
   ) {
-    return [byChamp[0], byChamp[1]];
+    return sanitizeRoleSpellPair([byChamp[0], byChamp[1]], role);
   }
   const byRole = config.spellsByRole?.[role];
   if (
@@ -78,7 +99,7 @@ export function chooseSpellPair(
     isClassicSpellId(byRole[0]) &&
     isClassicSpellId(byRole[1])
   ) {
-    return [byRole[0], byRole[1]];
+    return sanitizeRoleSpellPair([byRole[0], byRole[1]], role);
   }
   return role === 'JUNGLE' ? [4, 11] : role === 'TOP' ? [4, 12] : role === 'BOTTOM' ? [4, 21] : [4, 14];
 }

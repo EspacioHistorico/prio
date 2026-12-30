@@ -7,6 +7,7 @@ import type {
   LoadoutExecutionState,
   LoadoutPart,
   LoadoutPreview,
+  Role,
   RunePagePayload,
 } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
@@ -28,6 +29,7 @@ interface DraftViewProps {
   onToggleAutoImportOnLock: () => void;
   onToggleImportPart: (part: LoadoutPart) => void;
   onSelectVariant?: (championId: number, variantId: string) => void;
+  onSelectRole?: (role: Role) => void;
   onSyncPool?: () => void;
   lcuConnected?: boolean;
   summonerDisplay?: string;
@@ -52,6 +54,7 @@ export function DraftView({
   onToggleAutoImportOnLock,
   onToggleImportPart,
   onSelectVariant,
+  onSelectRole,
   onSyncPool,
   lcuConnected,
   summonerDisplay,
@@ -94,6 +97,7 @@ export function DraftView({
     draftAnalysis?.lockedPick?.champId,
     draftAnalysis?.lockedPick?.variantId,
     flashKey,
+    champSelect?.playerRole,
     champSelect?.enemies.length,
     onFetchLoadoutPreview,
   ]);
@@ -163,10 +167,40 @@ export function DraftView({
       <ChampionSplash championKey={topPick.championKey} heightClass="h-[190px] sm:h-[230px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-[#9BA8A8] tabular-nums">
-              Rol {champSelect.playerRole}
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-[#9BA8A8] tabular-nums">
+              <span>Rol</span>
+              {onSelectRole ? (
+                <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437] bg-[#101314]/80" role="group" aria-label="Rol de partida">
+                  {([
+                    ['TOP', 'Top'],
+                    ['JUNGLE', 'Jungla'],
+                    ['MIDDLE', 'Mid'],
+                    ['BOTTOM', 'ADC'],
+                    ['UTILITY', 'Support'],
+                  ] as [Role, string][]).map(([r, label]) => {
+                    const activeRole = (preview?.role || champSelect.playerRole) === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        aria-pressed={activeRole}
+                        onClick={() => onSelectRole(r)}
+                        className={`min-h-[26px] px-2 text-[11px] font-bold transition ${
+                          activeRole
+                            ? 'bg-[#E9EEEC] text-[#101314]'
+                            : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span>{champSelect.playerRole}</span>
+              )}
               {remainingSec !== null && remainingSec > 0 ? ` · ${remainingSec}s` : ''}
-            </p>
+            </div>
             <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[52px]">
               {isLockedSlab ? topPick.champName : 'Draft sugerido'}
             </h2>

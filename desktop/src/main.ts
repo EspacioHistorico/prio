@@ -34,6 +34,10 @@ let serverHost: ServerHost | null = null;
 let overlayController: OverlayController | null = null;
 let tabHudController: TabHudController | null = null;
 let isQuitting = false;
+let isMainPinned = false;
+let autoPinnedInChampSelect = false;
+let lastSurfacedSessionKey: string | null = null;
+let champSelectWatchTimer: ReturnType<typeof setInterval> | null = null;
 let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
 
 const stateFilePath = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -199,6 +203,81 @@ function registerIpcHandlers(): void {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     await overlayController?.setLocked(Boolean(locked));
   });
+
+  ipcMain.handle('prio:main-pin-get', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return Boolean(isMainPinned || autoPinnedInChampSelect);
+  });
+
+  ipcMain.handle('prio:main-pin-set', (event, pinned: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    isMainPinned = Boolean(pinned);
+    if (!isMainPinned) {
+      autoPinnedInChampSelect = false;
+    }
+    applyMainWindowPinState();
+    return Boolean(isMainPinned || autoPinnedInChampSelect);
+  });
+}
+
+function applyMainWindowPinState(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setAlwaysOnTop(isMainPinned || autoPinnedInChampSelect, 'floating');
+}
+
+function startChampSelectWindowWatcher(): void {
+  if (champSelectWatchTimer) return;
+  champSelectWatchTimer = setInterval(() => {
+    void (async () => {
+      try {
+        const res = await fetch(`${PRIO_URL}/api/state`);
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          phase?: string;
+          champSelect?: { sessionKey?: string } | null;
+          config?: { overlay?: { autoFocusChampSelect?: boolean } };
+        };
+        const phase = data.phase || 'Disconnected';
+        const autoFocus = data.config?.overlay?.autoFocusChampSelect !== false;
+
+        if (phase === 'ChampSelect') {
+          const sessionKey = data.champSelect?.sessionKey || 'champ-select';
+          if (autoFocus && sessionKey !== lastSurfacedSessionKey) {
+            lastSurfacedSessionKey = sessionKey;
+            autoPinnedInChampSelect = true;
+            if (!mainWindow || mainWindow.isDestroyed()) {
+              createMainWindow();
+            } else {
+              if (mainWindow.isMinimized()) mainWindow.restore();
+              mainWindow.show();
+            }
+            applyMainWindowPinState();
+            mainWindow?.moveTop();
+          } else if (!autoFocus && autoPinnedInChampSelect) {
+            autoPinnedInChampSelect = false;
+            applyMainWindowPinState();
+          }
+        } else if (autoPinnedInChampSelect || lastSurfacedSessionKey !== null) {
+          const wasAuto = autoPinnedInChampSelect;
+          autoPinnedInChampSelect = false;
+          lastSurfacedSessionKey = null;
+          applyMainWindowPinState();
+          if (
+            wasAuto &&
+            !isMainPinned &&
+            (phase === 'GameStart' || phase === 'InProgress') &&
+            mainWindow &&
+            !mainWindow.isDestroyed() &&
+            mainWindow.isVisible()
+          ) {
+            mainWindow.minimize();
+          }
+        }
+      } catch {
+        // Servidor aún iniciando
+      }
+    })();
+  }, 1000);
 }
 
 function showMainWindow(): void {
@@ -344,6 +423,10 @@ app.on('second-instance', () => {
 });
 
 app.on('before-quit', (event) => {
+  if (champSelectWatchTimer) {
+    clearInterval(champSelectWatchTimer);
+    champSelectWatchTimer = null;
+  }
   overlayController?.stop();
   overlayController = null;
   tabHudController?.stop();
@@ -431,4 +514,5 @@ void app.whenReady().then(async () => {
 
   createTray();
   createMainWindow();
+  startChampSelectWindowWatcher();
 });

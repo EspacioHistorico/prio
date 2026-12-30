@@ -210,7 +210,8 @@ export function normalizeChampSelect(
   const primaryRole: Role =
     typeof configOrRole === 'string' ? configOrRole : configOrRole.primaryRole;
   const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId);
-  const playerRole = mapPosition(me?.assignedPosition) ?? primaryRole;
+  const assignedPos = mapPosition(me?.assignedPosition);
+  const playerRole = assignedPos ?? primaryRole;
   const allies = session.myTeam.map((m) => {
     const cid = m.championId || m.championPickIntent || 0;
     const isPlayer = m.cellId === session.localPlayerCellId;
@@ -277,6 +278,7 @@ export function normalizeChampSelect(
   return {
     phase: session.timer?.phase || 'PLANNING',
     playerRole,
+    roleAssignedByClient: assignedPos !== null,
     allies,
     enemies,
     bans: allBans,

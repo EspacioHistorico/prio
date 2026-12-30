@@ -147,6 +147,22 @@ export function usePrio() {
     }
   }, []);
 
+  const setDraftRole = useCallback(async (role: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/draft/role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      if (res.ok) {
+        setSnapshot((await res.json()) as AppSnapshot);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const fetchLoadoutPreview = useCallback(async (): Promise<LoadoutPreview | null> => {
     try {
       const res = await fetch('/api/loadout/preview');
@@ -203,6 +219,7 @@ export function usePrio() {
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,
+    setDraftRole,
     fetchLoadoutPreview,
     importLoadout,
     restoreItemSets,

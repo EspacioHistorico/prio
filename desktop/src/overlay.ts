@@ -43,6 +43,7 @@ export class OverlayController {
     opacity: 0.92,
     scale: 0.88,
     locked: false,
+    autoFocusChampSelect: true,
     positions: {},
   };
   private pollTimer: ReturnType<typeof setInterval> | null = null;

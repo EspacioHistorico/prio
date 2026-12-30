@@ -196,6 +196,7 @@ export interface OverlayConfig {
   opacity: number; // 0.6..1
   scale: number; // 0.7..1.25
   locked: boolean;
+  autoFocusChampSelect: boolean;
   positions: Record<string, { x: number; y: number }>;
 }
 
@@ -390,6 +391,7 @@ export interface ChampSlot {
 export interface ChampSelectState {
   phase: string;
   playerRole: Role;
+  roleAssignedByClient?: boolean;
   allies: ChampSlot[];
   enemies: ChampSlot[];
   bans: string[];

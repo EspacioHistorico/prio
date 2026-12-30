@@ -4,6 +4,7 @@ export interface LiveSessionCache {
   champSelect: ChampSelectState | null;
   planChampSelect?: ChampSelectState | null;
   manualDraftVariants: Record<number, string>;
+  manualDraftRole?: ChampSelectState['playerRole'] | null;
   lastPhase: ClientPhase;
   fallbackSessionKey?: string | null;
 }
@@ -16,6 +17,7 @@ export function applyChampSelectDelete(prev: LiveSessionCache): LiveSessionCache
     champSelect: null,
     planChampSelect: prev.planChampSelect ?? prev.champSelect,
     manualDraftVariants: prev.manualDraftVariants,
+    manualDraftRole: null,
     lastPhase: prev.lastPhase,
     fallbackSessionKey: null,
   };
@@ -37,6 +39,8 @@ export function updateLiveSessionCache(
       planChampSelect: input.champSelect,
       manualDraftVariants:
         enteringNewChampSelect && input.isLiveMode ? {} : prev.manualDraftVariants,
+      manualDraftRole:
+        enteringNewChampSelect && input.isLiveMode ? null : (prev.manualDraftRole ?? null),
       lastPhase: input.phase,
       fallbackSessionKey: input.champSelect.sessionKey,
     };
@@ -47,6 +51,7 @@ export function updateLiveSessionCache(
       champSelect: prev.champSelect,
       planChampSelect: prev.planChampSelect ?? prev.champSelect,
       manualDraftVariants: prev.manualDraftVariants,
+      manualDraftRole: prev.manualDraftRole ?? null,
       lastPhase: input.phase,
       fallbackSessionKey: prev.fallbackSessionKey ?? null,
     };
@@ -56,6 +61,7 @@ export function updateLiveSessionCache(
     champSelect: null,
     planChampSelect: null,
     manualDraftVariants: input.isLiveMode ? {} : prev.manualDraftVariants,
+    manualDraftRole: null,
     lastPhase: input.phase,
     fallbackSessionKey: null,
   };

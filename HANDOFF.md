@@ -14,7 +14,11 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
-## Resumen de mejora post-S2-F5 (Modo Solo Q 1v9 + Pestaña `Solo Q` + Panel Táctico `Tab` + Mini-Overlay Pro flexible)
+## Resumen de mejora post-S2-F5 (Champ Select al frente + Smite/rol automático + Modo Solo Q 1v9 + Pestaña `Solo Q` + Panel Táctico `Tab` + Mini-Overlay Pro flexible)
+- **Champ Select al frente + Castigo (Smite) obligatorio en Jungla y rol inteligente:**
+  - `server/src/engines/spellsEngine.ts`: `sanitizeRoleSpellPair` garantiza que **`JUNGLE` siempre lleve Castigo (`11`)** respetando `D`/`F` de Destello, y que **cualquier otro rol (`TOP/MIDDLE/BOTTOM/UTILITY`) nunca lleve Castigo** (reemplazándolo automáticamente por el hechizo del rol).
+  - `server/src/connectors/lcu.ts`, `loadoutService.ts`, `sessionState.ts`, `index.ts`: añade `roleAssignedByClient`; en modos sin posición asignada (Herramienta de Práctica / Personalizada / Blind), `resolveEffectiveLoadoutRole` infiere el rol del campeón elegido (ej. Alistar → `UTILITY` sin Smite, Kayn → `JUNGLE` con Smite). Añade `POST /api/draft/role`, selector rápido de rol en `DraftView.tsx` y dispara `processChampSelectLoadout` también en respaldo REST.
+  - `desktop/src/main.ts`, `preload.cts`, `StatusBar.tsx`, `SettingsModal.tsx`: trae Prio automáticamente al frente encima del cliente de LoL al entrar a `ChampSelect` (`overlay.autoFocusChampSelect: true`), lo minimiza al entrar a partida (`GameStart`/`InProgress`) y añade botón rápido **`Encima`** en la barra superior.
 - **Modo Solo Q (1v9) y Pestaña `Solo Q`:**
   - `shared/types.ts`, `server/src/config.ts`, `server/src/security.ts`: nuevo `overlay.tabHudMode: 'soloq' | 'team'` (por defecto `'soloq'`).
   - `server/src/engines/tabStrategyEngine.ts`: en modo `soloq`, badges (`SOLO Q · CERRAR 1V9` / `ABRIR BRECHA` / `REMONTAR SOLO`), directivas individuales sin depender de 4 randoms, detección automática de **`pure1v9`** vs **único socio fiable**, reglas según el arquetipo del jugador y tarjeta **`RIVAL EXPLOTABLE`**.

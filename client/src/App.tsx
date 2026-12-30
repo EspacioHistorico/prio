@@ -34,6 +34,7 @@ export default function App() {
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,
+    setDraftRole,
     fetchLoadoutPreview,
     importLoadout,
     restoreItemSets,
@@ -277,6 +278,7 @@ export default function App() {
               })
             }
             onSelectVariant={(cid, vid) => void setDraftVariant(cid, vid)}
+            onSelectRole={(role) => void setDraftRole(role)}
             onSyncPool={() => void syncPoolFromLcu()}
             lcuConnected={snapshot.connection.lcuConnected}
             summonerDisplay={snapshot.connection.summonerDisplay}

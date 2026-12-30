@@ -13,10 +13,10 @@ import {
   type DDragonItemInfo,
 } from '../../ddragon.js';
 import { ItemSetService, writeItemSetsBackup } from '../../services/itemSetService.js';
-import { executeLoadoutImport, LoadoutSessionTracker } from '../../services/loadoutService.js';
+import { executeLoadoutImport, LoadoutSessionTracker, resolveEffectiveLoadoutRole } from '../../services/loadoutService.js';
 import { resolveChampion } from '../championMeta.js';
 import { buildPrioItemSet, type LcuItemSetsPayload } from '../itemSetBuilder.js';
-import { importSpellsToLcu, resolveSpells } from '../spellsEngine.js';
+import { chooseSpellPair, importSpellsToLcu, resolveSpells } from '../spellsEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ITEMS_FIXTURE_PATH = path.join(__dirname, 'fixtures', 'items-16-24-1.json');
@@ -496,5 +496,71 @@ describe('S2-F3 — LoadoutSessionTracker y bloqueo de escritura en Demo', () =>
     expect(res.ok).toBe(true);
     expect(importRunesFn).not.toHaveBeenCalled();
     expect(importSpellsFn).not.toHaveBeenCalled();
+  });
+
+  it('garantiza Castigo obligatorio en Jungla y lo elimina automáticamente fuera de Jungla', () => {
+    const badJungleConfig = {
+      ...DEFAULT_CONFIG,
+      spellsByRole: {
+        ...DEFAULT_CONFIG.spellsByRole,
+        JUNGLE: [4, 14] as [number, number],
+        UTILITY: [4, 11] as [number, number],
+        MIDDLE: [11, 4] as [number, number],
+      },
+    };
+    const jgPair = chooseSpellPair(141, 'JUNGLE', badJungleConfig);
+    expect(jgPair).toContain(11);
+    expect(jgPair).toContain(4);
+
+    const suppPair = chooseSpellPair(12, 'UTILITY', badJungleConfig);
+    expect(suppPair).not.toContain(11);
+    expect(suppPair).toContain(4);
+
+    const midPair = chooseSpellPair(103, 'MIDDLE', badJungleConfig);
+    expect(midPair).not.toContain(11);
+    expect(midPair).toContain(4);
+  });
+
+  it('resolveEffectiveLoadoutRole infiere rol del campeón sin assignedPosition y respeta rol asignado por LoL', () => {
+    const csAlistarNoPos = normalizeChampSelect(
+      {
+        gameId: 10,
+        localPlayerCellId: 1,
+        myTeam: [{ cellId: 1, championId: 12, championPickIntent: 0, assignedPosition: '' }],
+        theirTeam: [],
+      },
+      'JUNGLE'
+    );
+    expect(csAlistarNoPos.roleAssignedByClient).toBe(false);
+    // Alistar en Práctica con primaryRole=JUNGLE → UTILITY (sin Castigo)
+    expect(resolveEffectiveLoadoutRole(csAlistarNoPos, 'Alistar', 'JUNGLE')).toBe('UTILITY');
+
+    const csKaynNoPos = normalizeChampSelect(
+      {
+        gameId: 11,
+        localPlayerCellId: 1,
+        myTeam: [{ cellId: 1, championId: 141, championPickIntent: 0, assignedPosition: '' }],
+        theirTeam: [],
+      },
+      'UTILITY'
+    );
+    // Kayn en Práctica con primaryRole=UTILITY → JUNGLE (Castigo obligatorio)
+    expect(resolveEffectiveLoadoutRole(csKaynNoPos, 'Kayn', 'UTILITY')).toBe('JUNGLE');
+
+    // Con assignedPosition oficial de LoL, siempre manda LoL
+    const csAssignedJg = normalizeChampSelect(
+      {
+        gameId: 12,
+        localPlayerCellId: 1,
+        myTeam: [{ cellId: 1, championId: 63, championPickIntent: 0, assignedPosition: 'jungle' }],
+        theirTeam: [],
+      },
+      'UTILITY'
+    );
+    expect(csAssignedJg.roleAssignedByClient).toBe(true);
+    expect(resolveEffectiveLoadoutRole(csAssignedJg, 'Brand', 'UTILITY')).toBe('JUNGLE');
+
+    // Si el usuario selecciona rol manual en Draft, manda el manual
+    expect(resolveEffectiveLoadoutRole(csAssignedJg, 'Brand', 'UTILITY', 'UTILITY')).toBe('UTILITY');
   });
 });

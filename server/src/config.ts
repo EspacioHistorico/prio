@@ -42,6 +42,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   opacity: 0.92,
   scale: 0.88,
   locked: false,
+  autoFocusChampSelect: true,
   positions: {},
 };
 
@@ -193,6 +194,10 @@ export function loadConfig(): UserConfig {
                 ? Math.round(Math.max(0.7, Math.min(1.25, parsed.overlay.scale)) * 100) / 100
                 : DEFAULT_OVERLAY_CONFIG.scale,
             locked: Boolean(parsed.overlay?.locked),
+            autoFocusChampSelect:
+              typeof parsed.overlay?.autoFocusChampSelect === 'boolean'
+                ? parsed.overlay.autoFocusChampSelect
+                : true,
             positions,
           };
         })(),
@@ -271,6 +276,10 @@ export function saveConfig(next: UserConfig): UserConfig {
             ? Math.round(Math.max(0.7, Math.min(1.25, next.overlay.scale)) * 100) / 100
             : DEFAULT_OVERLAY_CONFIG.scale,
         locked: Boolean(next.overlay?.locked),
+        autoFocusChampSelect:
+          typeof next.overlay?.autoFocusChampSelect === 'boolean'
+            ? next.overlay.autoFocusChampSelect
+            : true,
         positions,
       };
     })(),

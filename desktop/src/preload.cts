@@ -13,4 +13,6 @@ contextBridge.exposeInMainWorld('prioDesktop', {
   beginOverlayDrag: () => ipcRenderer.invoke('prio:overlay-drag-start'),
   endOverlayDrag: () => ipcRenderer.invoke('prio:overlay-drag-end'),
   setOverlayLocked: (locked: boolean) => ipcRenderer.invoke('prio:overlay-set-locked', Boolean(locked)),
+  getMainPinned: () => ipcRenderer.invoke('prio:main-pin-get'),
+  setMainPinned: (pinned: boolean) => ipcRenderer.invoke('prio:main-pin-set', Boolean(pinned)),
 });

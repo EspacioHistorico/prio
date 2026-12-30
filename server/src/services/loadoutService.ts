@@ -134,19 +134,44 @@ function resolveConfirmedEnemyLaner(
   return meta?.name ?? null;
 }
 
+export function resolveEffectiveLoadoutRole(
+  champSelect: ChampSelectState,
+  championId: number | string | null | undefined,
+  fallbackRole: Role,
+  manualRole?: Role | null
+): Role {
+  if (manualRole) return manualRole;
+  if (champSelect.roleAssignedByClient === true) {
+    return champSelect.playerRole;
+  }
+  const baseRole = champSelect.playerRole || fallbackRole;
+  if (championId) {
+    const meta = resolveChampion(championId, { warn: false });
+    if (meta && meta.roles.length > 0 && !meta.roles.includes(baseRole)) {
+      return meta.roles[0];
+    }
+  }
+  return baseRole;
+}
+
+function getActivePlayerChampRef(cs: ChampSelectState): number | string | null {
+  return (
+    (cs.playerLock?.championId && cs.playerLock.championId > 0
+      ? cs.playerLock.championId
+      : null) ||
+    cs.allies.find((a) => a.isPlayer)?.championId ||
+    cs.allies.find((a) => a.isPlayer)?.championName ||
+    null
+  );
+}
+
 function resolveActivePlayerMeta(
   cs: ChampSelectState,
   role: Role,
   manualVariants: Record<number, string>,
   personalStats: ChampionPersonalStats[]
 ): { meta: ChampionMeta; variantLabel?: string } | null {
-  const ref =
-    (cs.playerLock?.championId && cs.playerLock.championId > 0
-      ? cs.playerLock.championId
-      : null) ||
-    cs.allies.find((a) => a.isPlayer)?.championId ||
-    cs.allies.find((a) => a.isPlayer)?.championName ||
-    null;
+  const ref = getActivePlayerChampRef(cs);
   if (!ref) return null;
   const raw = resolveChampion(ref, { warn: false });
   if (!raw) return null;
@@ -167,9 +192,11 @@ export function buildLoadoutPreview(params: {
   mapId: number | null;
   manualVariants: Record<number, string>;
   personalStats: ChampionPersonalStats[];
+  manualRole?: Role | null;
 }): { preview: LoadoutPreview; itemSetRaw: LcuItemSet } | null {
   const { champSelect, config, prioUid, mapId, manualVariants, personalStats } = params;
-  const role = champSelect.playerRole || config.primaryRole;
+  const ref = getActivePlayerChampRef(champSelect);
+  const role = resolveEffectiveLoadoutRole(champSelect, ref, config.primaryRole, params.manualRole);
   const resolved = resolveActivePlayerMeta(champSelect, role, manualVariants, personalStats);
   if (!resolved) return null;
 
@@ -252,6 +279,7 @@ export interface ExecuteLoadoutParams {
   prioUid: string;
   manualVariants: Record<number, string>;
   personalStats: ChampionPersonalStats[];
+  manualRole?: Role | null;
   itemSetService: ItemSetService;
   tracker: LoadoutSessionTracker;
   deps?: {
@@ -300,6 +328,7 @@ export async function executeLoadoutImport(
     mapId,
     manualVariants: params.manualVariants,
     personalStats: params.personalStats,
+    manualRole: params.manualRole,
   });
 
   if (!built) {

@@ -36,6 +36,8 @@ declare global {
       beginOverlayDrag?: () => Promise<void>;
       endOverlayDrag?: () => Promise<void>;
       setOverlayLocked?: (locked: boolean) => Promise<void>;
+      getMainPinned?: () => Promise<boolean>;
+      setMainPinned?: (pinned: boolean) => Promise<boolean>;
     };
   }
 }
@@ -112,6 +114,7 @@ export function SettingsModal({
       opacity: 0.92,
       scale: 0.88,
       locked: false,
+      autoFocusChampSelect: true,
       positions: {},
     }
   );
@@ -666,6 +669,22 @@ export function SettingsModal({
                 className="w-full accent-[#E9EEEC]"
               />
             </div>
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={overlayCfg.autoFocusChampSelect !== false}
+                onChange={(e) =>
+                  setOverlayCfg({ ...overlayCfg, autoFocusChampSelect: e.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block font-medium">Mostrar Prio encima de LoL en Champ Select</span>
+                <span className="block text-[#9BA8A8]">
+                  Pone Prio al frente al entrar a selección de campeón para elegir runas y hechizos, y se quita al empezar la partida.
+                </span>
+              </span>
+            </label>
             <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
               <input
                 type="checkbox"
