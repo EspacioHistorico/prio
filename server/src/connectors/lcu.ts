@@ -12,6 +12,7 @@ import type {
   RunePagePayload,
   UserConfig,
 } from '../../../shared/types.js';
+import { getDataDir } from '../config.js';
 import { getChampionByNumericKey, getChampionIconUrl } from '../ddragon.js';
 import { resolveChampion } from '../engines/championMeta.js';
 import {
@@ -830,6 +831,22 @@ function isNoSlotLcuError(err: unknown): boolean {
   );
 }
 
+function backupOriginalRunePage(page: RawLcuPerkPage): void {
+  try {
+    const backupsDir = path.join(getDataDir(), 'backups');
+    if (!fs.existsSync(backupsDir)) {
+      fs.mkdirSync(backupsDir, { recursive: true });
+    }
+    const backupFile = path.join(backupsDir, 'rune-page-backup.json');
+    if (fs.existsSync(backupFile)) return;
+    const tmp = `${backupFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(page, null, 2), 'utf8');
+    fs.renameSync(tmp, backupFile);
+  } catch {
+    // No bloquear la importación si falla el respaldo local
+  }
+}
+
 export async function importRunePageToLcu(
   lolInstallPath: string,
   runePage: RunePagePayload,
@@ -867,6 +884,27 @@ export async function importRunePageToLcu(
   } | null = null;
 
   if (existingPrio) {
+    // 1º Intentar actualización in-place con PUT (instantáneo y nunca pierde el slot)
+    try {
+      await lcuWrite(
+        creds,
+        'PUT',
+        `/lol-perks/v1/pages/${existingPrio.id}`,
+        {
+          id: existingPrio.id,
+          name: runePage.name,
+          primaryStyleId: runePage.primaryStyleId,
+          subStyleId: runePage.subStyleId,
+          selectedPerkIds: runePage.selectedPerkIds,
+          current: true,
+        },
+        { requestFn: req }
+      );
+      return { ok: true, message: `Página "${runePage.name}" actualizada en LoL.` };
+    } catch {
+      // Fallback seguro a DELETE + POST con respaldo en memoria
+    }
+
     if (
       typeof existingPrio.primaryStyleId === 'number' &&
       typeof existingPrio.subStyleId === 'number' &&
@@ -929,7 +967,47 @@ export async function importRunePageToLcu(
       };
     }
 
+    // Si todos los espacios están ocupados (ej. 2/2 páginas), actualizar la página activa en lugar de mostrar error
     if (isNoSlotLcuError(err)) {
+      const target =
+        pages.find((p) => p.isEditable && p.current) ??
+        pages.find((p) => p.isEditable);
+
+      if (target) {
+        backupOriginalRunePage(target);
+        try {
+          await lcuWrite(
+            creds,
+            'PUT',
+            `/lol-perks/v1/pages/${target.id}`,
+            {
+              id: target.id,
+              name: runePage.name,
+              primaryStyleId: runePage.primaryStyleId,
+              subStyleId: runePage.subStyleId,
+              selectedPerkIds: runePage.selectedPerkIds,
+              current: true,
+            },
+            { requestFn: req }
+          );
+          return {
+            ok: true,
+            message: `Página "${runePage.name}" aplicada en tu página activa.`,
+          };
+        } catch (putErr) {
+          if (!isNoSlotLcuError(putErr)) {
+            return {
+              ok: false,
+              code: 'INTERNAL',
+              message:
+                putErr instanceof Error
+                  ? putErr.message
+                  : 'No se pudo actualizar tu página de runas en LoL.',
+            };
+          }
+        }
+      }
+
       return {
         ok: false,
         code: 'NO_SLOT',

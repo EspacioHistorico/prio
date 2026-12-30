@@ -34,7 +34,7 @@ const SAMPLE_RUNE_PAGE = {
 };
 
 describe('F0 — Runas seguras', () => {
-  it('con 2 páginas del usuario y ninguna de Prio, NO emite DELETE y devuelve NO_SLOT si falla POST', async () => {
+  it('con 2 páginas del usuario y ninguna de Prio, NO emite DELETE y actualiza la página activa con PUT', async () => {
     const calls: { method: string; endpoint: string }[] = [];
     const userPages: RawLcuPerkPage[] = [
       { id: 1, name: 'Mi Página 1', isEditable: true, current: true },
@@ -51,17 +51,20 @@ describe('F0 — Runas seguras', () => {
         if (method === 'POST' && endpoint === '/lol-perks/v1/pages') {
           throw new Error('LCU 400: Max pages reached');
         }
+        if (method === 'PUT' && endpoint === '/lol-perks/v1/pages/1') {
+          return { id: 1, name: 'Prio - Test' } as never;
+        }
         throw new Error(`Unexpected ${method} ${endpoint}`);
       },
     });
 
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    expect(res.ok).toBe(false);
-    expect(res.code).toBe('NO_SLOT');
-    expect(res.message).toBe('No tienes espacio para otra página. Borra una en LoL y vuelve a intentarlo.');
+    expect(calls.some((c) => c.method === 'PUT' && c.endpoint === '/lol-perks/v1/pages/1')).toBe(true);
+    expect(res.ok).toBe(true);
+    expect(res.message).toContain('aplicada en tu página activa');
   });
 
-  it('si falla POST tras borrar página de Prio, restaura la página anterior', async () => {
+  it('si falla PUT y POST tras borrar página de Prio, restaura la página anterior', async () => {
     const postBodies: unknown[] = [];
     const deleted: string[] = [];
     const prioPage: RawLcuPerkPage = {
@@ -79,6 +82,7 @@ describe('F0 — Runas seguras', () => {
       creds: FAKE_CREDS,
       requestFn: async (_creds, method, endpoint, body) => {
         if (method === 'GET') return [prioPage] as never;
+        if (method === 'PUT') throw new Error('Simulated PUT failure');
         if (method === 'DELETE') {
           deleted.push(endpoint);
           return undefined as never;

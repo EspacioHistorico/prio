@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/types.js';
 import { getChampionIconUrl, getChampionSplashUrl } from '../ddragon.js';
 import {
-  getAllCuratedChampions,
+  getChampionsForRole,
   resolveChampion,
   selectChampionVariant,
   type ChampionMeta,
@@ -78,6 +78,7 @@ function analyzeTeamComp(allyMetas: ChampionMeta[]): CompAnalysis {
 function scoreCandidate(
   candidate: ChampionMeta,
   inUserPool: boolean,
+  playedInRole: boolean,
   playerRole: Role,
   comp: CompAnalysis,
   enemies: ChampionMeta[],
@@ -92,6 +93,8 @@ function scoreCandidate(
 
   if (inUserPool) {
     score += 18;
+  } else if (playedInRole) {
+    score += 10;
   }
 
   if (candidate.roles.includes(playerRole)) {
@@ -216,48 +219,61 @@ export function analyzeDraft(
   const compAnalysis = analyzeTeamComp(allyMetas);
 
   const seenKeys = new Set<string>();
-  const candidates: { meta: ChampionMeta; inUserPool: boolean }[] = [];
+  const candidates: { meta: ChampionMeta; inUserPool: boolean; playedInRole: boolean }[] = [];
 
   const isUnavailable = (m: ChampionMeta): boolean =>
     (m.key > 0 && unavailableIds.has(m.key)) || unavailableKeys.has(m.id.toLowerCase());
 
-  const addCandidate = (meta: ChampionMeta | null, inUserPool: boolean) => {
+  const addCandidate = (
+    meta: ChampionMeta | null,
+    inUserPool: boolean,
+    playedInRole = false
+  ) => {
     if (!meta) return;
     const key = meta.id.toLowerCase();
     if (seenKeys.has(key) || isUnavailable(meta)) return;
     seenKeys.add(key);
-    candidates.push({ meta, inUserPool });
+    candidates.push({ meta, inUserPool, playedInRole });
   };
 
-  // 1º Pool configurado por el usuario
+  // 1º Pool configurado por el usuario que SÍ corresponde al rol actual
   for (const ref of config.championPool) {
-    addCandidate(resolveChampion(ref, { warn: false }), true);
-  }
-
-  // 2º Rellenar con campeones jugados por el usuario en este rol (ordenados por partidas)
-  if (candidates.length < 3) {
-    const playedInRole = stats
-      .filter((s) => s.role === playerRole && s.games > 0)
-      .slice()
-      .sort((a, b) => b.games - a.games);
-    for (const s of playedInRole) {
-      addCandidate(resolveChampion(s.championId || s.championKey, { warn: false }), false);
-      if (candidates.length >= 6) break;
+    const meta = resolveChampion(ref, { warn: false });
+    if (meta && meta.roles.includes(playerRole)) {
+      addCandidate(meta, true, false);
     }
   }
 
-  // 3º Rellenar con catálogo curado del rol si aún faltan para llegar a 3
+  // 2º Campeones realmente jugados por el usuario en este rol (ordenados por partidas)
+  const playedList = stats
+    .filter((s) => s.role === playerRole && s.games > 0)
+    .slice()
+    .sort((a, b) => b.games - a.games);
+  for (const s of playedList) {
+    addCandidate(resolveChampion(s.championId || s.championKey, { warn: false }), false, true);
+    if (candidates.length >= 12) break;
+  }
+
+  // 3º Rellenar hasta 12 disponibles con campeones reales del rol (curados primero, luego base)
+  if (candidates.length < 12) {
+    for (const meta of getChampionsForRole(playerRole)) {
+      addCandidate(meta, false, false);
+      if (candidates.length >= 12) break;
+    }
+  }
+
+  // 4º Respaldo extremo si no se completan 3 (ej. muchos bans en un rol)
   if (candidates.length < 3) {
-    for (const meta of getAllCuratedChampions()) {
-      if (!meta.roles.includes(playerRole)) continue;
-      addCandidate(meta, false);
-      if (candidates.length >= 6) break;
+    for (const ref of config.championPool) {
+      addCandidate(resolveChampion(ref, { warn: false }), true, false);
+      if (candidates.length >= 3) break;
     }
   }
 
   const buildRecommendation = (
     rawMeta: ChampionMeta,
-    inUserPool: boolean
+    inUserPool: boolean,
+    playedInRole = false
   ): DraftRecommendation => {
     const roleStat = roleStatsById.get(rawMeta.key) || null;
     const personal = getPersonalStat(rawMeta.key);
@@ -272,6 +288,7 @@ export function analyzeDraft(
     const scored = scoreCandidate(
       meta,
       inUserPool,
+      playedInRole,
       playerRole,
       compAnalysis,
       enemyMetas,
@@ -314,13 +331,32 @@ export function analyzeDraft(
       personalBonus,
       variantId,
       variants,
+      damageType: meta.damageType,
+      tags: [...meta.tags],
     };
   };
 
-  const recommendations: DraftRecommendation[] = candidates
-    .map(({ meta, inUserPool }) => buildRecommendation(meta, inUserPool))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+  const allScoredEntries = candidates
+    .map(({ meta, inUserPool, playedInRole }) => ({
+      rec: buildRecommendation(meta, inUserPool, playedInRole),
+      inUserPool,
+      playedInRole,
+    }))
+    .sort((a, b) => b.rec.score - a.rec.score);
+
+  const recommendations: DraftRecommendation[] = [...allScoredEntries]
+    .sort(
+      (a, b) =>
+        Number(b.inUserPool) - Number(a.inUserPool) ||
+        Number(b.playedInRole) - Number(a.playedInRole) ||
+        b.rec.score - a.rec.score
+    )
+    .slice(0, 3)
+    .map((x) => x.rec);
+
+  const availableForRole: DraftRecommendation[] = allScoredEntries
+    .slice(0, 12)
+    .map((x) => x.rec);
 
   let lockedPick: DraftRecommendation | null = null;
   if (champSelect.playerLock?.locked && champSelect.playerLock.championId > 0) {
@@ -330,7 +366,7 @@ export function analyzeDraft(
         const resolvedPool = resolveChampion(ref, { warn: false });
         return resolvedPool?.key === lockedMeta.key;
       });
-      lockedPick = buildRecommendation(lockedMeta, inPool);
+      lockedPick = buildRecommendation(lockedMeta, inPool, false);
     }
   }
 
@@ -340,5 +376,5 @@ export function analyzeDraft(
       ? `Sugerencia #1: ${recommendations[0].champName} (encaje ${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
       : 'Esperando selecciones en Champ Select para sugerir tu mejor pick.';
 
-  return { compAnalysis, recommendations, lockedPick, summary };
+  return { compAnalysis, recommendations, availableForRole, lockedPick, summary };
 }

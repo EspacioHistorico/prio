@@ -445,11 +445,14 @@ export interface DraftRecommendation {
   personalBonus: number;
   variantId?: string;
   variants: { id: string; label: string; runePage: RunePagePayload }[];
+  damageType?: 'AD' | 'AP' | 'MIXED';
+  tags?: string[];
 }
 
 export interface DraftAnalysisResult {
   compAnalysis: CompAnalysis;
   recommendations: DraftRecommendation[];
+  availableForRole?: DraftRecommendation[];
   lockedPick: DraftRecommendation | null;
   summary: string;
 }

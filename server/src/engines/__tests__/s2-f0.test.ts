@@ -583,6 +583,18 @@ describe('S2-F0 — A9, A10, A11, A12: Demo, espera, errores de runas y config c
     });
     expect(errLimit.ok).toBe(false);
     expect(errLimit.code).toBe('NO_SLOT');
+
+    // Con 2 páginas ocupadas y PUT operativo, actualiza la activa sin error
+    const putFallback = await importRunePageToLcu('', SAMPLE_RUNE_PAGE, {
+      creds: FAKE_CREDS,
+      requestFn: async (_c, method) => {
+        if (method === 'GET') return userPages as never;
+        if (method === 'POST') throw new Error('LCU 400: Max pages reached');
+        if (method === 'PUT') return { id: 1, name: SAMPLE_RUNE_PAGE.name } as never;
+        throw new Error(`Unexpected ${method}`);
+      },
+    });
+    expect(putFallback.ok).toBe(true);
   });
 
   it('A12: config.json corrupto se renombra a .corrupt y saveConfig escribe atómicamente', () => {

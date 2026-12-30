@@ -51,7 +51,8 @@ Toda escritura pasa por una lista blanca estricta verificada por pruebas automá
 | Método | Ruta | Condición estricta | Motivo |
 |---|---|---|---|
 | `POST` | `/lol-perks/v1/pages` | Nombre empieza por `Prio - ` | Importar página de runas elegida por el jugador |
-| `DELETE` | `/lol-perks/v1/pages/{id}` | ID verificado como página `Prio - ` | Reemplazar solo la página anterior de Prio (nunca páginas del usuario) |
+| `PUT` | `/lol-perks/v1/pages/{id}` | Nombre empieza por `Prio - ` y estructura válida | Actualizar página de runas en su lugar (sin borrar páginas ni mostrar límite lleno) |
+| `DELETE` | `/lol-perks/v1/pages/{id}` | ID verificado como página `Prio - ` | Respaldo para reemplazar solo la página anterior de Prio |
 | `PATCH` | `/lol-champ-select/v1/session/my-selection` | **Solo** `spell1Id` y `spell2Id` | Colocar hechizos de invocador respetando la tecla de Destello (`D` / `F`) |
 | `PUT` | `/lol-item-sets/v1/item-sets/{summonerId}/sets` | Fusión validada + respaldo previo + relectura | Añadir/actualizar un único set `Prio - ` conservando intactos todos los sets ajenos |
 

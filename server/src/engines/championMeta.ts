@@ -1039,6 +1039,21 @@ export function inferLiveVariantDamage(
   return 'MIXED';
 }
 
+export function getChampionsForRole(role: Role): ChampionMeta[] {
+  const seen = new Set<string>();
+  const out: ChampionMeta[] = [];
+  const push = (m: ChampionMeta | null) => {
+    if (!m || !m.roles.includes(role)) return;
+    const key = m.id.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(m);
+  };
+  for (const c of CHAMPION_LIST) push(c);
+  for (const b of CHAMPION_BASE_TABLE) push(buildBaseMeta(b.id));
+  return out;
+}
+
 export function getChampionCatalog(): ChampionCatalogEntry[] {
   const seen = new Set<string>();
   const entries: ChampionCatalogEntry[] = [];

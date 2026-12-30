@@ -116,4 +116,33 @@ describe('F3 — Draft Engine con estadísticas personales y variantes', () => {
     expect(keys).toContain('Heimerdinger');
     expect(keys).toContain('Syndra');
   });
+
+  it('si el pool del usuario es de otro rol, igual recomienda campeones reales disponibles del rol asignado', () => {
+    const midOnlyPool = {
+      ...DEFAULT_CONFIG,
+      championPool: ['Ahri', 'Orianna', 'Syndra', 'Lux', 'Viktor'],
+    };
+    const jgCs: ChampSelectState = {
+      ...BASE_CS,
+      playerRole: 'JUNGLE',
+      bans: ['Lee Sin', 'Kayn'],
+      allies: [
+        { championId: 0, championName: '', role: 'JUNGLE', isPlayer: true },
+        { championId: 157, championName: 'Yasuo', role: 'MIDDLE' },
+      ],
+      enemies: [{ championId: 238, championName: 'Zed', role: 'MIDDLE' }],
+    };
+
+    const res = analyzeDraft(jgCs, midOnlyPool, []);
+    expect(res.recommendations.length).toBe(3);
+    expect(res.availableForRole && res.availableForRole.length >= 6).toBe(true);
+    const recKeys = res.recommendations.map((r) => r.championKey);
+    // No deben colarse campeones solo de mid cuando vas Jungla
+    expect(recKeys).not.toContain('Orianna');
+    expect(recKeys).not.toContain('Syndra');
+    // Baneados fuera
+    const availKeys = (res.availableForRole || []).map((r) => r.championKey);
+    expect(availKeys).not.toContain('LeeSin');
+    expect(availKeys).not.toContain('Kayn');
+  });
 });

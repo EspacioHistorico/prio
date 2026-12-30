@@ -99,8 +99,15 @@ describe('S2-F3 — Puerta única de escritura lcuWrite (sección 2.2)', () => {
 
     expect(mockReq).not.toHaveBeenCalled();
 
-    // Las 4 operaciones válidas sí pasan
+    // Las 5 operaciones válidas sí pasan (incluido PUT in-place de runas "Prio - ")
     await lcuWrite(FAKE_CREDS, 'POST', '/lol-perks/v1/pages', { name: 'Prio - Ahri' }, { requestFn: mockReq as never });
+    await lcuWrite(
+      FAKE_CREDS,
+      'PUT',
+      '/lol-perks/v1/pages/9',
+      { name: 'Prio - Ahri', primaryStyleId: 8100, subStyleId: 8200, selectedPerkIds: [] },
+      { requestFn: mockReq as never }
+    );
     await lcuWrite(FAKE_CREDS, 'DELETE', '/lol-perks/v1/pages/9', undefined, {
       requestFn: mockReq as never,
       verifiedPrioPageId: 9,
@@ -120,7 +127,7 @@ describe('S2-F3 — Puerta única de escritura lcuWrite (sección 2.2)', () => {
       { accountId: 1, timestamp: 1, itemSets: [] },
       { requestFn: mockReq as never }
     );
-    expect(mockReq).toHaveBeenCalledTimes(4);
+    expect(mockReq).toHaveBeenCalledTimes(5);
   });
 
   it('ningún archivo en server/src fuera de lcuWrite.ts hace escrituras directas con lcuRequest', () => {

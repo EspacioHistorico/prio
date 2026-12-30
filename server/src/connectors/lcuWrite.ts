@@ -20,6 +20,7 @@ export interface LcuWriteOptions {
 }
 
 const DELETE_RUNE_PAGE_RE = /^\/lol-perks\/v1\/pages\/(\d+)$/;
+const PUT_RUNE_PAGE_RE = /^\/lol-perks\/v1\/pages\/(\d+)$/;
 const PUT_ITEM_SETS_RE = /^\/lol-item-sets\/v1\/item-sets\/(\d+)\/sets$/;
 const ALLOWED_SELECTION_KEYS = new Set(['spell1Id', 'spell2Id']);
 
@@ -45,6 +46,20 @@ export async function lcuWrite<T = unknown>(
       throw new LcuWriteError(
         'FORBIDDEN',
         'Escritura bloqueada: solo se permiten páginas de runas cuyo nombre empiece por "Prio - ".'
+      );
+    }
+  } else if (method === 'PUT' && PUT_RUNE_PAGE_RE.test(path)) {
+    if (
+      !isPlainObject(body) ||
+      typeof body.name !== 'string' ||
+      !body.name.startsWith('Prio - ') ||
+      typeof body.primaryStyleId !== 'number' ||
+      typeof body.subStyleId !== 'number' ||
+      !Array.isArray(body.selectedPerkIds)
+    ) {
+      throw new LcuWriteError(
+        'FORBIDDEN',
+        'Escritura bloqueada: PUT de página de runas solo permite páginas válidas "Prio - ".'
       );
     }
   } else if (method === 'DELETE' && DELETE_RUNE_PAGE_RE.test(path)) {

@@ -38,6 +38,14 @@ interface DraftViewProps {
   busy: boolean;
 }
 
+const ROLE_LABEL: Record<Role, string> = {
+  TOP: 'Top',
+  JUNGLE: 'Jungla',
+  MIDDLE: 'Mid',
+  BOTTOM: 'ADC',
+  UTILITY: 'Support',
+};
+
 export function DraftView({
   champSelect,
   draftAnalysis,
@@ -64,6 +72,7 @@ export function DraftView({
 }: DraftViewProps) {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [preview, setPreview] = useState<LoadoutPreview | null>(null);
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'AD' | 'AP' | 'CC'>('ALL');
 
   useEffect(() => {
     const endsAt = champSelect?.timerEndsAt;
@@ -469,6 +478,124 @@ export function DraftView({
           </div>
         </section>
       )}
+
+      {/* Campeones disponibles para tu rol (sin baneados ni elegidos) */}
+      {draftAnalysis.availableForRole && draftAnalysis.availableForRole.length > 0 && (() => {
+        const activeRole = preview?.role || champSelect.playerRole;
+        const filteredAvailable = draftAnalysis.availableForRole.filter((rec) => {
+          if (roleFilter === 'ALL') return true;
+          if (roleFilter === 'AD') return rec.damageType === 'AD';
+          if (roleFilter === 'AP') return rec.damageType === 'AP';
+          return Boolean(
+            rec.tags?.includes('frontline') || rec.tags?.includes('heavyCC')
+          );
+        });
+        return (
+          <section
+            aria-label={`Campeones disponibles para ${ROLE_LABEL[activeRole]}`}
+            className="border-t border-[#2C3437] pt-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h3 className="text-[18px] font-semibold text-[#E9EEEC]">
+                  Campeones disponibles para {ROLE_LABEL[activeRole]}
+                </h3>
+                <span className="text-[12px] text-[#9BA8A8] tabular-nums">
+                  {filteredAvailable.length} disponibles · sin baneados ni elegidos
+                </span>
+              </div>
+              <div
+                className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437] bg-[#101314]"
+                role="group"
+                aria-label="Filtrar campeones disponibles"
+              >
+                {([
+                  ['ALL', 'Todos'],
+                  ['AD', 'AD'],
+                  ['AP', 'AP'],
+                  ['CC', 'Tank / CC'],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={roleFilter === key}
+                    onClick={() => setRoleFilter(key)}
+                    className={`min-h-[30px] px-2.5 text-[12px] font-semibold transition ${
+                      roleFilter === key
+                        ? 'bg-[#E9EEEC] text-[#101314]'
+                        : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredAvailable.length > 0 ? (
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredAvailable.map((rec) => (
+                  <div
+                    key={rec.champName}
+                    className="flex items-center justify-between gap-2.5 border border-[#2C3437] bg-[#181D1F] p-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={rec.iconUrl}
+                        alt={rec.champName}
+                        className="h-10 w-10 shrink-0 rounded-[4px] border border-[#2C3437] object-cover"
+                      />
+                      <div className="min-w-0 leading-tight">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[14px] font-semibold text-[#E9EEEC]">
+                            {rec.champName}
+                          </span>
+                          <span className="shrink-0 text-[11px] font-bold text-[#E9B949] tabular-nums">
+                            {rec.score}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#9BA8A8]">
+                          {rec.damageType && (
+                            <span
+                              className={
+                                rec.damageType === 'AP'
+                                  ? 'font-semibold text-[#6AA8F7]'
+                                  : rec.damageType === 'AD'
+                                    ? 'font-semibold text-[#F0803C]'
+                                    : ''
+                              }
+                            >
+                              {rec.damageType}
+                            </span>
+                          )}
+                          {rec.inUserPool && (
+                            <span className="rounded-[2px] bg-[#58BD90]/15 px-1 py-0 text-[10px] font-semibold text-[#58BD90]">
+                              Tu pool
+                            </span>
+                          )}
+                          <span className="truncate">{rec.runePage.keystoneName}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onImportRunes(rec.runePage)}
+                      disabled={busy}
+                      className="min-h-[30px] shrink-0 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 text-[12px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8] disabled:opacity-50"
+                    >
+                      Runas
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="border border-[#2C3437] bg-[#181D1F] p-3 text-[13px] text-[#9BA8A8]">
+                No hay campeones en este filtro para {ROLE_LABEL[activeRole]}.
+              </p>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Franja de composición */}
       <section className="space-y-4 border-t border-[#2C3437] pt-5" aria-label="Composición del equipo">
