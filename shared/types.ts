@@ -223,6 +223,85 @@ export interface TabEnemyCounter {
   recommendedItem?: string;
 }
 
+export type BrainLevel = 'off' | 'context' | 'options';
+export type GamePhaseLabel = 'early' | 'mid' | 'late';
+export type WinConditionPivot = 'ally_carry' | 'pure1v9' | 'protect_carry' | 'stabilize';
+
+export type PlayId =
+  | 'defend_base'
+  | 'give_ground'
+  | 'close_game'
+  | 'convert_baron'
+  | 'convert_dragon'
+  | 'convert_tower'
+  | 'elder_push'
+  | 'baron_lanes'
+  | 'deny_soul'
+  | 'secure_soul'
+  | 'setup_objective'
+  | 'cross_map'
+  | 'side_farm'
+  | 'hunt_streak'
+  | 'guard_streak'
+  | 'scale_safe'
+  | 'force_tempo'
+  | 'late_second_wave'
+  | 'play_carry'
+  | 'close_lanes'
+  | 'tempo_waves'
+  | 'vision_first';
+
+export type PlayFamily =
+  | 'defensa'
+  | 'numeros'
+  | 'objetivo'
+  | 'cierre'
+  | 'mapa'
+  | 'economia'
+  | 'caza'
+  | 'carry';
+
+export interface MacroPlay {
+  id: PlayId;
+  family: PlayFamily;
+  title: string;
+  reason: string;
+}
+
+export interface BrainAlert {
+  kind:
+    | 'numbers_down'
+    | 'enemy_baron'
+    | 'enemy_elder'
+    | 'enemy_soul_point'
+    | 'base_open'
+    | 'enemy_streak'
+    | 'ally_baron'
+    | 'ally_elder';
+  tone: 'danger' | 'good';
+  text: string;
+}
+
+export interface TacticalBrainSnapshot {
+  level: Exclude<BrainLevel, 'off'>;
+  mode: TabHudMode;
+  gamePhase: GamePhaseLabel;
+  gameState: 'ahead' | 'even' | 'behind';
+  momentumScore: number;
+  numbers: {
+    allyAlive: number;
+    enemyAlive: number;
+    label: string;
+    windowBucketSec: number | null;
+  } | null;
+  pivot: { kind: WinConditionPivot; championName: string | null; iconUrl: string | null };
+  primaryPlay: MacroPlay | null;
+  alternatives: MacroPlay[];
+  alert: BrainAlert | null;
+  playerDead: boolean;
+  dataQuality: 'full' | 'partial';
+}
+
 export interface TabHudSnapshot {
   phase: ClientPhase;
   enabled: boolean;
@@ -241,7 +320,9 @@ export interface TabHudSnapshot {
     enemyTowers: number;
     allyBarons: number;
     enemyBarons: number;
+    epicKnown?: boolean;
   };
+  brain?: TacticalBrainSnapshot | null;
   macroPlan: {
     badge: string;
     phaseLabel: string;
@@ -892,6 +973,7 @@ export interface AppSnapshot {
   activeMission: MissionCard | null;
   profile: PlayerProfile | null;
   loadout: LoadoutExecutionState | null;
+  tacticalBrain?: TacticalBrainSnapshot | null;
   overlayHint?: OverlayHint;
   historyRevision: number;
   lastUpdated: string;

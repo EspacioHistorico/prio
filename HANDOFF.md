@@ -14,6 +14,13 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F2 COMPLETA** (Motor Táctico Puro: `winCondition.ts` + `tacticalBrainEngine.ts` + `overlayPolicy`)
+- **Commit de extracción previa (`49d5f2c`):** extraídos `computePowerDiff` y `selectWinCondition` a `server/src/engines/winCondition.ts`, consumidos por `tabStrategyEngine.ts` con sus 7 tests en verde sin tocar lógica.
+- **`shared/types.ts` y `shared/overlayPolicy.ts`:** tipos `TacticalBrainSnapshot`, `MacroPlay`, `BrainAlert`, `BrainLevel`, `PlayId`, `PlayFamily`; interruptor por niveles `BRAIN_LIVE_LEVEL` + `resolveBrainLevel()` (`options` / `context` / `off`).
+- **`server/src/engines/tacticalBrainEngine.ts`:** motor puro `< 1 ms` con cálculo exacto de ventajas numéricas (`computeNumbers`), pivote estable (20 s), catálogo completo de **22 jugadas**, separación real `soloq` (1v9) vs `team` (pro-play), histéresis de 6 reglas (sin parpadeo), textos congelados con límites de caracteres y **0 palabras imperativas/prohibidas**, y prioridades de alerta.
+- **Tests:** `server/src/engines/__tests__/s3-brain.test.ts` (**T20–T41 + T45**, incluyendo barrido determinista de 5.000 estados). **`153/153` tests pasando** (16 archivos), `typecheck` + `desktop:typecheck` 0 errores, `build` OK.
+- **Siguiente:** implementar **S3-F3** (Runtime e Histéresis en servidor: `brainRuntime.ts`, integración en `index.ts` / `tabStrategyEngine.ts`, 6 casos de Demo `POST /api/simulator/brain-case`, T42–T44 & T46–T48).
+
 ## Sprint 3 — **S3-F1 COMPLETA** (Identidad de Composición 5v5 + Curvas `early/mid/late` + Matriz antisimétrica)
 - **`shared/types.ts`:** nuevos tipos opcionales `CompArchetype`, `CompIdentity`, `CompMatchup` y `Gameplan30s.compIdentity`.
 - **`server/src/engines/compIdentityEngine.ts`:** 5 arquetipos (`front_to_back`, `dive`, `pick`, `poke_siege`, `splitpush`), conjuntos curados (`DUELISTS`, `WAVECLEAR`, `HOOK_CATCH`, `DISENGAGE`, `GLOBAL`), curvas `early/mid/late`, matriz antisimétrica con pesos a la 4.ª potencia (`edge`), `scaleDelta`/`clock` y planes en español.

@@ -1,10 +1,25 @@
-import type { ClientPhase, OverlayAnchor } from './types.js';
+import type { BrainLevel, ClientPhase, OverlayAnchor } from './types.js';
 
 /**
  * Permite desactivar el Nivel 2 (datos en vivo en el overlay) en compilación pública
  * sin reescribir la interfaz ni la lógica de negocio.
  */
 export const OVERLAY_LIVE_ALLOWED = true;
+
+/**
+ * Nivel del Cerebro Táctico en vivo:
+ * - 'options': hechos + opción principal + alternativas (desarrollo y uso personal)
+ * - 'context': solo hechos (5v4, bufo activo, marcador) — recomendado para público
+ * - 'off': apagado completamente en servidor y cliente
+ */
+export const BRAIN_LIVE_LEVEL: BrainLevel = 'options';
+
+export function resolveBrainLevel(
+  liveAllowed: boolean = OVERLAY_LIVE_ALLOWED,
+  level: BrainLevel = BRAIN_LIVE_LEVEL
+): BrainLevel {
+  return liveAllowed ? level : 'off';
+}
 
 const GAME_PHASES = new Set<ClientPhase>(['GameStart', 'InProgress', 'Reconnect']);
 const MODIFIER_MAP: Record<string, 'Alt' | 'Control' | 'Shift'> = {
