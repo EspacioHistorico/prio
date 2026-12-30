@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useState } from 'react';
+import type {
+  AppMode,
+  AppSnapshot,
+  RunePagePayload,
+  SimulatorScenario,
+  UserConfig,
+} from '../../../shared/types';
+
+export function usePrio() {
+  const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const fetchState = useCallback(async () => {
+    try {
+      const res = await fetch('/api/state');
+      if (res.ok) {
+        const data = (await res.json()) as AppSnapshot;
+        setSnapshot(data);
+      }
+    } catch {
+      // Silencioso durante reconexión
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchState();
+
+    let ws: WebSocket | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const connect = () => {
+      if (cancelled) return;
+      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const url = `${proto}://${window.location.host}/ws`;
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        if (!cancelled) setWsConnected(true);
+      };
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data) as AppSnapshot;
+          if (!cancelled) setSnapshot(data);
+        } catch {
+          // Ignorar mensajes malformados
+        }
+      };
+      ws.onclose = () => {
+        if (cancelled) return;
+        setWsConnected(false);
+        retryTimer = setTimeout(connect, 2000);
+      };
+      ws.onerror = () => {
+        ws?.close();
+      };
+    };
+
+    connect();
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      ws?.close();
+    };
+  }, [fetchState]);
+
+  const setMode = useCallback(async (mode: AppMode, scenario?: SimulatorScenario) => {
+    const res = await fetch('/api/mode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, scenario }),
+    });
+    if (res.ok) {
+      setSnapshot((await res.json()) as AppSnapshot);
+    }
+  }, []);
+
+  const adjustSimulatedGold = useCallback(async (payload: { delta?: number; gold?: number }) => {
+    const res = await fetch('/api/simulator/gold', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      setSnapshot((await res.json()) as AppSnapshot);
+    }
+  }, []);
+
+  const updateConfig = useCallback(async (partial: Partial<UserConfig>) => {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(partial),
+    });
+    if (res.ok) {
+      setSnapshot((await res.json()) as AppSnapshot);
+    }
+  }, []);
+
+  const importRunes = useCallback(async (runePage: RunePagePayload) => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/runes/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runePage }),
+      });
+      return (await res.json()) as { ok: boolean; message: string; simulated?: boolean };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const analyzeLatestMatch = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/riot/analyze-latest', { method: 'POST' });
+      return (await res.json()) as { ok: boolean; message?: string };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const syncPoolFromLcu = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/lcu/sync-pool', { method: 'POST' });
+      return (await res.json()) as { ok: boolean; message?: string; championPool?: string[] };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return {
+    snapshot,
+    wsConnected,
+    busy,
+    setMode,
+    adjustSimulatedGold,
+    updateConfig,
+    importRunes,
+    analyzeLatestMatch,
+    syncPoolFromLcu,
+  };
+}

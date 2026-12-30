@@ -1,0 +1,724 @@
+import type { Role, RunePagePayload } from '../../../shared/types.js';
+
+export type ChampTag =
+  | 'heavyHeal'
+  | 'heavyCC'
+  | 'frontline'
+  | 'dive'
+  | 'poke'
+  | 'scaling'
+  | 'earlyDominant'
+  | 'shieldHeavy'
+  | 'antiTank'
+  | 'assassin'
+  | 'ganker';
+
+export interface ChampionMeta {
+  id: string;
+  key: number;
+  name: string;
+  roles: Role[];
+  damageType: 'AD' | 'AP' | 'MIXED';
+  archetype: 'assassin' | 'mage' | 'bruiser' | 'tank' | 'marksman' | 'enchanter' | 'engage';
+  tags: ChampTag[];
+  powerspike: string;
+  keyThreatSpell: string;
+  tradeTip: string;
+  defaultRunes: Omit<RunePagePayload, 'name'>;
+  coreItems: number[];
+  bootsItem: number;
+  antiHealItem: number;
+  antiHealComponent: number;
+  armorDefItem: number;
+  armorDefComponent: number;
+  mrDefItem: number;
+  mrDefComponent: number;
+  penItem: number;
+  firstComponent: number;
+}
+
+const RUNES_ELECTROCUTE = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8100, // Domination
+  subStyleId: 8200, // Sorcery
+  selectedPerkIds: [8112, 8126, 8138, 8106, 8226, 8210, 5008, 5008, 5001],
+  keystoneName: 'Electrocutar',
+  secondaryName: 'Brujería (Trascendencia)',
+  reason,
+});
+
+const RUNES_AERY = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8200, // Sorcery
+  subStyleId: 8300, // Inspiration
+  selectedPerkIds: [8214, 8226, 8210, 8237, 8304, 8347, 5005, 5008, 5001],
+  keystoneName: 'Invocar a Aery',
+  secondaryName: 'Inspiración (Botas Mágicas)',
+  reason,
+});
+
+const RUNES_COMET = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8200,
+  subStyleId: 8300,
+  selectedPerkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001],
+  keystoneName: 'Cometa Arcano',
+  secondaryName: 'Inspiración',
+  reason,
+});
+
+const RUNES_CONQUEROR = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8000, // Precision
+  subStyleId: 8400, // Resolve
+  selectedPerkIds: [8010, 9111, 9104, 8299, 8473, 8242, 5005, 5008, 5001],
+  keystoneName: 'Conquistador',
+  secondaryName: 'Valor (Coraza Ósea)',
+  reason,
+});
+
+const RUNES_LT = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8000,
+  subStyleId: 8300,
+  selectedPerkIds: [8008, 9111, 9103, 8014, 8304, 8345, 5005, 5008, 5001],
+  keystoneName: 'Cadencia Letal',
+  secondaryName: 'Inspiración',
+  reason,
+});
+
+const RUNES_FIRST_STRIKE = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8300,
+  subStyleId: 8200,
+  selectedPerkIds: [8369, 8304, 8345, 8347, 8226, 8210, 5008, 5008, 5001],
+  keystoneName: 'Primer Golpe',
+  secondaryName: 'Brujería',
+  reason,
+});
+
+const RUNES_AFTERSHOCK = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8400,
+  subStyleId: 8300,
+  selectedPerkIds: [8439, 8446, 8473, 8242, 8306, 8347, 5007, 5001, 5001],
+  keystoneName: 'Réplica',
+  secondaryName: 'Inspiración (Destello Hextech)',
+  reason,
+});
+
+const RUNES_GRASP = (reason: string): Omit<RunePagePayload, 'name'> => ({
+  primaryStyleId: 8400,
+  subStyleId: 8000,
+  selectedPerkIds: [8437, 8446, 8473, 8451, 9111, 9105, 5005, 5001, 5001],
+  keystoneName: 'Garras del Inmortal',
+  secondaryName: 'Precisión',
+  reason,
+});
+
+const CHAMPION_LIST: ChampionMeta[] = [
+  // ================= TOP =================
+  {
+    id: 'Aatrox', key: 266, name: 'Aatrox', roles: ['TOP'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['heavyHeal', 'frontline', 'heavyCC', 'earlyDominant'],
+    powerspike: 'Nivel 4 y Eclipse / Cielo Desgarrado',
+    keyThreatSpell: 'Q3 (Filo de los Oscuros) + W (Cadenas Infernales)',
+    tradeTip: 'Esquiva la zona dulce de su Q1/Q2 hacia los lados y respeta su R para curarse.',
+    defaultRunes: RUNES_CONQUEROR('Sustain máximo en peleas largas con Q y R.'),
+    coreItems: [6692, 6610, 3053, 6333], bootsItem: 3047,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Darius', key: 122, name: 'Darius', roles: ['TOP'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['heavyHeal', 'frontline', 'earlyDominant'],
+    powerspike: 'Nivel 1–3 y Botas + Fuerza de la Trinidad',
+    keyThreatSpell: 'E (Aprehender) + 5 acumulaciones de Hemorragia',
+    tradeTip: 'Nunca hagas trades largos; si gasta la E tienes 20s para castigarlo o farmear seguro.',
+    defaultRunes: RUNES_CONQUEROR('Fuerza bruta en all-ins con Fantasma.'),
+    coreItems: [3078, 3053, 3742, 4401], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3742, armorDefComponent: 1031,
+    mrDefItem: 4401, mrDefComponent: 1057, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Garen', key: 86, name: 'Garen', roles: ['TOP'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['frontline', 'earlyDominant'],
+    powerspike: 'Nivel 6 (ejecución R) y Cortasendas',
+    keyThreatSpell: 'Q (Golpe Decisivo) + E + R (Justicia Demaciana)',
+    tradeTip: 'Si bajas del 35% de vida en línea, te ejecuta con Q+Ignite+R. Juega al desgaste.',
+    defaultRunes: RUNES_CONQUEROR('Intercambios rápidos con Q+E.'),
+    coreItems: [6631, 3742, 3053, 4401], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3742, armorDefComponent: 1031,
+    mrDefItem: 4401, mrDefComponent: 1057, penItem: 3033, firstComponent: 1036,
+  },
+  {
+    id: 'Camille', key: 164, name: 'Camille', roles: ['TOP'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['dive', 'scaling', 'heavyCC', 'antiTank'],
+    powerspike: 'Fuerza de la Trinidad (1 ítem)',
+    keyThreatSpell: 'E (Tiro de Gancho) + R (Ultimátum Hextech)',
+    tradeTip: 'No te pares cerca de las paredes cuando tiene la E lista.',
+    defaultRunes: RUNES_GRASP('Trades cortos seguros con escudo pasivo.'),
+    coreItems: [3078, 3074, 3053, 6333], bootsItem: 3047,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Jax', key: 24, name: 'Jax', roles: ['TOP', 'JUNGLE'], damageType: 'MIXED', archetype: 'bruiser',
+    tags: ['scaling', 'dive', 'heavyCC'],
+    powerspike: 'Nivel 6 y Fuerza de la Trinidad',
+    keyThreatSpell: 'E (Contraataque) — bloquea ataques básicos',
+    tradeTip: 'Guarda tu movilidad para salir de su E; si la falla, pierde el intercambio.',
+    defaultRunes: RUNES_CONQUEROR('Duelista imparable en mid/late game.'),
+    coreItems: [3078, 6610, 3053, 3026], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Malphite', key: 54, name: 'Malphite', roles: ['TOP', 'UTILITY'], damageType: 'AP', archetype: 'tank',
+    tags: ['frontline', 'heavyCC', 'dive'],
+    powerspike: 'Nivel 6 (R) y primer ítem de armadura',
+    keyThreatSpell: 'R (Fuerza Imparable) — iniciación instantánea',
+    tradeTip: 'No te agrupes en teamfights cuando tiene R; obliga a usar Flash.',
+    defaultRunes: RUNES_COMET('Poke molesto en línea con Q.'),
+    coreItems: [3068, 3075, 3110, 2504], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3110, armorDefComponent: 1031,
+    mrDefItem: 2504, mrDefComponent: 1057, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Ornn', key: 516, name: 'Ornn', roles: ['TOP'], damageType: 'MIXED', archetype: 'tank',
+    tags: ['frontline', 'heavyCC', 'scaling'],
+    powerspike: 'Nivel 6 y mejoras de Obra Maestra (nv 13+)',
+    keyThreatSpell: 'R (Llamado del Dios de la Forja)',
+    tradeTip: 'Escala gratis para todo su equipo; castiga su línea antes del nivel 6.',
+    defaultRunes: RUNES_GRASP('Intercambios con Fragilidad + Garra.'),
+    coreItems: [3068, 3075, 2504, 6665], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3075, armorDefComponent: 3076,
+    mrDefItem: 2504, mrDefComponent: 1057, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Mordekaiser', key: 82, name: 'Mordekaiser', roles: ['TOP'], damageType: 'AP', archetype: 'bruiser',
+    tags: ['frontline', 'heavyHeal', 'antiTank'],
+    powerspike: 'Nivel 6 (Reino de la Muerte) y Tormento de Liandry',
+    keyThreatSpell: 'E (Garra Inexorable) + R (1v1 forzado)',
+    tradeTip: 'No dejes que te aísle con R si no puedes sobrevivir 7 segundos.',
+    defaultRunes: RUNES_CONQUEROR('Daño sostenido mágico con pasiva.'),
+    coreItems: [6653, 3157, 3065, 6665], bootsItem: 3047,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3065, mrDefComponent: 1057, penItem: 3135, firstComponent: 1052,
+  },
+  {
+    id: 'Yasuo', key: 157, name: 'Yasuo', roles: ['MIDDLE', 'TOP'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['scaling', 'earlyDominant', 'dive'],
+    powerspike: '100% crítico (2 ítems)',
+    keyThreatSpell: 'W (Muro de Viento) + Q3 Tornado',
+    tradeTip: 'Pelea lejos de tu ola de minions aliados para quitarle movilidad.',
+    defaultRunes: RUNES_LT('DPS constante y Q más rápida.'),
+    coreItems: [6672, 6673, 3031, 6333], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1036,
+  },
+  {
+    id: 'Yone', key: 777, name: 'Yone', roles: ['TOP', 'MIDDLE'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['scaling', 'dive', 'heavyCC'],
+    powerspike: '2 ítems de crítico + Nivel 11',
+    keyThreatSpell: 'E (Alma Desatada) + R (Destino Sellado)',
+    tradeTip: 'Su E lo deja vulnerable si le haces cc o le esperas en su sombra.',
+    defaultRunes: RUNES_LT('Escalado explosivo en trades.'),
+    coreItems: [3153, 6673, 3031, 6333], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1036,
+  },
+  {
+    id: 'Sett', key: 875, name: 'Sett', roles: ['TOP', 'UTILITY'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['frontline', 'earlyDominant', 'heavyCC', 'shieldHeavy'],
+    powerspike: 'Nivel 1–3 y Cortasendas',
+    keyThreatSpell: 'W (El Plato Fuerte) — daño verdadero en el centro',
+    tradeTip: 'Al pelear contra él, camina siempre lateralmente para esquivar el centro de su W.',
+    defaultRunes: RUNES_CONQUEROR('All-ins fuertes en línea.'),
+    coreItems: [6631, 3053, 3742, 3065], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3742, armorDefComponent: 1031,
+    mrDefItem: 3065, mrDefComponent: 1057, penItem: 3071, firstComponent: 1036,
+  },
+  // ================= JUNGLE =================
+  {
+    id: 'LeeSin', key: 64, name: 'Lee Sin', roles: ['JUNGLE'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['earlyDominant', 'ganker', 'dive'],
+    powerspike: 'Nivel 3 (gank temprano) y Eclipse',
+    keyThreatSpell: 'Q (Onda Sónica) + R (Ira del Dragón / Insec)',
+    tradeTip: 'Pone presión extrema en min 3:00–4:00; wardeá el río temprano.',
+    defaultRunes: RUNES_CONQUEROR('Peleas 2v2 tempranas en río.'),
+    coreItems: [6692, 6610, 3071, 6333], bootsItem: 3047,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Viego', key: 234, name: 'Viego', roles: ['JUNGLE'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['heavyHeal', 'scaling', 'dive'],
+    powerspike: 'Verdugo de Krakens / Fuerza de la Trinidad',
+    keyThreatSpell: 'Pasiva (Soberano) — resets si muere un aliado',
+    tradeTip: 'No le entregues un asesinato rápido al inicio de la pelea o hará snowball en cadena.',
+    defaultRunes: RUNES_CONQUEROR('DPS y curación en escaramuzas.'),
+    coreItems: [6672, 6610, 3053, 6333], bootsItem: 3047,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1036,
+  },
+  {
+    id: 'Kayn', key: 141, name: 'Kayn', roles: ['JUNGLE'], damageType: 'AD', archetype: 'assassin',
+    tags: ['heavyHeal', 'dive', 'ganker', 'assassin'],
+    powerspike: 'Transformación (min 10–14)',
+    keyThreatSpell: 'E (Pasos de Sombra) — ganks desde paredes',
+    tradeTip: 'Wardeá ángulos de muro profundos; respeta su transformación roja (curación masiva).',
+    defaultRunes: RUNES_CONQUEROR('Excelente para Rhaast (curación y peleas largas).'),
+    coreItems: [6692, 3071, 6694, 6333], bootsItem: 3158,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Zac', key: 154, name: 'Zac', roles: ['JUNGLE', 'TOP'], damageType: 'AP', archetype: 'tank',
+    tags: ['heavyHeal', 'frontline', 'heavyCC', 'ganker', 'dive'],
+    powerspike: 'Nivel 5 (rango de E) y Égida de Fuego Solar',
+    keyThreatSpell: 'E (Honda Elástica) — ganks desde fuera de visión',
+    tradeTip: 'Rompe su curación con Cortacuras y pon wards profundos en los arbustos lejanos.',
+    defaultRunes: RUNES_AFTERSHOCK('Máxima resistencia tras aterrizar con E.'),
+    coreItems: [3068, 3065, 3075, 6665], bootsItem: 3158,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3075, armorDefComponent: 3076,
+    mrDefItem: 3065, mrDefComponent: 1057, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Vi', key: 254, name: 'Vi', roles: ['JUNGLE'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['heavyCC', 'dive', 'ganker'],
+    powerspike: 'Nivel 6 (R point-and-click)',
+    keyThreatSpell: 'R (Asalto y Lesión) — lock directo al carry',
+    tradeTip: 'Compra Zhonya/Ángel Guardián o juega cerca de tu peel si eres el objetivo de su R.',
+    defaultRunes: RUNES_CONQUEROR('Buen duelo y resistencia en mid game.'),
+    coreItems: [6610, 3071, 3053, 6333], bootsItem: 3047,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 6333, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Amumu', key: 32, name: 'Amumu', roles: ['JUNGLE', 'UTILITY'], damageType: 'AP', archetype: 'tank',
+    tags: ['frontline', 'heavyCC', 'ganker'],
+    powerspike: 'Nivel 6 (Maldición de la Momia Triste)',
+    keyThreatSpell: 'Q doble + R en área',
+    tradeTip: 'Excelente engage y CC en equipo; evita pelear junto en pasillos estrechos.',
+    defaultRunes: RUNES_AFTERSHOCK('Dureza extrema en iniciaciones 5v5.'),
+    coreItems: [3068, 6653, 3075, 2504], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3075, armorDefComponent: 3076,
+    mrDefItem: 2504, mrDefComponent: 1057, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'JarvanIV', key: 59, name: 'Jarvan IV', roles: ['JUNGLE'], damageType: 'AD', archetype: 'bruiser',
+    tags: ['earlyDominant', 'ganker', 'frontline', 'heavyCC', 'dive'],
+    powerspike: 'Nivel 2–3 (combo E+Q)',
+    keyThreatSpell: 'E+Q + R (Cataclismo)',
+    tradeTip: 'Gankea muy rápido al nivel 3; guarda tu Flash/dash para salir de su R.',
+    defaultRunes: RUNES_CONQUEROR('Escaramuzas sólidas y flexibilidad tank/bruiser.'),
+    coreItems: [6610, 3071, 3053, 6333], bootsItem: 3158,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 3742, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Khazix', key: 121, name: "Kha'Zix", roles: ['JUNGLE'], damageType: 'AD', archetype: 'assassin',
+    tags: ['assassin', 'dive', 'ganker'],
+    powerspike: 'Nivel 6 (evolución Q/R) y 1 ítem de Letalidad',
+    keyThreatSpell: 'Q aislada — daño explosivo masivo',
+    tradeTip: 'No camines solo por la jungla; estar junto a aliados anula su pasiva de Aislamiento.',
+    defaultRunes: RUNES_FIRST_STRIKE('Acelera tu pico de Letalidad.'),
+    coreItems: [3142, 6701, 6694, 3026], bootsItem: 3158,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Warwick', key: 19, name: 'Warwick', roles: ['JUNGLE', 'TOP'], damageType: 'MIXED', archetype: 'bruiser',
+    tags: ['heavyHeal', 'earlyDominant', 'ganker', 'frontline'],
+    powerspike: 'Nivel 3–6',
+    keyThreatSpell: 'E (Aullido Primitivo) + R (Opresión Infinita)',
+    tradeTip: 'Su curación se dispara debajo del 50% de vida; compra Cortacuras pronto.',
+    defaultRunes: RUNES_LT('Curación y DPS constantes.'),
+    coreItems: [3153, 6631, 3065, 3075], bootsItem: 3047,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3075, armorDefComponent: 3076,
+    mrDefItem: 3065, mrDefComponent: 1057, penItem: 3071, firstComponent: 1036,
+  },
+  {
+    id: 'Graves', key: 104, name: 'Graves', roles: ['JUNGLE'], damageType: 'AD', archetype: 'marksman',
+    tags: ['scaling', 'earlyDominant'],
+    powerspike: '2 ítems de Letalidad/Crítico',
+    keyThreatSpell: 'W (Pantalla de Humo) — ceguera en pelea',
+    tradeTip: 'Fuera de su rango de escopeta y evita pelearle en jungla cerrada.',
+    defaultRunes: RUNES_CONQUEROR('Escaramuzas sólidas con armadura de la E.'),
+    coreItems: [3142, 6676, 3036, 3031], bootsItem: 3047,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1036,
+  },
+  // ================= MIDDLE =================
+  {
+    id: 'Ahri', key: 103, name: 'Ahri', roles: ['MIDDLE'], damageType: 'AP', archetype: 'mage',
+    tags: ['poke', 'heavyCC', 'dive'],
+    powerspike: 'Nivel 6 (R) y Maldad / Capítulo Perdido',
+    keyThreatSpell: 'E (Encanto) + R (Impulso Espiritual)',
+    tradeTip: 'Mantén presión con Q, guarda E para frenar engages enemigos y rota al río al nv 6.',
+    defaultRunes: RUNES_ELECTROCUTE('Burst rápido y presión en línea con Q+W+AA o E+Q+W.'),
+    coreItems: [3118, 4628, 3089, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Zed', key: 238, name: 'Zed', roles: ['MIDDLE', 'JUNGLE'], damageType: 'AD', archetype: 'assassin',
+    tags: ['assassin', 'dive', 'earlyDominant'],
+    powerspike: 'Nivel 6 (Marca de la Muerte) y 1 ítem de Letalidad',
+    keyThreatSpell: 'W+E+Q (combo de sombra) + R (Marca de la Muerte)',
+    tradeTip: 'Si usa W para pokearte, tienes ~18s para castigarlo. Siempre respeta su all-in al nv 6.',
+    defaultRunes: RUNES_ELECTROCUTE('Burst letal contra campeones frágiles.'),
+    coreItems: [6698, 6692, 6694, 3026], bootsItem: 3158,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Orianna', key: 61, name: 'Orianna', roles: ['MIDDLE'], damageType: 'AP', archetype: 'mage',
+    tags: ['scaling', 'poke', 'heavyCC', 'shieldHeavy'],
+    powerspike: 'Capítulo Perdido + Nivel 9 (Q máx)',
+    keyThreatSpell: 'R (Onda de Choque) — cambia teamfights completas',
+    tradeTip: 'Domina el centro de la línea con la Bola y castiga al rival cada vez que vaya por un CS.',
+    defaultRunes: RUNES_AERY('Hostigamiento constante con Q+W+AA y escudo mejorado.'),
+    coreItems: [6655, 4645, 3089, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Syndra', key: 134, name: 'Syndra', roles: ['MIDDLE'], damageType: 'AP', archetype: 'mage',
+    tags: ['scaling', 'poke', 'heavyCC'],
+    powerspike: '40 esquirlas (Q mejorada) y 1 ítem',
+    keyThreatSpell: 'E (Dispersar a los Débiles) — stun de largo alcance',
+    tradeTip: 'Usa E para cancelar saltos de asesinos y nunca gastes E sin necesidad si el jungla no está visible.',
+    defaultRunes: RUNES_FIRST_STRIKE('Acelera tu escalado de esquirlas y oro.'),
+    coreItems: [6655, 4645, 3089, 3135], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Lux', key: 99, name: 'Lux', roles: ['MIDDLE', 'UTILITY'], damageType: 'AP', archetype: 'mage',
+    tags: ['poke', 'heavyCC', 'shieldHeavy'],
+    powerspike: 'Compañero de Luden + Nivel 6',
+    keyThreatSpell: 'Q (Hechizo Luminoso) — pick instantáneo',
+    tradeTip: 'Juega a rango máximo detrás de tus minions; si aciertas Q es kill o Flash.',
+    defaultRunes: RUNES_COMET('Poke seguro y constante con E.'),
+    coreItems: [6655, 4628, 3089, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Viktor', key: 112, name: 'Viktor', roles: ['MIDDLE'], damageType: 'AP', archetype: 'mage',
+    tags: ['scaling', 'poke', 'heavyCC'],
+    powerspike: 'E evolucionada (100 fragmentos) + Antorcha/Liandry',
+    keyThreatSpell: 'W (Campo Gravitatorio) + E (Rayo de la Muerte)',
+    tradeTip: 'Prioriza farmear y asistencias para evolucionar E lo antes posible; luego controlas todo el mapa.',
+    defaultRunes: RUNES_AERY('Poke confiable con Q+AA y E.'),
+    coreItems: [2503, 6653, 3089, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Sylas', key: 517, name: 'Sylas', roles: ['MIDDLE', 'JUNGLE'], damageType: 'AP', archetype: 'bruiser',
+    tags: ['heavyHeal', 'dive', 'heavyCC'],
+    powerspike: 'Nivel 3 y Nivel 6 (robo de R)',
+    keyThreatSpell: 'W (Matarreyes) — curación explosiva',
+    tradeTip: 'No dejes que te conecte E2; respeta su curación en duelos cerrados.',
+    defaultRunes: RUNES_CONQUEROR('Excelente para trades largos con W.'),
+    coreItems: [3157, 4645, 3089, 3137], bootsItem: 3158,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3137, firstComponent: 3145,
+  },
+  {
+    id: 'Katarina', key: 55, name: 'Katarina', roles: ['MIDDLE'], damageType: 'AP', archetype: 'assassin',
+    tags: ['assassin', 'dive', 'scaling'],
+    powerspike: 'Nivel 6 y Diente de Nashor / Liche',
+    keyThreatSpell: 'R (Loto Mortal) + resets de E',
+    tradeTip: 'Guarda tu CC exclusivamente para cortar su R. Nunca pises sus dagas en el suelo.',
+    defaultRunes: RUNES_ELECTROCUTE('Burst en intercambios rápidos.'),
+    coreItems: [3115, 4645, 3157, 3089], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3145,
+  },
+  {
+    id: 'Akali', key: 84, name: 'Akali', roles: ['MIDDLE', 'TOP'], damageType: 'AP', archetype: 'assassin',
+    tags: ['assassin', 'dive', 'earlyDominant'],
+    powerspike: 'Nivel 6 (Ejecución Perfecta)',
+    keyThreatSpell: 'E (Maniobra de Shuriken) + W (Velo del Crepúsculo)',
+    tradeTip: 'No te quedes en línea si ella desaparece; hace roaming letal tras nivel 6.',
+    defaultRunes: RUNES_ELECTROCUTE('Burst alto en trades cortos.'),
+    coreItems: [4645, 3157, 3089, 3135], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3145,
+  },
+  {
+    id: 'Leblanc', key: 7, name: 'LeBlanc', roles: ['MIDDLE'], damageType: 'AP', archetype: 'assassin',
+    tags: ['assassin', 'earlyDominant', 'poke'],
+    powerspike: 'Nivel 3 y Nivel 6',
+    keyThreatSpell: 'W (Distorsión) + E (Cadenas Etéreas)',
+    tradeTip: 'Empuja la ola temprano para obligarla a usar W en minions y no en ti.',
+    defaultRunes: RUNES_ELECTROCUTE('Trades explosivos desde nivel 2.'),
+    coreItems: [6655, 4645, 3089, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Hwei', key: 910, name: 'Hwei', roles: ['MIDDLE', 'UTILITY'], damageType: 'AP', archetype: 'mage',
+    tags: ['poke', 'scaling', 'heavyCC'],
+    powerspike: '1 ítem de maná + Liandry',
+    keyThreatSpell: 'EE+QQ / EQ (miedo en línea recta)',
+    tradeTip: 'Buen control de espacio; mantente detrás de minions ante su EQ.',
+    defaultRunes: RUNES_COMET('Control de línea y poke de largo alcance.'),
+    coreItems: [2503, 6653, 4628, 3157], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  {
+    id: 'Veigar', key: 45, name: 'Veigar', roles: ['MIDDLE', 'BOTTOM'], damageType: 'AP', archetype: 'mage',
+    tags: ['scaling', 'heavyCC'],
+    powerspike: '250+ cargas + Sombrero de Rabadon',
+    keyThreatSpell: 'E (Horizonte de Sucesos) — jaula que gana peleas',
+    tradeTip: 'Castígalo antes del minuto 15 y no dejes que escale gratis.',
+    defaultRunes: RUNES_FIRST_STRIKE('Acelera Rabadon y escalado.'),
+    coreItems: [6657, 3089, 3157, 3135], bootsItem: 3020,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3102, mrDefComponent: 1033, penItem: 3135, firstComponent: 3802,
+  },
+  // ================= BOTTOM =================
+  {
+    id: 'Jinx', key: 222, name: 'Jinx', roles: ['BOTTOM'], damageType: 'AD', archetype: 'marksman',
+    tags: ['scaling', 'antiTank'],
+    powerspike: '2–3 ítems de crítico',
+    keyThreatSpell: 'Pasiva (¡A Tope!) — si cae uno, barre la pelea',
+    tradeTip: 'Juega seguro en early; en teamfights tu posición lo es todo para conseguir el primer reset.',
+    defaultRunes: RUNES_LT('Máximo DPS en peleas largas con cohetes.'),
+    coreItems: [3031, 3036, 6672, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1038,
+  },
+  {
+    id: 'Kaisa', key: 145, name: "Kai'Sa", roles: ['BOTTOM'], damageType: 'MIXED', archetype: 'marksman',
+    tags: ['scaling', 'dive', 'antiTank'],
+    powerspike: 'Q evolucionada (100 AD) + E evolucionada',
+    keyThreatSpell: 'R (Instinto Asesino) — dive al backline',
+    tradeTip: 'Ideal contra tanques; mezcla daño físico y mágico.',
+    defaultRunes: RUNES_LT('Activa pasiva de plasma velozmente.'),
+    coreItems: [6672, 3115, 3089, 3157], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3157, armorDefComponent: 2420,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1037,
+  },
+  {
+    id: 'Caitlyn', key: 51, name: 'Caitlyn', roles: ['BOTTOM'], damageType: 'AD', archetype: 'marksman',
+    tags: ['earlyDominant', 'poke', 'scaling'],
+    powerspike: 'Dominio min 1–10 y 3 ítems de crítico',
+    keyThreatSpell: 'Trampas (W) + Disparo a la Cabeza',
+    tradeTip: 'Presiona placas de torre temprano; respeta el valle de poder en mid-game (2 ítems).',
+    defaultRunes: RUNES_FIRST_STRIKE('Acelera tu spike de crítico.'),
+    coreItems: [6676, 3031, 3036, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1038,
+  },
+  {
+    id: 'Ezreal', key: 81, name: 'Ezreal', roles: ['BOTTOM'], damageType: 'MIXED', archetype: 'marksman',
+    tags: ['poke', 'scaling'],
+    powerspike: 'Fuerza de la Trinidad + Muramana (2 ítems)',
+    keyThreatSpell: 'Q (Disparo Místico) — poke constante',
+    tradeTip: 'Quédate detrás de minions para bloquear su Q en línea.',
+    defaultRunes: RUNES_CONQUEROR('Buen daño sostenido en peleas largas.'),
+    coreItems: [3078, 6694, 3026, 3156], bootsItem: 3158,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+  {
+    id: 'Jhin', key: 202, name: 'Jhin', roles: ['BOTTOM'], damageType: 'AD', archetype: 'marksman',
+    tags: ['poke', 'heavyCC', 'earlyDominant'],
+    powerspike: 'El Coleccionista + Filo del Infinito',
+    keyThreatSpell: '4ª bala + W (Florecer Mortal)',
+    tradeTip: 'Fuerte para atrapar enemigos con CC aliado; sufre un poco contra tanques duros.',
+    defaultRunes: RUNES_FIRST_STRIKE('Oro extra y burst con 4ª bala.'),
+    coreItems: [6676, 3031, 3036, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1038,
+  },
+  {
+    id: 'Lucian', key: 236, name: 'Lucian', roles: ['BOTTOM'], damageType: 'AD', archetype: 'marksman',
+    tags: ['earlyDominant', 'dive'],
+    powerspike: 'Nivel 2 y 1 ítem de crítico',
+    keyThreatSpell: 'Combo E+AA+Q+AA+W',
+    tradeTip: 'Muy agresivo en early con soporte de encantamiento; no le des all-in gratis al nivel 2.',
+    defaultRunes: RUNES_CONQUEROR('Sinergia con combos de doble disparo.'),
+    coreItems: [6672, 3031, 3036, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1038,
+  },
+  {
+    id: 'MissFortune', key: 21, name: 'Miss Fortune', roles: ['BOTTOM'], damageType: 'AD', archetype: 'marksman',
+    tags: ['poke', 'earlyDominant'],
+    powerspike: 'Nivel 6 (Lluvia de Balas) y 1 ítem',
+    keyThreatSpell: 'R (Lluvia de Balas) — daño masivo en área',
+    tradeTip: 'No te pares detrás de minions bajos de vida por su Q rebotada.',
+    defaultRunes: RUNES_FIRST_STRIKE('Aumenta brutalmente el daño de tu R.'),
+    coreItems: [6676, 3142, 3036, 3031], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 3036, firstComponent: 1038,
+  },
+  {
+    id: 'Ashe', key: 22, name: 'Ashe', roles: ['BOTTOM', 'UTILITY'], damageType: 'AD', archetype: 'marksman',
+    tags: ['heavyCC', 'earlyDominant'],
+    powerspike: 'Nivel 6 (Flecha de Cristal) y Verdugo de Krakens',
+    keyThreatSpell: 'R (Flecha de Cristal Encantada)',
+    tradeTip: 'Genera picks con R desde larga distancia y provee visión con E.',
+    defaultRunes: RUNES_LT('Ralentizaciones constantes con máximo AS.'),
+    coreItems: [6672, 3031, 3036, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1036,
+  },
+  {
+    id: 'Vayne', key: 67, name: 'Vayne', roles: ['BOTTOM', 'TOP'], damageType: 'AD', archetype: 'marksman',
+    tags: ['scaling', 'antiTank'],
+    powerspike: '2–3 ítems de velocidad de ataque',
+    keyThreatSpell: 'W (Proyectiles de Plata) + R+Q invisible',
+    tradeTip: 'Destruye tanques en late game, pero es muy débil en línea antes del nivel 6.',
+    defaultRunes: RUNES_LT('Procs masivos de W verdadera.'),
+    coreItems: [3153, 6672, 3091, 3026], bootsItem: 3006,
+    antiHealItem: 3033, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3091, mrDefComponent: 1057, penItem: 3036, firstComponent: 1036,
+  },
+  // ================= UTILITY (SUPPORT) =================
+  {
+    id: 'Thresh', key: 412, name: 'Thresh', roles: ['UTILITY'], damageType: 'AP', archetype: 'engage',
+    tags: ['heavyCC', 'frontline'],
+    powerspike: 'Nivel 2 (Q+E) y Solari',
+    keyThreatSpell: 'Q (Sentencia de Muerte) + W (Linterna)',
+    tradeTip: 'Pelea al nivel 2 antes que el rival; guarda W para salvar a tu carry.',
+    defaultRunes: RUNES_AFTERSHOCK('Resistencia inmediata al entrar con Q2.'),
+    coreItems: [3190, 3109, 3050, 3107], bootsItem: 3158,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3109, armorDefComponent: 1029,
+    mrDefItem: 3190, mrDefComponent: 1033, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Nautilus', key: 111, name: 'Nautilus', roles: ['UTILITY'], damageType: 'AP', archetype: 'engage',
+    tags: ['heavyCC', 'frontline', 'dive'],
+    powerspike: 'Nivel 2 y Nivel 6 (R)',
+    keyThreatSpell: 'Q (Línea de Dragado) + R (Carga de Profundidad)',
+    tradeTip: 'Uno de los mejores engages y peel del juego; busca peleas con Flash+R.',
+    defaultRunes: RUNES_AFTERSHOCK('Imposible de explotar al iniciar.'),
+    coreItems: [3190, 3050, 3109, 3075], bootsItem: 3111,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3109, armorDefComponent: 1029,
+    mrDefItem: 3190, mrDefComponent: 1033, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Leona', key: 89, name: 'Leona', roles: ['UTILITY'], damageType: 'AP', archetype: 'engage',
+    tags: ['heavyCC', 'frontline', 'dive', 'earlyDominant'],
+    powerspike: 'Nivel 2–3 y Nivel 6',
+    keyThreatSpell: 'E (Hoja del Cenit) + Q + R',
+    tradeTip: 'Inicia peleas cuando su ola empuja; su CC en cadena garantiza kills.',
+    defaultRunes: RUNES_AFTERSHOCK('Tanque instantáneo con W + Réplica.'),
+    coreItems: [3190, 3109, 3050, 3075], bootsItem: 3111,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3109, armorDefComponent: 1029,
+    mrDefItem: 3190, mrDefComponent: 1033, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Lulu', key: 117, name: 'Lulu', roles: ['UTILITY'], damageType: 'AP', archetype: 'enchanter',
+    tags: ['shieldHeavy', 'scaling', 'heavyCC'],
+    powerspike: 'Piedra Lunar + Incensario Ardiente',
+    keyThreatSpell: 'W (Polimorfia) — apaga a cualquier asesino o diver',
+    tradeTip: 'Guarda tu W específicamente para el asesino enemigo que salte a tu ADC.',
+    defaultRunes: RUNES_AERY('Escudos gigantes y poke seguro.'),
+    coreItems: [6617, 3504, 3107, 3222], bootsItem: 3158,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3190, armorDefComponent: 1029,
+    mrDefItem: 3222, mrDefComponent: 1033, penItem: 3135, firstComponent: 1052,
+  },
+  {
+    id: 'Soraka', key: 16, name: 'Soraka', roles: ['UTILITY'], damageType: 'AP', archetype: 'enchanter',
+    tags: ['heavyHeal', 'scaling'],
+    powerspike: 'Nivel 6 (R global) y Piedra Lunar',
+    keyThreatSpell: 'W (Infusión Astral) + E (Equinoccio silencio)',
+    tradeTip: 'Foco #1 del equipo enemigo; obligas a todo el equipo rival a gastar oro en Cortacuras.',
+    defaultRunes: RUNES_AERY('Curación reforzada en cada W y R.'),
+    coreItems: [6617, 3107, 6616, 3222], bootsItem: 3158,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3190, armorDefComponent: 1029,
+    mrDefItem: 3222, mrDefComponent: 1033, penItem: 3135, firstComponent: 1052,
+  },
+  {
+    id: 'Nami', key: 267, name: 'Nami', roles: ['UTILITY'], damageType: 'AP', archetype: 'enchanter',
+    tags: ['heavyHeal', 'heavyCC', 'earlyDominant'],
+    powerspike: 'Nivel 1–3 y Mandato / Ecos de Helia',
+    keyThreatSpell: 'Q (Prisión de Agua) + R (Maremoto)',
+    tradeTip: 'Excelente con ADCs agresivos (Lucian/Draven); pokea con W rebotada.',
+    defaultRunes: RUNES_AERY('Trades ganados automáticamente con E+W.'),
+    coreItems: [6620, 6617, 6616, 3107], bootsItem: 3158,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3190, armorDefComponent: 1029,
+    mrDefItem: 3222, mrDefComponent: 1033, penItem: 3135, firstComponent: 1052,
+  },
+  {
+    id: 'Blitzcrank', key: 53, name: 'Blitzcrank', roles: ['UTILITY'], damageType: 'AP', archetype: 'engage',
+    tags: ['heavyCC', 'earlyDominant'],
+    powerspike: 'Nivel 1 (invasión) y Nivel 2',
+    keyThreatSpell: 'Q (Agarre Cohete)',
+    tradeTip: 'Presiona sin siquiera tirar el gancho; controla arbustos con lentes.',
+    defaultRunes: RUNES_AFTERSHOCK('Resistir burst al iniciar peleas.'),
+    coreItems: [3190, 3050, 3109, 3742], bootsItem: 3158,
+    antiHealItem: 3075, antiHealComponent: 3076, armorDefItem: 3109, armorDefComponent: 1029,
+    mrDefItem: 3190, mrDefComponent: 1033, penItem: 3135, firstComponent: 1029,
+  },
+  {
+    id: 'Karma', key: 43, name: 'Karma', roles: ['UTILITY', 'MIDDLE'], damageType: 'AP', archetype: 'enchanter',
+    tags: ['poke', 'shieldHeavy', 'earlyDominant'],
+    powerspike: 'Nivel 1 (R+Q) y control de línea',
+    keyThreatSpell: 'R+Q (Fulgor del Alma) / R+E (escudo grupal)',
+    tradeTip: 'Domina los primeros 5 minutos y luego habilita al equipo con R+E.',
+    defaultRunes: RUNES_COMET('Poke opresivo en bot/mid desde nivel 1.'),
+    coreItems: [6617, 6616, 3504, 3107], bootsItem: 3158,
+    antiHealItem: 3165, antiHealComponent: 3916, armorDefItem: 3190, armorDefComponent: 1029,
+    mrDefItem: 3222, mrDefComponent: 1033, penItem: 3135, firstComponent: 1052,
+  },
+  {
+    id: 'Pyke', key: 555, name: 'Pyke', roles: ['UTILITY'], damageType: 'AD', archetype: 'assassin',
+    tags: ['assassin', 'heavyCC', 'earlyDominant', 'ganker'],
+    powerspike: 'Nivel 6 (R ejecuta y duplica oro)',
+    keyThreatSpell: 'Q (Espetón de Hueso) + R (De lo Profundo)',
+    tradeTip: 'Rota hacia mid/jungla en cuanto ganes prioridad; cierra partidas rápido antes del minuto 30.',
+    defaultRunes: RUNES_AFTERSHOCK('Supervivencia en engages tempranos.'),
+    coreItems: [3142, 6701, 3026, 3156], bootsItem: 3158,
+    antiHealItem: 6609, antiHealComponent: 3123, armorDefItem: 3026, armorDefComponent: 1031,
+    mrDefItem: 3156, mrDefComponent: 1033, penItem: 6694, firstComponent: 1036,
+  },
+];
+
+const BY_NAME_OR_ID = new Map<string, ChampionMeta>();
+for (const c of CHAMPION_LIST) {
+  BY_NAME_OR_ID.set(c.id.toLowerCase(), c);
+  BY_NAME_OR_ID.set(c.name.toLowerCase(), c);
+  BY_NAME_OR_ID.set(c.name.toLowerCase().replace(/[^a-z0-9]/g, ''), c);
+}
+
+export function getAllCuratedChampions(): ChampionMeta[] {
+  return CHAMPION_LIST;
+}
+
+export function getChampionMeta(nameOrId: string, fallbackRole: Role = 'MIDDLE'): ChampionMeta {
+  const clean = (nameOrId || '').trim().toLowerCase();
+  const direct = BY_NAME_OR_ID.get(clean) || BY_NAME_OR_ID.get(clean.replace(/[^a-z0-9]/g, ''));
+  if (direct) return direct;
+
+  const displayName = nameOrId?.trim() || 'Desconocido';
+  const isAP = fallbackRole === 'MIDDLE' || fallbackRole === 'UTILITY';
+  return {
+    id: displayName.replace(/[^a-zA-Z0-9]/g, '') || 'Ahri',
+    key: 0,
+    name: displayName,
+    roles: [fallbackRole],
+    damageType: isAP ? 'AP' : 'AD',
+    archetype: fallbackRole === 'BOTTOM' ? 'marksman' : isAP ? 'mage' : 'bruiser',
+    tags: [],
+    powerspike: 'Nivel 6 y primer ítem completo',
+    keyThreatSpell: 'Ultimate y combo principal',
+    tradeTip: 'Juega alrededor de tus cooldowns y respeta la visión del jungla enemigo.',
+    defaultRunes: isAP
+      ? RUNES_COMET('Página equilibrada recomendada por Prio.')
+      : RUNES_CONQUEROR('Página equilibrada recomendada por Prio.'),
+    coreItems: isAP ? [6655, 4645, 3089, 3157] : [6692, 3071, 3053, 6333],
+    bootsItem: isAP ? 3020 : 3047,
+    antiHealItem: isAP ? 3165 : 6609,
+    antiHealComponent: isAP ? 3916 : 3123,
+    armorDefItem: isAP ? 3157 : 6333,
+    armorDefComponent: isAP ? 3191 : 1031,
+    mrDefItem: isAP ? 3102 : 3156,
+    mrDefComponent: 1033,
+    penItem: isAP ? 3135 : 3036,
+    firstComponent: isAP ? 3802 : 1036,
+  };
+}

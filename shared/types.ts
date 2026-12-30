@@ -1,0 +1,331 @@
+export type AppMode = 'live' | 'simulator';
+
+export type SimulatorScenario =
+  | 'champ_select'
+  | 'loading_gameplan'
+  | 'live_in_game'
+  | 'post_game_autopsy';
+
+export type ClientPhase =
+  | 'Disconnected'
+  | 'None'
+  | 'Lobby'
+  | 'Matchmaking'
+  | 'ReadyCheck'
+  | 'ChampSelect'
+  | 'GameStart'
+  | 'InProgress'
+  | 'WaitingForStats'
+  | 'EndOfGame';
+
+export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY';
+
+export type RiotRegion = 'LA1' | 'LA2' | 'BR1' | 'NA1' | 'EUW1' | 'KR';
+
+export interface DamageProfile {
+  ad: number;
+  ap: number;
+  trueDmg: number;
+}
+
+export interface UserConfig {
+  lolInstallPath: string;
+  riotApiKey: string;
+  region: RiotRegion;
+  summonerName: string; // Formato "Nombre#TAG"
+  primaryRole: Role;
+  championPool: string[];
+  zenMode: boolean;
+  targetElo: string;
+}
+
+export interface RunePagePayload {
+  name: string;
+  primaryStyleId: number;
+  subStyleId: number;
+  selectedPerkIds: number[];
+  keystoneName: string;
+  secondaryName: string;
+  reason: string;
+}
+
+export interface ChampSlot {
+  championId: number;
+  championName: string;
+  role: Role | string;
+  isPlayer?: boolean;
+  summonerName?: string;
+  recentWinrate?: number;
+  recentGames?: number;
+  streak?: number; // positivo = victorias, negativo = derrotas
+}
+
+export interface ChampSelectState {
+  phase: string;
+  playerRole: Role;
+  allies: ChampSlot[];
+  enemies: ChampSlot[];
+  bans: string[];
+  timerRemainingSec?: number;
+}
+
+export interface CompAnalysis {
+  adPct: number;
+  apPct: number;
+  frontlineScore: number; // 0..100
+  ccScore: number; // 0..100
+  scalingScore: number; // 0..100
+  warnings: string[];
+}
+
+export interface DraftRecommendation {
+  champId: number;
+  champName: string;
+  score: number; // 0..100
+  inUserPool: boolean;
+  laneFit: string;
+  teamNeedFilled: string;
+  rationale: string;
+  winConditionTag: string;
+  runePage: RunePagePayload;
+  iconUrl: string;
+}
+
+export interface DraftAnalysisResult {
+  compAnalysis: CompAnalysis;
+  recommendations: DraftRecommendation[];
+  summary: string;
+}
+
+export interface GameplanAlert {
+  severity: 'high' | 'medium' | 'info';
+  title: string;
+  detail: string;
+}
+
+export interface Gameplan30s {
+  patch: string;
+  playerChampion: string;
+  playerIconUrl: string;
+  enemyLaner: string;
+  enemyIconUrl: string;
+  laneBriefing: {
+    powerspike: string;
+    enemyPowerspike: string;
+    keyThreat: string;
+    tradeRule: string;
+  };
+  teamWinCondition: {
+    headline: string;
+    allyStyle: string;
+    enemyStyle: string;
+    detail: string;
+  };
+  criticalAlerts: GameplanAlert[];
+  zenFilteredAllies: {
+    championName: string;
+    role: string;
+    iconUrl: string;
+    tag: string;
+    statText: string; // ocultado si zenMode y es negativo
+    hiddenByZen: boolean;
+  }[];
+  zenModeActive: boolean;
+}
+
+export interface LiveItem {
+  itemId: number;
+  name: string;
+  cost: number;
+  count?: number;
+  iconUrl?: string;
+}
+
+export interface LivePlayer {
+  championName: string;
+  summonerName: string;
+  team: 'ORDER' | 'CHAOS';
+  position: string;
+  level: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  creepScore: number;
+  items: LiveItem[];
+  isActivePlayer?: boolean;
+  iconUrl?: string;
+}
+
+export interface LiveGameState {
+  gameTime: number; // segundos
+  gameMode: string;
+  activePlayer: {
+    championName: string;
+    summonerName: string;
+    level: number;
+    currentGold: number;
+    kills: number;
+    deaths: number;
+    assists: number;
+    cs: number;
+    csPerMin: number;
+    items: LiveItem[];
+    iconUrl?: string;
+  };
+  allies: LivePlayer[];
+  enemies: LivePlayer[];
+  events: { eventName: string; eventTime: number; details?: string }[];
+}
+
+export interface RecommendedBuy {
+  itemId: number;
+  name: string;
+  cost: number;
+  reason: string;
+  iconUrl: string;
+  urgent?: boolean;
+}
+
+export interface EnemyThreat {
+  championName: string;
+  kda: string;
+  level: number;
+  threatScore: number; // 0..100
+  threatLevel: 'EXTREMA' | 'ALTA' | 'MEDIA' | 'BAJA';
+  damageType: 'AD' | 'AP' | 'MIXED';
+  reason: string;
+  keyItems: LiveItem[];
+  iconUrl: string;
+}
+
+export interface AdaptiveItemSlot {
+  slot: number;
+  itemId: number;
+  name: string;
+  cost: number;
+  reason: string;
+  status: 'owned' | 'next' | 'planned';
+  pivoted?: boolean;
+  iconUrl: string;
+}
+
+export interface ActiveMissionProgress {
+  title: string;
+  current: number;
+  target: number;
+  unit: string;
+  onTrack: boolean;
+  statusText: string;
+}
+
+export interface AdaptiveBuildAdvice {
+  nextBack: {
+    currentGold: number;
+    recommendedBuys: RecommendedBuy[];
+    totalSpend: number;
+    remainingGold: number;
+    goldNeededForSpike: number;
+    spikeItemName: string;
+    urgentPivot?: string;
+  };
+  enemyThreats: EnemyThreat[];
+  enemyDamageSplit: DamageProfile;
+  antiHealNeeded: boolean;
+  antiHealReason?: string;
+  penetrationNeeded: boolean;
+  penetrationReason?: string;
+  adaptiveItemOrder: AdaptiveItemSlot[];
+  activeMissionProgress: ActiveMissionProgress;
+}
+
+export interface TurningPoint {
+  timestampSec: number;
+  timeFormatted: string;
+  title: string;
+  impact: 'negative' | 'positive';
+  goldSwing: number;
+  detail: string;
+}
+
+export interface GoldLeakPoint {
+  minute: number;
+  playerGold: number;
+  targetEloGold: number;
+  diff: number;
+}
+
+export interface DeathMarker {
+  x: number; // 0..14870
+  y: number; // 0..14870
+  timestampSec: number;
+  timeFormatted: string;
+  avoidable: boolean;
+  reason: string;
+  killer?: string;
+}
+
+export interface MissionCard {
+  id: string;
+  title: string;
+  target: number;
+  unit: string;
+  why: string;
+  category: 'cs' | 'survival' | 'vision' | 'tempo';
+}
+
+export interface TiltAnalysis {
+  status: 'optimal' | 'caution' | 'tilt_risk';
+  recentStreak: number; // positivo victorias, negativo derrotas
+  winrateAfterLoss: number; // 0..100
+  winrateOptimal: number; // 0..100
+  lpGuardMessage: string;
+  insights: string[];
+}
+
+export interface TimelineAutopsy {
+  matchId: string;
+  championName: string;
+  championIconUrl: string;
+  role: string;
+  result: 'WIN' | 'LOSS';
+  durationSec: number;
+  kda: string;
+  cs: number;
+  csPerMin: number;
+  targetElo: string;
+  turningPoints: TurningPoint[];
+  goldLeak: GoldLeakPoint[];
+  deaths: DeathMarker[];
+  nextMission: MissionCard;
+  tiltAnalysis: TiltAnalysis;
+  source: 'riot_api' | 'lcu_local' | 'simulator';
+}
+
+export interface ConnectionStatus {
+  lcuConnected: boolean;
+  liveClientConnected: boolean;
+  riotApiConfigured: boolean;
+  patchVersion: string;
+  lastError?: string;
+  summonerDisplay?: string;
+  rankedSummary?: string;
+  summonerLevel?: number;
+  topMasteryChampions?: string[];
+}
+
+export interface AppSnapshot {
+  mode: AppMode;
+  simulatorScenario: SimulatorScenario;
+  phase: ClientPhase;
+  connection: ConnectionStatus;
+  config: UserConfig;
+  champSelect: ChampSelectState | null;
+  draftAnalysis: DraftAnalysisResult | null;
+  gameplan: Gameplan30s | null;
+  liveGame: LiveGameState | null;
+  adaptiveBuild: AdaptiveBuildAdvice | null;
+  autopsy: TimelineAutopsy | null;
+  activeMission: MissionCard | null;
+  lastUpdated: string;
+  lastToast?: { id: number; type: 'success' | 'info' | 'error'; message: string };
+}
