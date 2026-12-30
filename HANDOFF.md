@@ -14,6 +14,13 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F1 COMPLETA** (Identidad de Composición 5v5 + Curvas `early/mid/late` + Matriz antisimétrica)
+- **`shared/types.ts`:** nuevos tipos opcionales `CompArchetype`, `CompIdentity`, `CompMatchup` y `Gameplan30s.compIdentity`.
+- **`server/src/engines/compIdentityEngine.ts`:** 5 arquetipos (`front_to_back`, `dive`, `pick`, `poke_siege`, `splitpush`), conjuntos curados (`DUELISTS`, `WAVECLEAR`, `HOOK_CATCH`, `DISENGAGE`, `GLOBAL`), curvas `early/mid/late`, matriz antisimétrica con pesos a la 4.ª potencia (`edge`), `scaleDelta`/`clock` y planes en español.
+- **`server/src/engines/gameplanEngine.ts`:** integra `compIdentity` cuando ambos equipos tienen ≥ 3 campeones resueltos (si no, `null`).
+- **Tests:** `server/src/engines/__tests__/s3-comp.test.ts` (**T13–T19**). **`130/130` tests pasando** (15 archivos), `typecheck` + `desktop:typecheck` 0 errores, `build` OK.
+- **Siguiente:** implementar **S3-F2** (Motor Táctico Puro: `winCondition.ts` + `tacticalBrainEngine.ts` + `overlayPolicy`, T20–T41 & T45).
+
 ## Sprint 3 — **S3-F0 COMPLETA** (Telemetría fiable `:2999` + Reloj interno de objetivos + Captura anonimizada)
 - **Spec maestra:** `SPRINT_3_BRAIN_SPEC.md` (diseñada por Claude Code sobre `docs/PRO_MACRO_RESEARCH.md` — 8 fases `S3-F0` a `S3-F7`, 59 escenarios de prueba).
 - **Cambios de `S3-F0`:**

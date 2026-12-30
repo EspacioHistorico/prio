@@ -514,6 +514,27 @@ export interface ScoutPlayerCard {
   hiddenByZen: boolean;
 }
 
+export type CompArchetype = 'front_to_back' | 'dive' | 'pick' | 'poke_siege' | 'splitpush';
+
+export interface CompIdentity {
+  scores: Record<CompArchetype, number>;
+  primary: CompArchetype | 'mixed';
+  secondary: CompArchetype | null;
+  curve: { early: number; mid: number; late: number };
+  resolvedChampions: number;
+}
+
+export interface CompMatchup {
+  ally: CompIdentity;
+  enemy: CompIdentity;
+  edge: number;
+  scaleDelta: number;
+  clock: 'favors_ally' | 'neutral' | 'favors_enemy';
+  headline: string;
+  plan: { early: string; mid: string; close: string };
+  confidence: 'high' | 'low';
+}
+
 export interface GameplanAlert {
   severity: 'high' | 'medium' | 'info';
   title: string;
@@ -555,6 +576,7 @@ export interface Gameplan30s {
     allies: ScoutPlayerCard[];
     enemies: ScoutPlayerCard[];
   };
+  compIdentity?: CompMatchup | null;
   zenModeActive: boolean;
 }
 

@@ -11,6 +11,7 @@ import type {
 import { mapPosition } from '../connectors/lcu.js';
 import { getChampionIconUrl, getItemById, getPatchVersion } from '../ddragon.js';
 import { resolveChampion, selectChampionVariant, type ChampionMeta } from './championMeta.js';
+import { computeCompIdentity, computeCompMatchup } from './compIdentityEngine.js';
 
 export interface GameplanOptions {
   liveGame?: LiveGameState | null;
@@ -338,6 +339,13 @@ export function generateGameplan30s(
     };
   });
 
+  const allyIdentity = computeCompIdentity(allyMetas.map((m) => m.id));
+  const enemyIdentity = computeCompIdentity(enemyMetas.map((m) => m.id));
+  const compIdentity =
+    allyIdentity.resolvedChampions >= 3 && enemyIdentity.resolvedChampions >= 3
+      ? computeCompMatchup(allyIdentity, enemyIdentity)
+      : null;
+
   return {
     patch: getPatchVersion(),
     playerChampion: playerMeta.name,
@@ -370,6 +378,7 @@ export function generateGameplan30s(
       allies: scoutingAllies,
       enemies: scoutingEnemies,
     },
+    compIdentity,
     zenModeActive: config.zenMode,
   };
 }
