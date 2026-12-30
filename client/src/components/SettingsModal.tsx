@@ -32,6 +32,10 @@ declare global {
       toggleOverlay: () => Promise<unknown>;
       startOverlayPositioning: () => Promise<{ ok: boolean; message: string }>;
       stopOverlayPositioning: () => Promise<{ ok: boolean; message: string }>;
+      setOverlayHover?: (hovering: boolean) => Promise<void>;
+      beginOverlayDrag?: () => Promise<void>;
+      endOverlayDrag?: () => Promise<void>;
+      setOverlayLocked?: (locked: boolean) => Promise<void>;
     };
   }
 }
@@ -107,6 +111,7 @@ export function SettingsModal({
       hotkey: 'Alt+P',
       opacity: 0.92,
       scale: 0.88,
+      locked: false,
       positions: {},
     }
   );
@@ -661,6 +666,20 @@ export function SettingsModal({
                 className="w-full accent-[#E9EEEC]"
               />
             </div>
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={Boolean(overlayCfg.locked)}
+                onChange={(e) => setOverlayCfg({ ...overlayCfg, locked: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block font-medium">Bloquear posición del Mini-Overlay</span>
+                <span className="block text-[#9BA8A8]">
+                  Desactívalo para arrastrar el panel directamente dentro del juego agarrando su barra superior (⋮⋮).
+                </span>
+              </span>
+            </label>
             {typeof window !== 'undefined' && window.prioDesktop && (
               <div className="flex flex-wrap items-center gap-2">
                 <button

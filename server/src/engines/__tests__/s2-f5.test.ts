@@ -224,14 +224,15 @@ describe('S2-F5 — Atajos, game.cfg, visibilidad y payload mínimo del Overlay'
     expect(serialized).not.toContain('winrate');
   });
 
-  it('sanitizeConfigUpdate valida overlay.stayVisible, overlay.anchor y overlay.scale', () => {
+  it('sanitizeConfigUpdate valida overlay.stayVisible, overlay.anchor, overlay.scale y overlay.locked', () => {
     const updated = sanitizeConfigUpdate(
-      { overlay: { stayVisible: true, anchor: 'bottom-right', scale: 0.85 } },
+      { overlay: { stayVisible: true, anchor: 'bottom-right', scale: 0.85, locked: true } },
       DEFAULT_CONFIG
     );
     expect(updated.overlay.stayVisible).toBe(true);
     expect(updated.overlay.anchor).toBe('bottom-right');
     expect(updated.overlay.scale).toBe(0.85);
+    expect(updated.overlay.locked).toBe(true);
 
     const tooSmall = sanitizeConfigUpdate({ overlay: { scale: 0.5 } }, updated);
     expect(tooSmall.overlay.scale).toBe(0.7);
@@ -240,12 +241,14 @@ describe('S2-F5 — Atajos, game.cfg, visibilidad y payload mínimo del Overlay'
     expect(tooBig.overlay.scale).toBe(1.25);
 
     const invalid = sanitizeConfigUpdate(
-      { overlay: { anchor: 'invalid-corner' } },
+      { overlay: { anchor: 'invalid-corner', locked: 'yes' } },
       updated
     );
     expect(invalid.overlay.anchor).toBe('bottom-right');
+    expect(invalid.overlay.locked).toBe(true);
 
     const ov = buildOverlaySnapshot(makeSnapshot({ config: toPublicConfig(updated) }), true);
     expect(ov.scale).toBe(0.85);
+    expect(ov.locked).toBe(true);
   });
 });

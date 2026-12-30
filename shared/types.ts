@@ -195,6 +195,7 @@ export interface OverlayConfig {
   hotkey: string;
   opacity: number; // 0.6..1
   scale: number; // 0.7..1.25
+  locked: boolean;
   positions: Record<string, { x: number; y: number }>;
 }
 
@@ -301,6 +302,7 @@ export interface OverlaySnapshot {
   liveAllowed: boolean;
   opacity: number;
   scale: number;
+  locked: boolean;
   gameTimeSec: number;
   plan: {
     championName: string;

@@ -9,4 +9,8 @@ contextBridge.exposeInMainWorld('prioDesktop', {
   toggleOverlay: () => ipcRenderer.invoke('prio:overlay-toggle'),
   startOverlayPositioning: () => ipcRenderer.invoke('prio:overlay-position-start'),
   stopOverlayPositioning: () => ipcRenderer.invoke('prio:overlay-position-stop'),
+  setOverlayHover: (hovering: boolean) => ipcRenderer.invoke('prio:overlay-hover', Boolean(hovering)),
+  beginOverlayDrag: () => ipcRenderer.invoke('prio:overlay-drag-start'),
+  endOverlayDrag: () => ipcRenderer.invoke('prio:overlay-drag-end'),
+  setOverlayLocked: (locked: boolean) => ipcRenderer.invoke('prio:overlay-set-locked', Boolean(locked)),
 });

@@ -22,6 +22,11 @@ interface OverlaySnapshotBrief {
 export class OverlayController {
   private win: BrowserWindow | null = null;
   private isPositioning = false;
+  private isDragging = false;
+  private isHeaderHovered = false;
+  private dragTimer: ReturnType<typeof setInterval> | null = null;
+  private dragStartCursor = { x: 0, y: 0 };
+  private dragStartBounds = { x: 0, y: 0, width: 0, height: 0 };
   private registeredHotkey: string | null = null;
   private hotkeyError: string | null = null;
   private manualOverride: boolean | null = null;
@@ -37,6 +42,7 @@ export class OverlayController {
     hotkey: 'Alt+P',
     opacity: 0.92,
     scale: 0.88,
+    locked: false,
     positions: {},
   };
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -105,6 +111,103 @@ export class OverlayController {
     return { x: coords.x, y: coords.y, displayId: String(primary.id) };
   }
 
+  private clearDragTimer(): void {
+    if (this.dragTimer) {
+      clearInterval(this.dragTimer);
+      this.dragTimer = null;
+    }
+  }
+
+  private applyMousePassthrough(): void {
+    if (!this.win || this.win.isDestroyed()) return;
+    if (this.isPositioning || this.isDragging || (this.isHeaderHovered && !this.overlayConfig.locked)) {
+      this.win.setIgnoreMouseEvents(false);
+    } else if (this.overlayConfig.locked) {
+      this.win.setIgnoreMouseEvents(true);
+    } else {
+      this.win.setIgnoreMouseEvents(true, { forward: true });
+    }
+  }
+
+  public setHeaderHover(hovering: boolean): void {
+    this.isHeaderHovered = Boolean(hovering);
+    this.applyMousePassthrough();
+  }
+
+  public beginDrag(): void {
+    if (!this.win || this.win.isDestroyed() || this.overlayConfig.locked) return;
+    this.clearDragTimer();
+    this.isDragging = true;
+    this.dragStartCursor = screen.getCursorScreenPoint();
+    this.dragStartBounds = this.win.getBounds();
+    this.applyMousePassthrough();
+
+    this.dragTimer = setInterval(() => {
+      if (!this.win || this.win.isDestroyed() || !this.isDragging) {
+        this.clearDragTimer();
+        return;
+      }
+      const cur = screen.getCursorScreenPoint();
+      const nextX = Math.round(this.dragStartBounds.x + (cur.x - this.dragStartCursor.x));
+      const nextY = Math.round(this.dragStartBounds.y + (cur.y - this.dragStartCursor.y));
+      this.win.setBounds({
+        x: nextX,
+        y: nextY,
+        width: this.dragStartBounds.width,
+        height: this.dragStartBounds.height,
+      });
+    }, 16);
+  }
+
+  public async endDrag(): Promise<void> {
+    this.clearDragTimer();
+    if (!this.isDragging) return;
+    this.isDragging = false;
+
+    if (this.win && !this.win.isDestroyed()) {
+      const b = this.win.getBounds();
+      const display = screen.getDisplayMatching(b);
+      const nextPositions = {
+        ...(this.overlayConfig.positions || {}),
+        [String(display.id)]: { x: Math.round(b.x), y: Math.round(b.y) },
+      };
+      this.overlayConfig = {
+        ...this.overlayConfig,
+        anchor: 'custom',
+        positions: nextPositions,
+      };
+      try {
+        await fetch(`${PRIO_URL}/api/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ overlay: { anchor: 'custom', positions: nextPositions } }),
+        });
+      } catch {
+        // Guardar localmente aunque el servidor tarde
+      }
+    }
+
+    this.applyMousePassthrough();
+  }
+
+  public async setLocked(locked: boolean): Promise<void> {
+    const nextLocked = Boolean(locked);
+    this.overlayConfig = { ...this.overlayConfig, locked: nextLocked };
+    if (nextLocked && this.isDragging) {
+      await this.endDrag();
+    }
+    this.applyMousePassthrough();
+    try {
+      await fetch(`${PRIO_URL}/api/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ overlay: { locked: nextLocked } }),
+      });
+    } catch {
+      // Ignorar
+    }
+  }
+
   private createWindow(positioning: boolean): BrowserWindow {
     this.destroyWindow();
     const pos = this.resolvePosition();
@@ -136,26 +239,28 @@ export class OverlayController {
 
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    if (positioning) {
-      win.setIgnoreMouseEvents(false);
-    } else {
-      win.setIgnoreMouseEvents(true);
-    }
+    this.win = win;
+    this.applyMousePassthrough();
 
     win.on('closed', () => {
       if (this.win === win) {
+        this.clearDragTimer();
         this.win = null;
         this.isPositioning = false;
+        this.isDragging = false;
+        this.isHeaderHovered = false;
       }
     });
 
     const url = positioning ? `${PRIO_URL}/?view=overlay&positioning=1` : `${PRIO_URL}/?view=overlay`;
     void win.loadURL(url);
-    this.win = win;
     return win;
   }
 
   private destroyWindow(): void {
+    this.clearDragTimer();
+    this.isDragging = false;
+    this.isHeaderHovered = false;
     if (!this.win) return;
     const old = this.win;
     this.win = null;
@@ -219,7 +324,7 @@ export class OverlayController {
   }
 
   private applyVisibility(): void {
-    if (this.isPositioning) return;
+    if (this.isPositioning || this.isDragging) return;
 
     const shouldShow = computeOverlayVisibility({
       enabled: this.overlayConfig.enabled,
@@ -265,6 +370,7 @@ export class OverlayController {
         }
         this.win.setAlwaysOnTop(true, 'screen-saver', 1);
         this.win.moveTop();
+        this.applyMousePassthrough();
       }
     } else if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
       this.win.hide();
@@ -272,6 +378,9 @@ export class OverlayController {
   }
 
   public startPositioning(): { ok: boolean; message: string } {
+    if (this.overlayConfig.locked) {
+      this.overlayConfig = { ...this.overlayConfig, locked: false };
+    }
     const win = this.createWindow(true);
     win.once('ready-to-show', () => {
       if (!win.isDestroyed()) {

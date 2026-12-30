@@ -179,6 +179,26 @@ function registerIpcHandlers(): void {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     return overlayController?.stopPositioning() ?? { ok: true, message: 'Listo.' };
   });
+
+  ipcMain.handle('prio:overlay-hover', (event, hovering: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    overlayController?.setHeaderHover(Boolean(hovering));
+  });
+
+  ipcMain.handle('prio:overlay-drag-start', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    overlayController?.beginDrag();
+  });
+
+  ipcMain.handle('prio:overlay-drag-end', async (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    await overlayController?.endDrag();
+  });
+
+  ipcMain.handle('prio:overlay-set-locked', async (event, locked: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    await overlayController?.setLocked(Boolean(locked));
+  });
 }
 
 function showMainWindow(): void {

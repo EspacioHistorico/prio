@@ -202,6 +202,7 @@ export function buildOverlaySnapshot(
     liveAllowed: Boolean(liveAllowed),
     opacity: snapshot.config.overlay.opacity,
     scale: snapshot.config.overlay.scale ?? 0.88,
+    locked: Boolean(snapshot.config.overlay.locked),
     gameTimeSec: snapshot.liveGame?.gameTime ?? 0,
     plan,
     liveBackData,

@@ -41,6 +41,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   hotkey: 'Alt+P',
   opacity: 0.92,
   scale: 0.88,
+  locked: false,
   positions: {},
 };
 
@@ -191,6 +192,7 @@ export function loadConfig(): UserConfig {
               typeof parsed.overlay?.scale === 'number' && Number.isFinite(parsed.overlay.scale)
                 ? Math.round(Math.max(0.7, Math.min(1.25, parsed.overlay.scale)) * 100) / 100
                 : DEFAULT_OVERLAY_CONFIG.scale,
+            locked: Boolean(parsed.overlay?.locked),
             positions,
           };
         })(),
@@ -268,6 +270,7 @@ export function saveConfig(next: UserConfig): UserConfig {
           typeof next.overlay?.scale === 'number' && Number.isFinite(next.overlay.scale)
             ? Math.round(Math.max(0.7, Math.min(1.25, next.overlay.scale)) * 100) / 100
             : DEFAULT_OVERLAY_CONFIG.scale,
+        locked: Boolean(next.overlay?.locked),
         positions,
       };
     })(),
