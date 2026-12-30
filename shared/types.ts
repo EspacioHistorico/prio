@@ -212,6 +212,36 @@ export interface OverlayConfig {
   positions: Record<string, { x: number; y: number }>;
 }
 
+export interface ChampionComboGuide {
+  championKey: string;
+  championName: string;
+  identity: string;
+  comboLv3: string;
+  comboLv6: string;
+  comboTeamfight: string;
+  bronzeToPlatTip: string;
+}
+
+export type LiveCoachAlertKind =
+  | 'repeated_killer'
+  | 'enemy_item_spike'
+  | 'early_deaths'
+  | 'cs_drop'
+  | 'level6_spike'
+  | 'item_spike_ally'
+  | 'practice_mode';
+
+export interface LiveCoachAlert {
+  id: string;
+  kind: LiveCoachAlertKind;
+  severity: 'urgent' | 'warn' | 'tip';
+  title: string;
+  detail: string;
+  action: string;
+  championName?: string;
+  iconUrl?: string;
+}
+
 export interface TabEnemyCounter {
   championName: string;
   iconUrl: string;
@@ -221,6 +251,10 @@ export interface TabEnemyCounter {
   damageType: 'AD' | 'AP' | 'MIXED';
   counterTip: string;
   recommendedItem?: string;
+  signatureSpell?: string;
+  punishWindow?: string;
+  killedPlayerCount?: number;
+  completedItemsCount?: number;
 }
 
 export type BrainLevel = 'off' | 'context' | 'options';
@@ -323,6 +357,15 @@ export interface TabHudSnapshot {
     epicKnown?: boolean;
   };
   brain?: TacticalBrainSnapshot | null;
+  comboGuide?: ChampionComboGuide | null;
+  liveAlerts?: LiveCoachAlert[];
+  practiceCoach?: {
+    championName: string;
+    level: number;
+    stageLabel: string;
+    activeCombo: string;
+    bronzeToPlatTip: string;
+  } | null;
   macroPlan: {
     badge: string;
     phaseLabel: string;
@@ -1005,6 +1048,8 @@ export interface AppSnapshot {
   profile: PlayerProfile | null;
   loadout: LoadoutExecutionState | null;
   tacticalBrain?: TacticalBrainSnapshot | null;
+  liveCoachAlerts?: LiveCoachAlert[];
+  playerComboGuide?: ChampionComboGuide | null;
   overlayHint?: OverlayHint;
   historyRevision: number;
   lastUpdated: string;

@@ -14,6 +14,17 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Coach Reactivo v2 — **Fases A + B COMPLETAS** (Acoplamiento lateral Champ Select + Combos en vivo + 5 enemigos + Alertas reactivas)
+- **Ventana y UX (`desktop/src/main.ts`, `client/src/App.tsx`):** eliminada la fijación forzosa `alwaysOnTop` al entrar a Champ Select; Prio se acopla al borde izquierdo (`showInactive()`) dejando el cliente de LoL 100% libre y restaura su posición al salir. Cambio automático inmediato a **Draft** incluso al abrir Prio ya dentro de Champ Select / Herramienta de Práctica.
+- **Base local 100% gratuita (`shared/championCoaching.ts`):** 65+ campeones curados (incluidos **Fiddlesticks**, **Zed**, **Tryndamere**, **Blitzcrank**, **Yasuo**, **Yone**, **Ahri**, **Lux**, **Malphite**, etc.) + respaldo por arquetipo para los **173 campeones** (`comboLv3`, `comboLv6`, `comboTeamfight`, `bronzeToPlatTip`, `signatureSpell`, `howToAvoid`, `punishWindow`, `repeatedDeathAdvice`, `spikeItemHint`). **0 palabras prohibidas**.
+- **Motor reactivo (`server/src/engines/liveCoachReactiveEngine.ts`):** detecta en vivo **muertes repetidas contra el mismo campeón enemigo** (ej. *"Fiddlesticks te mató 2 veces"*), picos de ítem completado por rivales, muertes tempranas `< min 10`, ritmo de CS bajo (nunca para Support/Jungla), pico de nivel 6 y **guía de combos en Herramienta de Práctica**.
+- **UI actualizada (`TabHudView.tsx`, `LiveCoachView.tsx`, `DraftView.tsx`):**
+  - `TabHudView`: muestra los **5 enemigos completos** en la columna derecha (`y = 767px` en `1920×1080`, `313px` libres sobre el minimapa) con su habilidad clave, contrajugada y badge **`Te mató Nx`**; alerta urgente en la columna izquierda; combos en **Modo Práctica** y recordatorio de combo en Card 2.
+  - `LiveCoachView`: tarjetas de alertas reactivas (`URGENTE`/`ALERTA`/`COACH`), panel **"Combos y mecánicas"** destacando el tramo de nivel actual y los **5 enemigos** con contrajugadas reales.
+  - `DraftView`: tarjeta **"Combos clave"** (`Nv 3`, `Nv 6`, `Teamfight` + `Bronce → Platino`) bajo el orden de habilidades.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`178/178` tests pasando** (19 archivos, incluido `reactive-coach.test.ts`) · QA visual en navegador (0 errores de consola) · instalador **`Prio Setup 0.1.0.exe` (117.09 MB)** reconstruido y verificado con `verify-pack.mjs`.
+- **Siguiente:** diseñar **Fase C** (100% local y gratuita, sin API keys externas: mapa de calor acumulado de zonas de muerte `(x, y)` + Academia Bronce → Platino) con Claude Code.
+
 ## Sprint 3 — **COMPLETO (`S3-F0` a `S3-F7`)** · El Cerebro de Prio
 - **`S3-F7` (Cumplimiento Riot + QA visual + Instalador):**
   - `docs/RIOT_COMPLIANCE.md`: actualizadas Sección 1 (tiempos de reaparición redondeados a 5 s y `BRAIN_LIVE_LEVEL`), Sección 2 (`:2999` nuevos campos y eventos) y Sección 4 (preguntas #4, #5, #6 para el Developer Portal).

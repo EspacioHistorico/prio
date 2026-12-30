@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getChampionComboGuide } from '../../../shared/championCoaching';
 import type {
   ChampSelectState,
   DraftAnalysisResult,
@@ -410,6 +411,41 @@ export function DraftView({
             )}
 
             <SkillOrderMatrix championName={topPick.champName} />
+
+            {/* Combos clave en Champ Select / Práctica */}
+            {(() => {
+              const guide = getChampionComboGuide(topPick.championKey, {
+                name: topPick.champName,
+              });
+              return (
+                <div className="rounded-[2px] border border-[#1B2A3E] bg-[#0B121E]/90 p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                      Combos clave · {guide.championName}
+                    </p>
+                    <span className="text-[11px] text-[#8BA0B8]">{guide.identity}</span>
+                  </div>
+                  <div className="mt-2 grid gap-2 text-[12px] sm:grid-cols-3">
+                    <div className="rounded-[2px] border border-[#1B2A3E] bg-[#06090F] p-2">
+                      <span className="text-[10px] font-bold uppercase text-[#22D3EE]">Nv 3</span>
+                      <p className="mt-0.5 text-[#F0F6FC]">{guide.comboLv3}</p>
+                    </div>
+                    <div className="rounded-[2px] border border-[#1B2A3E] bg-[#06090F] p-2">
+                      <span className="text-[10px] font-bold uppercase text-[#E9B949]">Nv 6</span>
+                      <p className="mt-0.5 text-[#F0F6FC]">{guide.comboLv6}</p>
+                    </div>
+                    <div className="rounded-[2px] border border-[#1B2A3E] bg-[#06090F] p-2">
+                      <span className="text-[10px] font-bold uppercase text-[#34D399]">Teamfight</span>
+                      <p className="mt-0.5 text-[#F0F6FC]">{guide.comboTeamfight}</p>
+                    </div>
+                  </div>
+                  <p className="mt-2 border-l-2 border-[#E9B949] pl-2 text-[11.5px] text-[#D6E2F0]">
+                    <strong className="text-[#E9B949]">Bronce → Platino:</strong>{' '}
+                    {guide.bronzeToPlatTip}
+                  </p>
+                </div>
+              );
+            })()}
           </div>
         </div>
 

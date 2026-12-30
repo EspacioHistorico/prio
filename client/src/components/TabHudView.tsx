@@ -71,7 +71,15 @@ export function TabHudView() {
   const { scoreSummary, macroPlan, allySynergy, enemyCounters, personalBack } = data;
   const split = macroPlan.enemyDamageSplit;
   const tabScale = Math.max(0.8, Math.min(1.3, data.tabHudScale ?? 1.05));
-  const isWaiting = !personalBack && enemyCounters.threats.length === 0;
+  const isWaiting = !personalBack && enemyCounters.threats.length === 0 && !data.practiceCoach;
+  const urgentAlert = (data.liveAlerts || []).find((a) => a.severity === 'urgent') || null;
+  const activeComboLine = data.comboGuide
+    ? data.gameTimeSec < 360
+      ? data.comboGuide.comboLv3
+      : data.gameTimeSec < 960
+        ? data.comboGuide.comboLv6
+        : data.comboGuide.comboTeamfight
+    : null;
 
   return (
     <div className="pointer-events-none fixed inset-0 select-none overflow-hidden text-[#F0F6FC]">
@@ -194,6 +202,18 @@ export function TabHudView() {
                   </>
                 )}
               </>
+            ) : data.practiceCoach ? (
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                  Modo Práctica · {data.practiceCoach.championName} Nv {data.practiceCoach.level}
+                </p>
+                <p className="text-[14.5px] font-bold leading-snug text-[#F0F6FC]">
+                  {data.practiceCoach.stageLabel}: {data.practiceCoach.activeCombo}
+                </p>
+                <p className="text-[12px] leading-snug text-[#94ADC7]">
+                  {data.practiceCoach.bronzeToPlatTip}
+                </p>
+              </div>
             ) : (
               <>
                 <p className="text-[14px] font-bold leading-snug text-[#F0F6FC]">
@@ -217,6 +237,27 @@ export function TabHudView() {
             )}
           </div>
         </div>
+
+        {/* Alerta reactiva urgente (ej. muertes repetidas vs el mismo campeón) */}
+        {urgentAlert && (
+          <div className="overflow-hidden rounded-[2px] border border-[#FB7185] bg-[#1A0C14]/[0.96] p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.85)]">
+            <div className="flex items-center gap-2">
+              {urgentAlert.iconUrl && (
+                <img
+                  src={urgentAlert.iconUrl}
+                  alt={urgentAlert.championName || ''}
+                  className="h-7 w-7 shrink-0 rounded-[2px] border border-[#FB7185]/80 object-cover"
+                />
+              )}
+              <p className="text-[12.5px] font-bold leading-tight text-[#FB7185]">
+                ▲ {urgentAlert.title}
+              </p>
+            </div>
+            <p className="mt-1 text-[11.5px] leading-snug text-[#F0F6FC]">
+              {urgentAlert.detail}
+            </p>
+          </div>
+        )}
 
         {/* Tarjeta 2: Con quién jugar + Próximo back */}
         <div className="overflow-hidden rounded-[2px] border border-[#22D3EE]/35 bg-[#070C14]/[0.95] shadow-[0_10px_28px_rgba(0,0,0,0.8)]">
@@ -282,6 +323,14 @@ export function TabHudView() {
                 ))}
               </ul>
             )}
+            {activeComboLine && data.comboGuide && (
+              <div className="rounded-[2px] border-t border-[#1B2A3E] pt-1.5 text-[11.5px] leading-snug">
+                <span className="font-bold uppercase tracking-[0.06em] text-[#E9B949]">
+                  Combo {data.comboGuide.championName}:{' '}
+                </span>
+                <span className="text-[#D6E2F0]">{activeComboLine}</span>
+              </div>
+            )}
           </div>
 
           {personalBack && (
@@ -337,10 +386,10 @@ export function TabHudView() {
           <div className="flex items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#0B1422] px-3 py-1.5">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#FB7185]">
-                Rivales · Contramedidas
+                Rivales · Contramedidas ({enemyCounters.threats.length}/5)
               </p>
-              <p className="font-display text-[20px] font-bold leading-tight text-[#F0F6FC]">
-                Amenazas prioritarias
+              <p className="font-display text-[19px] font-bold leading-tight text-[#F0F6FC]">
+                Los 5 enemigos en vivo
               </p>
             </div>
             <div className="shrink-0 text-right text-[11px] font-bold tabular-nums leading-tight">
@@ -349,49 +398,79 @@ export function TabHudView() {
             </div>
           </div>
 
-          <div className="space-y-2 p-3">
+          <div className="space-y-1.5 p-2.5">
             {enemyCounters.threats.length > 0 ? (
-              enemyCounters.threats.slice(0, 2).map((t) => (
-                <div key={t.championName} className="rounded-[2px] border border-[#1B2A3E] bg-[#0D1624]/90 p-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <img
-                        src={t.iconUrl}
-                        alt={t.championName}
-                        className="h-8 w-8 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
-                      />
-                      <div className="min-w-0 leading-tight">
-                        <p className="truncate text-[13.5px] font-bold text-[#F0F6FC]">
-                          {t.championName}{' '}
-                          <span className="font-normal text-[#94ADC7] tabular-nums">{t.kda}</span>
-                        </p>
-                        <p className="text-[11px] font-bold">
-                          <span className={t.damageType === 'AP' ? 'text-[#38BDF8]' : t.damageType === 'AD' ? 'text-[#F97316]' : 'text-[#8BA0B8]'}>
-                            {t.damageType}
-                          </span>{' '}
-                          <span className="text-[#94ADC7]">· Nv {t.level}</span>
-                        </p>
+              enemyCounters.threats.slice(0, 5).map((t, idx) => {
+                const isTop = idx < 2;
+                const repeated = (t.killedPlayerCount ?? 0) >= 2;
+                return (
+                  <div
+                    key={t.championName}
+                    className={`rounded-[2px] border bg-[#0D1624]/92 ${
+                      repeated
+                        ? 'border-[#FB7185] bg-[#1A0D16]/95'
+                        : 'border-[#1B2A3E]'
+                    } ${isTop ? 'p-2' : 'px-2 py-1.5'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <img
+                          src={t.iconUrl}
+                          alt={t.championName}
+                          className={`${
+                            isTop ? 'h-7 w-7' : 'h-6 w-6'
+                          } shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover`}
+                        />
+                        <div className="min-w-0 leading-tight">
+                          <p className={`truncate ${isTop ? 'text-[13px]' : 'text-[12px]'} font-bold text-[#F0F6FC]`}>
+                            {t.championName}{' '}
+                            <span className="font-normal text-[#94ADC7] tabular-nums">{t.kda}</span>
+                            <span
+                              className={`ml-1.5 text-[10px] font-bold ${
+                                t.damageType === 'AP'
+                                  ? 'text-[#38BDF8]'
+                                  : t.damageType === 'AD'
+                                    ? 'text-[#F97316]'
+                                    : 'text-[#8BA0B8]'
+                              }`}
+                            >
+                              {t.damageType}
+                            </span>
+                          </p>
+                          {t.signatureSpell && (
+                            <p className="truncate text-[10.5px] font-semibold text-[#22D3EE]">
+                              {t.signatureSpell}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {repeated && (
+                          <span className="rounded-[2px] bg-[#FB7185] px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#050910]">
+                            Te mató {t.killedPlayerCount}x
+                          </span>
+                        )}
+                        <span className={`rounded-[2px] px-1.5 py-0.5 text-[9.5px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
+                          {t.threatLevel}
+                        </span>
                       </div>
                     </div>
-                    <span className={`shrink-0 rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
-                      {t.threatLevel}
-                    </span>
-                  </div>
 
-                  <p className="mt-1.5 text-[12.5px] leading-snug text-[#D6E2F0]">
-                    {t.counterTip}
-                  </p>
-                  {t.recommendedItem && (
-                    <p className="mt-1 text-[11.5px] font-bold text-[#E9B949]">
-                      Opción: {t.recommendedItem}
+                    <p className={`mt-1 ${isTop ? 'text-[11.5px]' : 'text-[11px]'} leading-snug text-[#D6E2F0]`}>
+                      {t.counterTip}
                     </p>
-                  )}
-                </div>
-              ))
+                    {isTop && t.recommendedItem && (
+                      <p className="mt-0.5 text-[10.5px] font-bold text-[#E9B949]">
+                        Opción: {t.recommendedItem}
+                      </p>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               <p className="text-[12.5px] leading-snug text-[#D6E2F0]">
                 {isWaiting
-                  ? 'Aquí verás cómo jugar contra las 2 mayores amenazas rivales y el rival más explotable en tiempo real.'
+                  ? 'Aquí verás cómo jugar contra los 5 rivales con su habilidad clave y contrajugada en tiempo real.'
                   : 'Sin amenazas registradas aún.'}
               </p>
             )}

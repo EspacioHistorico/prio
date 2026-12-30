@@ -313,9 +313,9 @@ export function applyDemoBrainCase(
         { time: 960, by: 'enemy', kind: 'earth', stolen: false },
       ];
       telemetry.kills = [
-        { time: 700, killerName: 'ShadowDiff', victimName: 'VientoSur', by: 'enemy' },
+        { time: 700, killerName: 'ShadowDiff', victimName: base.activePlayer.summonerName, by: 'enemy' },
         { time: 800, killerName: 'ShadowDiff', victimName: 'RuinaLAT', by: 'enemy' },
-        { time: 900, killerName: 'ShadowDiff', victimName: 'PowPow99', by: 'enemy' },
+        { time: 900, killerName: 'ShadowDiff', victimName: base.activePlayer.summonerName, by: 'enemy' },
         { time: 1000, killerName: 'ShadowDiff', victimName: 'LanternGod', by: 'enemy' },
       ];
       allyDragons = 0;

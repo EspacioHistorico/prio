@@ -35,7 +35,8 @@ let overlayController: OverlayController | null = null;
 let tabHudController: TabHudController | null = null;
 let isQuitting = false;
 let isMainPinned = false;
-let autoPinnedInChampSelect = false;
+let dockedInChampSelect = false;
+let preChampSelectBounds: Electron.Rectangle | null = null;
 let lastSurfacedSessionKey: string | null = null;
 let champSelectWatchTimer: ReturnType<typeof setInterval> | null = null;
 let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
@@ -211,23 +212,20 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('prio:main-pin-get', (event) => {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
-    return Boolean(isMainPinned || autoPinnedInChampSelect);
+    return Boolean(isMainPinned);
   });
 
   ipcMain.handle('prio:main-pin-set', (event, pinned: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     isMainPinned = Boolean(pinned);
-    if (!isMainPinned) {
-      autoPinnedInChampSelect = false;
-    }
     applyMainWindowPinState();
-    return Boolean(isMainPinned || autoPinnedInChampSelect);
+    return Boolean(isMainPinned);
   });
 }
 
 function applyMainWindowPinState(): void {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.setAlwaysOnTop(isMainPinned || autoPinnedInChampSelect, 'floating');
+  mainWindow.setAlwaysOnTop(isMainPinned, 'floating');
 }
 
 function startChampSelectWindowWatcher(): void {
@@ -249,26 +247,43 @@ function startChampSelectWindowWatcher(): void {
           const sessionKey = data.champSelect?.sessionKey || 'champ-select';
           if (autoFocus && sessionKey !== lastSurfacedSessionKey) {
             lastSurfacedSessionKey = sessionKey;
-            autoPinnedInChampSelect = true;
             if (!mainWindow || mainWindow.isDestroyed()) {
               createMainWindow();
-            } else {
-              if (mainWindow.isMinimized()) mainWindow.restore();
-              mainWindow.show();
+            } else if (mainWindow.isMinimized()) {
+              mainWindow.restore();
             }
-            applyMainWindowPinState();
-            mainWindow?.moveTop();
-          } else if (!autoFocus && autoPinnedInChampSelect) {
-            autoPinnedInChampSelect = false;
-            applyMainWindowPinState();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              if (!dockedInChampSelect) {
+                preChampSelectBounds = mainWindow.getBounds();
+              }
+              const workArea = screen.getPrimaryDisplay().workArea;
+              const dockWidth = Math.max(420, Math.min(460, Math.floor(workArea.width * 0.25)));
+              mainWindow.setBounds({
+                x: workArea.x + 8,
+                y: workArea.y + 16,
+                width: dockWidth,
+                height: Math.max(640, workArea.height - 32),
+              });
+              dockedInChampSelect = true;
+              applyMainWindowPinState();
+              mainWindow.showInactive();
+            }
           }
-        } else if (autoPinnedInChampSelect || lastSurfacedSessionKey !== null) {
-          const wasAuto = autoPinnedInChampSelect;
-          autoPinnedInChampSelect = false;
+        } else if (dockedInChampSelect || lastSurfacedSessionKey !== null) {
+          const wasDocked = dockedInChampSelect;
+          const prevBounds = preChampSelectBounds;
+          dockedInChampSelect = false;
+          preChampSelectBounds = null;
           lastSurfacedSessionKey = null;
           applyMainWindowPinState();
+
+          if (wasDocked && prevBounds && mainWindow && !mainWindow.isDestroyed()) {
+            const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+            mainWindow.setBounds(ensureOnScreen(prevBounds, workAreas));
+          }
+
           if (
-            wasAuto &&
+            wasDocked &&
             !isMainPinned &&
             (phase === 'GameStart' || phase === 'InProgress') &&
             mainWindow &&

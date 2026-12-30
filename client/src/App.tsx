@@ -70,22 +70,19 @@ export default function App() {
     setAutopsyError(null);
   }, [snapshot?.mode]);
 
-  // Cambio automático SOLO al cambiar de fase (respeta navegación manual)
+  // Cambio automático al entrar en una fase en vivo (también al abrir Prio ya en Champ Select / Práctica)
   useEffect(() => {
     if (!snapshot || snapshot.mode !== 'live') {
       prevPhaseRef.current = snapshot?.phase ?? null;
       return;
     }
-    if (prevPhaseRef.current === null) {
-      prevPhaseRef.current = snapshot.phase;
-      return;
-    }
-    if (prevPhaseRef.current !== snapshot.phase) {
+    if (prevPhaseRef.current === null || prevPhaseRef.current !== snapshot.phase) {
+      const wasInitial = prevPhaseRef.current === null;
       prevPhaseRef.current = snapshot.phase;
       if (snapshot.phase === 'ChampSelect') setActiveTab('draft');
       else if (snapshot.phase === 'GameStart') setActiveTab('plan');
       else if (snapshot.phase === 'InProgress') setActiveTab('live');
-      else if (snapshot.phase === 'EndOfGame') {
+      else if (!wasInitial && snapshot.phase === 'EndOfGame') {
         setSelectedGameId(null);
         setSelectedAutopsy(null);
         setActiveTab('autopsy');
@@ -317,6 +314,8 @@ export default function App() {
             liveGame={snapshot.liveGame}
             adaptiveBuild={snapshot.adaptiveBuild}
             brain={snapshot.tacticalBrain ?? null}
+            liveCoachAlerts={snapshot.liveCoachAlerts ?? []}
+            comboGuide={snapshot.playerComboGuide ?? null}
             mode={snapshot.mode}
             onAdjustGold={(payload) => void adjustSimulatedGold(payload)}
             onSelectBrainCase={(brainCase) => void selectDemoBrainCase(brainCase)}

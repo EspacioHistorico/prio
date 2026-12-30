@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { getChampionCounterplay } from '../../../shared/championCoaching';
 import type {
   AdaptiveBuildAdvice,
   AppMode,
+  ChampionComboGuide,
+  LiveCoachAlert,
   LiveGameState,
   TacticalBrainSnapshot,
 } from '../../../shared/types';
@@ -11,6 +14,8 @@ interface LiveCoachViewProps {
   liveGame: LiveGameState | null;
   adaptiveBuild: AdaptiveBuildAdvice | null;
   brain?: TacticalBrainSnapshot | null;
+  liveCoachAlerts?: LiveCoachAlert[];
+  comboGuide?: ChampionComboGuide | null;
   mode: AppMode;
   onAdjustGold: (payload: { delta?: number; gold?: number }) => void;
   onSelectBrainCase?: (brainCase: string) => void;
@@ -36,6 +41,8 @@ export function LiveCoachView({
   liveGame,
   adaptiveBuild,
   brain,
+  liveCoachAlerts = [],
+  comboGuide = null,
   mode,
   onAdjustGold,
   onSelectBrainCase,
@@ -71,7 +78,6 @@ export function LiveCoachView({
   } = adaptiveBuild;
 
   const topThreat = enemyThreats[0];
-  const otherThreats = enemyThreats.slice(1);
   const options = nextBack.options || [];
   const activeOption =
     options.find((o) => o.id === selectedOptionId) || options[0] || null;
@@ -298,6 +304,60 @@ export function LiveCoachView({
         </section>
       )}
 
+      {/* Alertas reactivas en tiempo real (muertes repetidas, picos de ítem, CS, práctica) */}
+      {liveCoachAlerts.length > 0 && (
+        <section aria-label="Alertas reactivas del coach" className="grid gap-2.5 md:grid-cols-2">
+          {liveCoachAlerts.map((alert) => {
+            const borderCls =
+              alert.severity === 'urgent'
+                ? 'border-l-[#FB7185] bg-[#1A0D16]/90'
+                : alert.severity === 'warn'
+                  ? 'border-l-[#E9B949] bg-[#15120A]/90'
+                  : 'border-l-[#22D3EE] bg-[#0B1522]/90';
+            const titleCls =
+              alert.severity === 'urgent'
+                ? 'text-[#FB7185]'
+                : alert.severity === 'warn'
+                  ? 'text-[#E9B949]'
+                  : 'text-[#22D3EE]';
+            const badge =
+              alert.severity === 'urgent' ? '▲ URGENTE' : alert.severity === 'warn' ? '◆ ALERTA' : '★ COACH';
+            return (
+              <div
+                key={alert.id}
+                className={`hex-panel rounded-[2px] border-l-2 p-3 ${borderCls}`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {alert.iconUrl && (
+                    <img
+                      src={alert.iconUrl}
+                      alt={alert.championName || ''}
+                      className="h-9 w-9 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`text-[10px] font-bold uppercase tracking-[0.08em] ${titleCls}`}>
+                        {badge}
+                      </span>
+                      <span className="text-[13.5px] font-bold text-[#F0F6FC]">
+                        {alert.title}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[12px] leading-snug text-[#D6E2F0]">
+                      {alert.detail}
+                    </p>
+                    <p className="mt-1 text-[11.5px] font-semibold text-[#94ADC7]">
+                      Ajuste: <span className="text-[#F0F6FC]">{alert.action}</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       {/* Oro gigante + Daño enemigo AD/AP + Mayor amenaza */}
       <div className="space-y-4">
         <div className="hex-panel flex flex-wrap items-end justify-between gap-4 rounded-[2px] p-4">
@@ -437,59 +497,119 @@ export function LiveCoachView({
 
           <div>
             <h3 className="mb-2 border-b border-[#1B2A3E] pb-2 text-[15px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
-              Resto del equipo enemigo
+              Los 5 enemigos · Contrajugadas ({enemyThreats.length}/5)
             </h3>
             <ul className="space-y-2">
-              {otherThreats.map((t) => (
-                <li
-                  key={t.championName}
-                  className="hex-panel flex flex-wrap items-center justify-between gap-3 rounded-[2px] p-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={t.iconUrl}
-                      alt={t.championName}
-                      className="h-9 w-9 rounded-[2px] border border-[#1B2A3E] object-cover"
-                    />
-                    <div>
-                      <div className="flex items-center gap-2 tabular-nums">
-                        <span className="text-[15px] font-bold text-[#F0F6FC]">
-                          {t.championName}
-                        </span>
-                        <span className="text-[13px] text-[#94ADC7]">{t.kda}</span>
-                        <span
-                          className={`text-[12px] font-bold ${
-                            t.damageType === 'AP'
-                              ? 'text-[#38BDF8]'
-                              : t.damageType === 'AD'
-                                ? 'text-[#F97316]'
-                                : 'text-[#8BA0B8]'
-                          }`}
-                        >
-                          {t.damageType}
-                        </span>
+              {enemyThreats.map((t) => {
+                const cp = getChampionCounterplay(t.championName, {
+                  name: t.championName,
+                  damageType: t.damageType,
+                });
+                return (
+                  <li
+                    key={t.championName}
+                    className="hex-panel rounded-[2px] p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={t.iconUrl}
+                          alt={t.championName}
+                          className="h-9 w-9 rounded-[2px] border border-[#1B2A3E] object-cover"
+                        />
+                        <div>
+                          <div className="flex items-center gap-2 tabular-nums">
+                            <span className="text-[15px] font-bold text-[#F0F6FC]">
+                              {t.championName}
+                            </span>
+                            <span className="text-[13px] text-[#94ADC7]">{t.kda}</span>
+                            <span
+                              className={`text-[12px] font-bold ${
+                                t.damageType === 'AP'
+                                  ? 'text-[#38BDF8]'
+                                  : t.damageType === 'AD'
+                                    ? 'text-[#F97316]'
+                                    : 'text-[#8BA0B8]'
+                              }`}
+                            >
+                              {t.damageType}
+                            </span>
+                          </div>
+                          <p className="text-[11.5px] font-semibold text-[#22D3EE]">
+                            {cp.signatureSpell}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-[12px] text-[#8BA0B8]">{t.reason}</p>
+                      <div className="flex items-center gap-1">
+                        {t.keyItems.map((it, idx) => (
+                          <img
+                            key={`${it.itemId}-${idx}`}
+                            src={it.iconUrl}
+                            alt={it.name}
+                            title={it.name}
+                            className="h-7 w-7 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {t.keyItems.map((it, idx) => (
-                      <img
-                        key={`${it.itemId}-${idx}`}
-                        src={it.iconUrl}
-                        alt={it.name}
-                        title={it.name}
-                        className="h-7 w-7 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
-                      />
-                    ))}
-                  </div>
-                </li>
-              ))}
+                    <p className="mt-1.5 text-[12px] leading-snug text-[#D6E2F0]">
+                      {cp.howToAvoid}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
 
         <section className="space-y-4 lg:col-span-5" aria-label="Ruta de ítems y misión">
+          {comboGuide && (
+            <div className="hex-panel rounded-[2px] border-t-2 border-t-[#22D3EE] p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+                  Combos y mecánicas · {comboGuide.championName}
+                </h3>
+                <span className="text-[11px] font-semibold text-[#8BA0B8]">
+                  Nv {liveGame.activePlayer.level}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[12px] text-[#94ADC7]">{comboGuide.identity}</p>
+              <div className="mt-2.5 space-y-1.5 text-[12.5px]">
+                <div
+                  className={`rounded-[2px] border px-2.5 py-1.5 ${
+                    liveGame.activePlayer.level <= 5
+                      ? 'border-[#22D3EE]/70 bg-[#22D3EE]/10 text-[#F0F6FC]'
+                      : 'border-[#1B2A3E] text-[#94ADC7]'
+                  }`}
+                >
+                  <strong className="text-[#22D3EE]">Nv 3:</strong> {comboGuide.comboLv3}
+                </div>
+                <div
+                  className={`rounded-[2px] border px-2.5 py-1.5 ${
+                    liveGame.activePlayer.level >= 6 && liveGame.activePlayer.level <= 10
+                      ? 'border-[#E9B949]/70 bg-[#E9B949]/10 text-[#F0F6FC]'
+                      : 'border-[#1B2A3E] text-[#94ADC7]'
+                  }`}
+                >
+                  <strong className="text-[#E9B949]">Nv 6 All-In:</strong> {comboGuide.comboLv6}
+                </div>
+                <div
+                  className={`rounded-[2px] border px-2.5 py-1.5 ${
+                    liveGame.activePlayer.level >= 11
+                      ? 'border-[#34D399]/70 bg-[#34D399]/10 text-[#F0F6FC]'
+                      : 'border-[#1B2A3E] text-[#94ADC7]'
+                  }`}
+                >
+                  <strong className="text-[#34D399]">Teamfight:</strong> {comboGuide.comboTeamfight}
+                </div>
+              </div>
+              <p className="mt-2.5 border-l-2 border-[#E9B949] pl-2.5 text-[12px] text-[#D6E2F0]">
+                <strong className="text-[#E9B949]">Bronce → Platino:</strong>{' '}
+                {comboGuide.bronzeToPlatTip}
+              </p>
+            </div>
+          )}
+
           <div className="hex-panel rounded-[2px] border-t-2 border-t-[#34D399] p-4">
             <h3 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#34D399]">
               Tu misión en vivo

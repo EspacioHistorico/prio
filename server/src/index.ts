@@ -43,6 +43,7 @@ import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
 import { buildTabHudSnapshot } from './engines/tabStrategyEngine.js';
+import { evaluateReactiveLiveCoach } from './engines/liveCoachReactiveEngine.js';
 import { createBrainMemory, evaluateBrain } from './engines/tacticalBrainEngine.js';
 import {
   isAllowedWsUpgrade,
@@ -213,6 +214,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
               createBrainMemory()
             ).snapshot;
 
+      const simReactive = evaluateReactiveLiveCoach(simLive, simCs.playerRole);
+
       return {
         mode,
         simulatorScenario,
@@ -238,6 +241,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           personalStats: simDraftStats,
         }),
         tacticalBrain: simBrain,
+        liveCoachAlerts: simReactive.alerts,
+        playerComboGuide: simReactive.comboGuide,
         autopsy: simAutopsy,
         activeMission,
         profile: historyService.getProfile('simulator', config),
@@ -285,6 +290,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         })
       : null;
 
+    const liveReactive = liveGame ? evaluateReactiveLiveCoach(liveGame, effectiveRole) : null;
+
     return {
       mode,
       simulatorScenario,
@@ -297,6 +304,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       liveGame,
       adaptiveBuild,
       tacticalBrain: brainRuntime.current(),
+      liveCoachAlerts: liveReactive?.alerts ?? [],
+      playerComboGuide: liveReactive?.comboGuide ?? null,
       autopsy: cachedLiveAutopsy,
       activeMission,
       profile: historyService.getProfile('live', config),

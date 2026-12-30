@@ -1,12 +1,16 @@
+import { getChampionCounterplay } from '../../../shared/championCoaching.js';
 import { OVERLAY_LIVE_ALLOWED } from '../../../shared/overlayPolicy.js';
 import type {
   AppSnapshot,
+  Role,
   TabEnemyCounter,
   TabHudMode,
   TabHudSnapshot,
 } from '../../../shared/types.js';
+import { mapPosition } from '../connectors/lcu.js';
 import { getChampionIconUrl, getItemById } from '../ddragon.js';
 import { resolveChampion } from './championMeta.js';
+import { evaluateReactiveLiveCoach } from './liveCoachReactiveEngine.js';
 import { buildOverlaySnapshot } from './overlayBuilder.js';
 import { computePowerDiff, selectWinCondition } from './winCondition.js';
 
@@ -36,6 +40,9 @@ function buildNeutralTabHudSnapshot(
       epicKnown: false,
     },
     brain: null,
+    comboGuide: null,
+    liveAlerts: [],
+    practiceCoach: null,
     macroPlan: {
       badge: hudMode === 'soloq' ? 'SOLO Q · EN ESPERA' : 'EN ESPERA',
       phaseLabel: 'Sin datos en vivo',
@@ -190,6 +197,10 @@ export function buildTabHudSnapshot(
   );
 
   const playerMeta = resolveChampion(live.activePlayer.championName, { warn: false });
+  const playerLiveObj = live.allies.find((a) => a.isActivePlayer);
+  const effectiveRole: Role =
+    mapPosition(playerLiveObj?.position) ?? snapshot.config.primaryRole ?? 'MIDDLE';
+  const reactive = evaluateReactiveLiveCoach(live, effectiveRole);
 
   let badge = 'PAREJO · BUSCAR VENTAJA';
   let headline = 'Tempo de oleadas y llegada temprana a visión de objetivos como prioridad.';
@@ -444,8 +455,8 @@ export function buildTabHudSnapshot(
     }
   }
 
-  // Enemy Counters
-  const threats: TabEnemyCounter[] = ab.enemyThreats.slice(0, 3).map((t) => {
+  // Enemy Counters — mostrar los 5 enemigos completos con contrajugadas específicas por campeón
+  const threats: TabEnemyCounter[] = ab.enemyThreats.slice(0, 5).map((t) => {
     const tMeta = resolveChampion(t.championName, { warn: false });
     const built = buildEnemyCounterTip(
       tMeta?.tags || [],
@@ -455,6 +466,19 @@ export function buildTabHudSnapshot(
       t.kda,
       playerMeta
     );
+    const cp = getChampionCounterplay(tMeta?.id || t.championName, {
+      name: tMeta?.name || t.championName,
+      archetype: tMeta?.archetype,
+      tags: tMeta?.tags,
+      damageType: t.damageType,
+      keyThreatSpell: tMeta?.keyThreatSpell,
+      tradeTip: tMeta?.tradeTip,
+    });
+    const enemyPlayer = live.enemies.find((e) => e.championName === t.championName);
+    const killedPlayerCount = reactive.killerCounts.get(t.championName) ?? 0;
+    const completedItemsCount = enemyPlayer
+      ? enemyPlayer.items.filter((it) => it.cost >= 2500).length
+      : 0;
     return {
       championName: t.championName,
       iconUrl: t.iconUrl,
@@ -462,8 +486,12 @@ export function buildTabHudSnapshot(
       level: t.level,
       threatLevel: t.threatLevel,
       damageType: t.damageType,
-      counterTip: built.tip,
+      counterTip: killedPlayerCount >= 2 ? cp.repeatedDeathAdvice : cp.howToAvoid,
       recommendedItem: built.recommendedItem,
+      signatureSpell: cp.signatureSpell,
+      punishWindow: cp.punishWindow,
+      killedPlayerCount,
+      completedItemsCount,
     };
   });
 
@@ -582,6 +610,9 @@ export function buildTabHudSnapshot(
       epicKnown: live.telemetry?.epicFeed === 'seen',
     },
     brain,
+    comboGuide: reactive.comboGuide,
+    liveAlerts: reactive.alerts,
+    practiceCoach: reactive.practiceCoach,
     macroPlan: {
       badge,
       phaseLabel,
