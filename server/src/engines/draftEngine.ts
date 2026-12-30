@@ -255,72 +255,90 @@ export function analyzeDraft(
     }
   }
 
+  const buildRecommendation = (
+    rawMeta: ChampionMeta,
+    inUserPool: boolean
+  ): DraftRecommendation => {
+    const roleStat = roleStatsById.get(rawMeta.key) || null;
+    const personal = getPersonalStat(rawMeta.key);
+    const personalBonus = computePersonalBonus(personal);
+
+    const { meta, variantId } = selectChampionVariant(rawMeta, playerRole, {
+      manualVariantId: manualVariants?.[rawMeta.key],
+      gamesInRole: roleStat?.games,
+      magicShare: roleStat?.magicShare,
+    });
+
+    const scored = scoreCandidate(
+      meta,
+      inUserPool,
+      playerRole,
+      compAnalysis,
+      enemyMetas,
+      personalBonus,
+      personal,
+      config.zenMode
+    );
+
+    const variants = (rawMeta.variants || []).map((v) => ({
+      id: v.id,
+      label: v.label,
+      runePage: {
+        ...v.runes,
+        name: `Prio - ${rawMeta.name} (${v.label})`,
+      },
+    }));
+    const activeVariant = variantId ? variants.find((v) => v.id === variantId) : undefined;
+    const runePage = activeVariant
+      ? activeVariant.runePage
+      : {
+          ...meta.defaultRunes,
+          name: `Prio - ${rawMeta.name}`,
+        };
+
+    return {
+      champId: rawMeta.key,
+      champName: rawMeta.name,
+      championKey: rawMeta.id,
+      splashUrl: getChampionSplashUrl(rawMeta.id),
+      coverage: rawMeta.coverage || 'curated',
+      score: scored.score,
+      inUserPool,
+      laneFit: meta.roles.includes(playerRole) ? `${playerRole} principal` : `${meta.roles[0]} flex`,
+      teamNeedFilled: scored.teamNeedFilled,
+      rationale: scored.rationale,
+      winConditionTag: scored.winConditionTag,
+      runePage,
+      iconUrl: getChampionIconUrl(rawMeta.id),
+      personal,
+      personalBonus,
+      variantId,
+      variants,
+    };
+  };
+
   const recommendations: DraftRecommendation[] = candidates
-    .map(({ meta: rawMeta, inUserPool }) => {
-      const roleStat = roleStatsById.get(rawMeta.key) || null;
-      const personal = getPersonalStat(rawMeta.key);
-      const personalBonus = computePersonalBonus(personal);
-
-      const { meta, variantId } = selectChampionVariant(rawMeta, playerRole, {
-        manualVariantId: manualVariants?.[rawMeta.key],
-        gamesInRole: roleStat?.games,
-        magicShare: roleStat?.magicShare,
-      });
-
-      const scored = scoreCandidate(
-        meta,
-        inUserPool,
-        playerRole,
-        compAnalysis,
-        enemyMetas,
-        personalBonus,
-        personal,
-        config.zenMode
-      );
-
-      const variants = (rawMeta.variants || []).map((v) => ({
-        id: v.id,
-        label: v.label,
-        runePage: {
-          ...v.runes,
-          name: `Prio - ${rawMeta.name} (${v.label})`,
-        },
-      }));
-      const activeVariant = variantId ? variants.find((v) => v.id === variantId) : undefined;
-      const runePage = activeVariant
-        ? activeVariant.runePage
-        : {
-            ...meta.defaultRunes,
-            name: `Prio - ${rawMeta.name}`,
-          };
-
-      return {
-        champId: rawMeta.key,
-        champName: rawMeta.name,
-        championKey: rawMeta.id,
-        splashUrl: getChampionSplashUrl(rawMeta.id),
-        coverage: rawMeta.coverage || 'curated',
-        score: scored.score,
-        inUserPool,
-        laneFit: meta.roles.includes(playerRole) ? `${playerRole} principal` : `${meta.roles[0]} flex`,
-        teamNeedFilled: scored.teamNeedFilled,
-        rationale: scored.rationale,
-        winConditionTag: scored.winConditionTag,
-        runePage,
-        iconUrl: getChampionIconUrl(rawMeta.id),
-        personal,
-        personalBonus,
-        variantId,
-        variants,
-      };
-    })
+    .map(({ meta, inUserPool }) => buildRecommendation(meta, inUserPool))
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
-  const summary =
-    recommendations.length > 0
+  let lockedPick: DraftRecommendation | null = null;
+  if (champSelect.playerLock?.locked && champSelect.playerLock.championId > 0) {
+    const lockedMeta = resolveChampion(champSelect.playerLock.championId, { warn: false });
+    if (lockedMeta) {
+      const inPool = config.championPool.some((ref) => {
+        const resolvedPool = resolveChampion(ref, { warn: false });
+        return resolvedPool?.key === lockedMeta.key;
+      });
+      lockedPick = buildRecommendation(lockedMeta, inPool);
+    }
+  }
+
+  const summary = lockedPick
+    ? `Campeón fijado: ${lockedPick.champName} (encaje ${lockedPick.score}/100) — listo para preparar runas.`
+    : recommendations.length > 0
       ? `Sugerencia #1: ${recommendations[0].champName} (encaje ${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
       : 'Esperando selecciones en Champ Select para sugerir tu mejor pick.';
 
-  return { compAnalysis, recommendations, summary };
+  return { compAnalysis, recommendations, lockedPick, summary };
 }

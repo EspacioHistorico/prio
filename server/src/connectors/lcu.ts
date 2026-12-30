@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import type {
   RankedQueueInfo,
   Role,
   RunePagePayload,
+  UserConfig,
 } from '../../../shared/types.js';
 import { getChampionByNumericKey, getChampionIconUrl } from '../ddragon.js';
 import { resolveChampion } from '../engines/championMeta.js';
@@ -26,15 +28,48 @@ import {
 } from '../engines/timelineEngine.js';
 import { canonicalGameId } from '../store/matchStore.js';
 
-interface LcuCredentials {
+export interface LcuCredentials {
   port: number;
   password: string;
   protocol: string;
 }
 
-const localHttpsAgent = new https.Agent({ rejectUnauthorized: false });
+export const localHttpsAgent = new https.Agent({ rejectUnauthorized: false });
 
-function readLockfile(lolInstallPath: string): LcuCredentials | null {
+export function sanitizeLcuText(text: string, password?: string): string {
+  let out = String(text || '');
+  if (password && password.length > 0) {
+    out = out.split(password).join('[redacted]');
+    const basicToken = Buffer.from(`riot:${password}`).toString('base64');
+    out = out.split(basicToken).join('[redacted]');
+  }
+  out = out.replace(/Basic\s+[A-Za-z0-9+/=]+/gi, 'Basic [redacted]');
+  return out;
+}
+
+const KNOWN_CLIENT_PHASES = new Set<ClientPhase>([
+  'Disconnected',
+  'None',
+  'Lobby',
+  'Matchmaking',
+  'ReadyCheck',
+  'ChampSelect',
+  'GameStart',
+  'InProgress',
+  'Reconnect',
+  'WaitingForStats',
+  'PreEndOfGame',
+  'EndOfGame',
+  'TerminatedInError',
+]);
+
+export function normalizeClientPhase(raw: unknown): ClientPhase {
+  if (typeof raw !== 'string') return 'None';
+  const trimmed = raw.trim() as ClientPhase;
+  return KNOWN_CLIENT_PHASES.has(trimmed) ? trimmed : 'None';
+}
+
+export function readLockfile(lolInstallPath: string): LcuCredentials | null {
   try {
     const lockPath = path.join(lolInstallPath, 'lockfile');
     if (!fs.existsSync(lockPath)) return null;
@@ -85,7 +120,7 @@ export function lcuRequest<T = unknown>(
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           if ((res.statusCode ?? 500) >= 400) {
-            reject(new Error(`LCU ${res.statusCode}: ${text.slice(0, 140)}`));
+            reject(new Error(sanitizeLcuText(`LCU ${res.statusCode}: ${text.slice(0, 140)}`, creds.password)));
             return;
           }
           if (!text) {
@@ -100,7 +135,9 @@ export function lcuRequest<T = unknown>(
         });
       }
     );
-    req.on('error', reject);
+    req.on('error', (err) => {
+      reject(new Error(sanitizeLcuText(err instanceof Error ? err.message : String(err), creds.password)));
+    });
     req.on('timeout', () => {
       req.destroy(new Error('LCU timeout'));
     });
@@ -140,18 +177,37 @@ export interface LcuPollResult {
   error?: string;
 }
 
+export interface RawChampSelectAction {
+  actorCellId?: number;
+  championId?: number;
+  type?: string;
+  completed?: boolean;
+}
+
 export interface RawChampSelectSession {
+  gameId?: number;
   localPlayerCellId: number;
-  myTeam: { cellId: number; championId: number; championPickIntent: number; assignedPosition?: string }[];
+  myTeam: {
+    cellId: number;
+    championId: number;
+    championPickIntent: number;
+    assignedPosition?: string;
+    spell1Id?: number;
+    spell2Id?: number;
+  }[];
   theirTeam: { cellId: number; championId: number; assignedPosition?: string }[];
+  actions?: RawChampSelectAction[][];
   bans?: { myTeamBans?: number[]; theirTeamBans?: number[] };
   timer?: { phase?: string; adjustedTimeLeftInPhase?: number };
 }
 
-export function normalizeChampSelectSession(
+export function normalizeChampSelect(
   session: RawChampSelectSession,
-  primaryRole: Role = 'MIDDLE'
+  configOrRole: Pick<UserConfig, 'primaryRole'> | Role = 'MIDDLE',
+  opts?: { fallbackSessionKey?: string; nowMs?: number }
 ): ChampSelectState {
+  const primaryRole: Role =
+    typeof configOrRole === 'string' ? configOrRole : configOrRole.primaryRole;
   const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId);
   const playerRole = mapPosition(me?.assignedPosition) ?? primaryRole;
   const allies = session.myTeam.map((m) => {
@@ -177,19 +233,67 @@ export function normalizeChampSelectSession(
     .map(championNameFromId)
     .filter(Boolean);
 
+  const sessionKey =
+    typeof session.gameId === 'number' && session.gameId > 0
+      ? String(session.gameId)
+      : opts?.fallbackSessionKey || crypto.randomUUID();
+
+  const playerSpells =
+    me &&
+    typeof me.spell1Id === 'number' &&
+    typeof me.spell2Id === 'number' &&
+    (me.spell1Id > 0 || me.spell2Id > 0)
+      ? { d: me.spell1Id, f: me.spell2Id }
+      : null;
+
+  const flatActions = Array.isArray(session.actions) ? session.actions.flat() : [];
+  const completedPick = flatActions.find(
+    (act) =>
+      act &&
+      act.actorCellId === session.localPlayerCellId &&
+      act.type === 'pick' &&
+      act.completed === true &&
+      typeof act.championId === 'number' &&
+      act.championId > 0
+  );
+
+  const playerLock = completedPick
+    ? {
+        championId: me?.championId && me.championId > 0 ? me.championId : completedPick.championId!,
+        locked: true,
+      }
+    : {
+        championId: me?.championId || me?.championPickIntent || 0,
+        locked: false,
+      };
+
+  const timerEndsAt =
+    typeof session.timer?.adjustedTimeLeftInPhase === 'number' &&
+    session.timer.adjustedTimeLeftInPhase > 0
+      ? (opts?.nowMs ?? Date.now()) + Math.round(session.timer.adjustedTimeLeftInPhase)
+      : undefined;
+
   return {
     phase: session.timer?.phase || 'PLANNING',
     playerRole,
     allies,
     enemies,
     bans: allBans,
-    timerRemainingSec: session.timer?.adjustedTimeLeftInPhase
-      ? Math.max(0, Math.round(session.timer.adjustedTimeLeftInPhase / 1000))
-      : undefined,
+    sessionKey,
+    ...(timerEndsAt !== undefined ? { timerEndsAt } : {}),
+    playerSpells,
+    playerLock,
   };
 }
 
-interface RawSummoner {
+export function normalizeChampSelectSession(
+  session: RawChampSelectSession,
+  primaryRole: Role = 'MIDDLE'
+): ChampSelectState {
+  return normalizeChampSelect(session, primaryRole);
+}
+
+export interface RawSummoner {
   gameName?: string;
   tagLine?: string;
   displayName?: string;
@@ -259,7 +363,7 @@ let cachedMastery: string[] | undefined;
 
 export async function pollLcu(
   lolInstallPath: string,
-  options?: { forceRefreshSlow?: boolean; primaryRole?: Role }
+  options?: { forceRefreshSlow?: boolean; primaryRole?: Role; fallbackSessionKey?: string }
 ): Promise<LcuPollResult> {
   const creds = readLockfile(lolInstallPath);
   if (!creds) {
@@ -270,7 +374,7 @@ export async function pollLcu(
 
   try {
     const rawPhase = await lcuRequest<string>(creds, 'GET', '/lol-gameflow/v1/gameflow-phase');
-    const phase = (rawPhase || 'None') as ClientPhase;
+    const phase = normalizeClientPhase(rawPhase);
 
     let puuid: string | undefined;
     let summonerId: number | undefined;
@@ -335,7 +439,9 @@ export async function pollLcu(
           'GET',
           '/lol-champ-select/v1/session'
         );
-        champSelect = normalizeChampSelectSession(session, options?.primaryRole ?? 'MIDDLE');
+        champSelect = normalizeChampSelect(session, options?.primaryRole ?? 'MIDDLE', {
+          fallbackSessionKey: options?.fallbackSessionKey,
+        });
       } catch {
         // Sesión transitoria
       }
@@ -355,11 +461,12 @@ export async function pollLcu(
       champSelect,
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'No se pudo conectar al cliente de LoL';
     return {
       connected: false,
       phase: 'Disconnected',
       champSelect: null,
-      error: err instanceof Error ? err.message : 'No se pudo conectar al cliente de LoL',
+      error: sanitizeLcuText(rawMsg, creds.password),
     };
   }
 }

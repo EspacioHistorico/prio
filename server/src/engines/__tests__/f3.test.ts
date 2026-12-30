@@ -31,6 +31,9 @@ const BASE_CS: ChampSelectState = {
   phase: 'FINALIZATION',
   playerRole: 'MIDDLE',
   bans: [],
+  sessionKey: 'test-session-f3',
+  playerSpells: { d: 14, f: 4 },
+  playerLock: { championId: 0, locked: false },
   allies: [
     { championId: 157, championName: 'Yasuo', role: 'TOP' },
     { championId: 234, championName: 'Viego', role: 'JUNGLE' },

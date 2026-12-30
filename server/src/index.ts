@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import type {
   AppMode,
   AppSnapshot,
   ClientPhase,
+  LcuTransport,
   MissionCard,
   Role,
   RunePagePayload,
@@ -16,14 +18,28 @@ import type {
   UserConfig,
 } from '../../shared/types.js';
 import { loadConfig, saveConfig } from './config.js';
-import { importRunePageToLcu, pollLcu } from './connectors/lcu.js';
+import {
+  importRunePageToLcu,
+  normalizeChampSelect,
+  normalizeClientPhase,
+  pollLcu,
+  sanitizeLcuText,
+  type RawSummoner,
+} from './connectors/lcu.js';
+import { LcuSocket, type ChampSelectEventPayload } from './connectors/lcuSocket.js';
 import { pollLiveClient } from './connectors/liveClient.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
-import { updateLiveSessionCache } from './state/sessionState.js';
+import {
+  applyChampSelectDelete,
+  createBroadcastCoalescer,
+  getLiveClientPollIntervalMs,
+  updateLiveSessionCache,
+  type LiveSessionCache,
+} from './state/sessionState.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -50,6 +66,7 @@ let simulatorScenario: SimulatorScenario = 'live_in_game';
 let simulatedGold = 1350;
 let livePhase: ClientPhase = 'Disconnected';
 let lcuConnected = false;
+let lcuTransport: LcuTransport = 'offline';
 let liveClientConnected = false;
 let summonerDisplay: string | undefined;
 let summonerLevel: number | undefined;
@@ -59,12 +76,22 @@ let lastError: string | undefined;
 let toastCounter = 1;
 let lastToast: AppSnapshot['lastToast'] = undefined;
 let lastBroadcastDigest = '';
-let isPolling = false;
+let isLcuPolling = false;
+let isLiveClientPolling = false;
+let lcuRestTimer: ReturnType<typeof setTimeout> | null = null;
+let liveClientTimer: ReturnType<typeof setTimeout> | null = null;
+let lastLiveClientIntervalMs: number | null | undefined = undefined;
 let retrySyncTimers: ReturnType<typeof setTimeout>[] = [];
+let hasSyncedCurrentLcuSession = false;
 
-let cachedLiveChampSelect: AppSnapshot['champSelect'] = null;
+let liveSession: LiveSessionCache = {
+  champSelect: null,
+  planChampSelect: null,
+  manualDraftVariants: {},
+  lastPhase: 'Disconnected',
+  fallbackSessionKey: null,
+};
 let cachedLiveGame: AppSnapshot['liveGame'] = null;
-let manualDraftVariants: Record<number, string> = {};
 let cachedLiveAutopsy: TimelineAutopsy | null = null;
 let activeMission: MissionCard | null = {
   id: 'default-cs',
@@ -82,6 +109,7 @@ function pushToast(type: 'success' | 'info' | 'error', message: string): void {
 function buildSnapshot(): AppSnapshot {
   const connection = {
     lcuConnected,
+    lcuTransport,
     liveClientConnected,
     riotApiConfigured: Boolean(config.riotApiKey.trim()),
     patchVersion: getPatchVersion(),
@@ -110,7 +138,7 @@ function buildSnapshot(): AppSnapshot {
     const simLobby = buildSimulatedGameplanLobby(config);
     const simDraftStats = historyService.getDraftPersonalStats('simulator', config, simCs.playerRole);
     const simLiveMeta = resolveChampion(simLive.activePlayer.championName, { warn: false });
-    const simLiveVariantId = simLiveMeta ? manualDraftVariants[simLiveMeta.key] : undefined;
+    const simLiveVariantId = simLiveMeta ? liveSession.manualDraftVariants[simLiveMeta.key] : undefined;
 
     return {
       mode,
@@ -123,11 +151,11 @@ function buildSnapshot(): AppSnapshot {
         simCs,
         config,
         simDraftStats,
-        manualDraftVariants
+        liveSession.manualDraftVariants
       ),
       gameplan: generateGameplan30s(simLobby, config, {
         liveGame: simulatorScenario === 'live_in_game' ? simLive : null,
-        manualVariants: manualDraftVariants,
+        manualVariants: liveSession.manualDraftVariants,
         personalStats: simDraftStats,
       }),
       liveGame: simLive,
@@ -145,29 +173,30 @@ function buildSnapshot(): AppSnapshot {
     };
   }
 
-  const champSelect = cachedLiveChampSelect;
-  const effectiveRole = champSelect?.playerRole ?? config.primaryRole;
+  const champSelect = liveSession.champSelect;
+  const planSource = liveSession.planChampSelect ?? liveSession.champSelect;
+  const effectiveRole = champSelect?.playerRole ?? planSource?.playerRole ?? config.primaryRole;
   const liveDraftStats = historyService.getDraftPersonalStats('live', config, effectiveRole);
   const draftAnalysis = champSelect
     ? analyzeDraft(
         champSelect,
         config,
         liveDraftStats,
-        manualDraftVariants
+        liveSession.manualDraftVariants
       )
     : null;
   const liveGame = cachedLiveGame;
-  const gameplan = champSelect
-    ? generateGameplan30s(champSelect, config, {
+  const gameplan = planSource
+    ? generateGameplan30s(planSource, config, {
         liveGame,
-        manualVariants: manualDraftVariants,
+        manualVariants: liveSession.manualDraftVariants,
         personalStats: liveDraftStats,
       })
     : null;
   const liveMeta = liveGame
     ? resolveChampion(liveGame.activePlayer.championName, { warn: false })
     : null;
-  const liveVariantId = liveMeta ? manualDraftVariants[liveMeta.key] : undefined;
+  const liveVariantId = liveMeta ? liveSession.manualDraftVariants[liveMeta.key] : undefined;
   const adaptiveBuild = liveGame
     ? computeAdaptiveBuild(liveGame, activeMission, {
         variantId: liveVariantId,
@@ -246,6 +275,8 @@ wss.on('connection', (ws) => {
 
 // ================= REST API =================
 
+const broadcastCoalescer = createBroadcastCoalescer(broadcast, 50);
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
@@ -253,6 +284,7 @@ app.get('/api/health', (_req, res) => {
     patch: getPatchVersion(),
     mode,
     lcuConnected,
+    lcuTransport,
     summonerDisplay,
   });
 });
@@ -365,7 +397,13 @@ app.post('/api/draft/variant', (req, res) => {
     res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'championId y variantId son requeridos.' });
     return;
   }
-  manualDraftVariants[body.championId] = body.variantId.trim();
+  liveSession = {
+    ...liveSession,
+    manualDraftVariants: {
+      ...liveSession.manualDraftVariants,
+      [body.championId]: body.variantId.trim(),
+    },
+  };
   broadcast();
   res.json(buildSnapshot());
 });
@@ -482,7 +520,7 @@ if (clientDist) {
   });
 }
 
-// ================= POLLING LIGERO LOCAL =================
+// ================= LCU WEBSOCKET + RESPALDO REST + :2999 =================
 function clearRetrySyncTimers(): void {
   for (const t of retrySyncTimers) clearTimeout(t);
   retrySyncTimers = [];
@@ -502,7 +540,7 @@ function schedulePostGameSyncRetries(): void {
             lcuConnected,
           });
           if (latest) cachedLiveAutopsy = latest;
-          broadcast();
+          broadcastCoalescer.schedule();
         }
       });
     }, delaySec * 1000);
@@ -510,102 +548,276 @@ function schedulePostGameSyncRetries(): void {
   }
 }
 
-async function pollLoop(): Promise<void> {
-  if (isPolling) return;
-  isPolling = true;
-
-  try {
-    const wasConnected = lcuConnected;
-    const prevPhase = livePhase;
-
-    const [lcuRes, liveRes] = await Promise.all([
-      pollLcu(config.lolInstallPath, { primaryRole: config.primaryRole }),
-      pollLiveClient(),
-    ]);
-
-    lcuConnected = lcuRes.connected;
-    livePhase = lcuRes.phase;
-    summonerDisplay = lcuRes.summonerDisplay;
-    summonerLevel = lcuRes.summonerLevel;
-    rankedSummary = lcuRes.rankedSummary;
-    topMasteryChampions = lcuRes.topMasteryChampions;
-    lastError = lcuRes.error;
-
-    let accountSwitched = false;
-    if (lcuRes.connected && lcuRes.puuid) {
-      accountSwitched = historyService.setActiveLcuAccount({
-        puuid: lcuRes.puuid,
-        riotId: lcuRes.summonerDisplay,
-        level: lcuRes.summonerLevel,
-        solo: lcuRes.solo,
-        flex: lcuRes.flex,
-        topMasteryChampions: lcuRes.topMasteryChampions,
-      });
-      if (accountSwitched) {
-        cachedLiveAutopsy = null;
+function syncHistoryOnConnect(): void {
+  if (!lcuConnected) return;
+  void historyService.syncNow({ config, lcuConnected }).then(async () => {
+    const latest = await historyService.getLatestCachedOrFetchAutopsy({
+      mode: 'live',
+      config,
+      lcuConnected,
+    });
+    if (latest) {
+      cachedLiveAutopsy = latest;
+      if (activeMission?.id === 'default-cs') {
+        activeMission = latest.nextMission;
       }
     }
+    broadcastCoalescer.schedule();
+  });
+}
 
+function handlePhaseTransition(nextPhase: ClientPhase): void {
+  const prevPhase = livePhase;
+  livePhase = normalizeClientPhase(nextPhase);
+  liveSession = updateLiveSessionCache(liveSession, {
+    phase: livePhase,
+    champSelect: null,
+    liveClientConnected,
+    isLiveMode: mode === 'live',
+  });
+
+  const justEndedGame =
+    lcuConnected &&
+    (livePhase === 'EndOfGame' || livePhase === 'WaitingForStats' || livePhase === 'PreEndOfGame') &&
+    prevPhase !== livePhase;
+  if (justEndedGame) {
+    void pollLcu(config.lolInstallPath, {
+      forceRefreshSlow: true,
+      primaryRole: config.primaryRole,
+      fallbackSessionKey: liveSession.fallbackSessionKey ?? undefined,
+    }).then((res) => {
+      if (res.connected) {
+        rankedSummary = res.rankedSummary ?? rankedSummary;
+        topMasteryChampions = res.topMasteryChampions ?? topMasteryChampions;
+      }
+    });
+    schedulePostGameSyncRetries();
+  }
+
+  rearmLiveClientPoll();
+}
+
+function rearmLiveClientPoll(): void {
+  const intervalMs = getLiveClientPollIntervalMs(lcuConnected, livePhase);
+  if (intervalMs === lastLiveClientIntervalMs && (intervalMs === null || liveClientTimer !== null)) {
+    return;
+  }
+  lastLiveClientIntervalMs = intervalMs;
+  if (liveClientTimer) {
+    clearInterval(liveClientTimer);
+    liveClientTimer = null;
+  }
+  if (intervalMs !== null) {
+    void pollLiveClientOnce();
+    liveClientTimer = setInterval(() => {
+      void pollLiveClientOnce();
+    }, intervalMs);
+  }
+}
+
+async function pollLiveClientOnce(): Promise<void> {
+  if (isLiveClientPolling) return;
+  isLiveClientPolling = true;
+  try {
+    const liveRes = await pollLiveClient();
+    const changed =
+      liveClientConnected !== liveRes.connected ||
+      JSON.stringify(cachedLiveGame) !== JSON.stringify(liveRes.liveGame || null);
     liveClientConnected = liveRes.connected;
     cachedLiveGame = liveRes.liveGame || null;
+    if (changed) {
+      broadcastCoalescer.schedule();
+    }
+  } finally {
+    isLiveClientPolling = false;
+  }
+}
 
-    const nextSession = updateLiveSessionCache(
-      {
-        champSelect: cachedLiveChampSelect,
-        manualDraftVariants,
-        lastPhase: prevPhase,
-      },
-      {
-        phase: lcuRes.phase,
-        champSelect: lcuRes.champSelect,
-        liveClientConnected,
-        isLiveMode: mode === 'live',
-      }
-    );
-    cachedLiveChampSelect = nextSession.champSelect;
-    manualDraftVariants = nextSession.manualDraftVariants;
+const lcuSocket = new LcuSocket({
+  getInstallPath: () => config.lolInstallPath,
+});
 
+lcuSocket.on('state', (state) => {
+  if (state === 'EN_VIVO') {
+    const wasConnected = lcuConnected;
+    lcuConnected = true;
+    lcuTransport = 'ws';
+    lastError = undefined;
     if (lcuConnected && !userChoseMode) {
       mode = 'live';
     }
+    if (!wasConnected || !hasSyncedCurrentLcuSession) {
+      hasSyncedCurrentLcuSession = true;
+      syncHistoryOnConnect();
+    }
+    void runLcuRestPollOnce(true);
+    rearmLiveClientPoll();
+    broadcastCoalescer.schedule();
+  } else if (state === 'SIN_LOCKFILE') {
+    lcuConnected = false;
+    lcuTransport = 'offline';
+    livePhase = 'Disconnected';
+    hasSyncedCurrentLcuSession = false;
+    liveSession = updateLiveSessionCache(liveSession, {
+      phase: 'Disconnected',
+      champSelect: null,
+      liveClientConnected,
+      isLiveMode: mode === 'live',
+    });
+    rearmLiveClientPoll();
+    broadcastCoalescer.schedule();
+  } else if (lcuConnected && lcuTransport === 'ws') {
+    lcuTransport = 'rest';
+    broadcastCoalescer.schedule();
+  }
+});
 
-    const justConnected = lcuConnected && (!wasConnected || accountSwitched);
-    const justEndedGame =
-      lcuConnected &&
-      (livePhase === 'EndOfGame' || livePhase === 'WaitingForStats') &&
-      prevPhase !== livePhase;
+lcuSocket.on('phase', (phase: ClientPhase) => {
+  handlePhaseTransition(phase);
+  broadcastCoalescer.schedule();
+});
 
-    if (justConnected) {
-      void historyService.syncNow({ config, lcuConnected }).then(async () => {
-        const latest = await historyService.getLatestCachedOrFetchAutopsy({
-          mode: 'live',
-          config,
-          lcuConnected,
+lcuSocket.on('summoner', (sum: RawSummoner) => {
+  if (!sum) return;
+  summonerDisplay =
+    sum.gameName && sum.tagLine
+      ? `${sum.gameName}#${sum.tagLine}`
+      : sum.displayName || summonerDisplay;
+  summonerLevel = sum.summonerLevel ?? summonerLevel;
+  if (sum.puuid) {
+    const switched = historyService.setActiveLcuAccount({
+      puuid: sum.puuid,
+      riotId: summonerDisplay,
+      level: summonerLevel,
+      topMasteryChampions,
+    });
+    if (switched) {
+      cachedLiveAutopsy = null;
+      syncHistoryOnConnect();
+    }
+  }
+  broadcastCoalescer.schedule();
+});
+
+lcuSocket.on('champSelect', (payload: ChampSelectEventPayload) => {
+  if (payload.eventType === 'Delete' || !payload.data) {
+    liveSession = applyChampSelectDelete(liveSession);
+    broadcastCoalescer.schedule();
+    return;
+  }
+
+  const stableFallback =
+    liveSession.fallbackSessionKey ||
+    (typeof payload.data.gameId === 'number' && payload.data.gameId > 0
+      ? String(payload.data.gameId)
+      : crypto.randomUUID());
+
+  const normalized = normalizeChampSelect(payload.data, config, {
+    fallbackSessionKey: stableFallback,
+  });
+
+  liveSession = updateLiveSessionCache(liveSession, {
+    phase: 'ChampSelect',
+    champSelect: normalized,
+    liveClientConnected,
+    isLiveMode: mode === 'live',
+  });
+  livePhase = 'ChampSelect';
+  rearmLiveClientPoll();
+  broadcastCoalescer.schedule();
+});
+
+async function runLcuRestPollOnce(isReconciliation = false): Promise<void> {
+  if (isLcuPolling) return;
+  isLcuPolling = true;
+  try {
+    const wsLive = lcuSocket.isLive();
+    const wasConnected = lcuConnected;
+    const lcuRes = await pollLcu(config.lolInstallPath, {
+      forceRefreshSlow: isReconciliation,
+      primaryRole: config.primaryRole,
+      fallbackSessionKey: liveSession.fallbackSessionKey ?? undefined,
+    });
+
+    if (lcuRes.connected) {
+      lcuConnected = true;
+      lcuTransport = wsLive ? 'ws' : 'rest';
+      summonerDisplay = lcuRes.summonerDisplay ?? summonerDisplay;
+      summonerLevel = lcuRes.summonerLevel ?? summonerLevel;
+      rankedSummary = lcuRes.rankedSummary ?? rankedSummary;
+      topMasteryChampions = lcuRes.topMasteryChampions ?? topMasteryChampions;
+      lastError = undefined;
+
+      let accountSwitched = false;
+      if (lcuRes.puuid) {
+        accountSwitched = historyService.setActiveLcuAccount({
+          puuid: lcuRes.puuid,
+          riotId: summonerDisplay,
+          level: summonerLevel,
+          solo: lcuRes.solo,
+          flex: lcuRes.flex,
+          topMasteryChampions,
         });
-        if (latest) {
-          cachedLiveAutopsy = latest;
-          if (activeMission?.id === 'default-cs') {
-            activeMission = latest.nextMission;
-          }
+        if (accountSwitched) {
+          cachedLiveAutopsy = null;
         }
-        broadcast();
-      });
-    } else if (justEndedGame) {
-      void pollLcu(config.lolInstallPath, { forceRefreshSlow: true });
-      schedulePostGameSyncRetries();
+      }
+
+      if (!wsLive) {
+        handlePhaseTransition(lcuRes.phase);
+        if (lcuRes.champSelect) {
+          liveSession = updateLiveSessionCache(liveSession, {
+            phase: lcuRes.phase,
+            champSelect: lcuRes.champSelect,
+            liveClientConnected,
+            isLiveMode: mode === 'live',
+          });
+        }
+      }
+
+      if (!userChoseMode) {
+        mode = 'live';
+      }
+
+      if (!wasConnected || accountSwitched || !hasSyncedCurrentLcuSession) {
+        hasSyncedCurrentLcuSession = true;
+        syncHistoryOnConnect();
+      }
+    } else if (!wsLive) {
+      lcuConnected = false;
+      lcuTransport = 'offline';
+      lastError = lcuRes.error ? sanitizeLcuText(lcuRes.error) : undefined;
+      if (livePhase !== 'Disconnected') {
+        handlePhaseTransition('Disconnected');
+      }
     }
 
-    broadcast();
+    rearmLiveClientPoll();
+    broadcastCoalescer.schedule();
   } finally {
-    isPolling = false;
+    isLcuPolling = false;
   }
+}
+
+function scheduleLcuRestPoll(): void {
+  if (lcuRestTimer) {
+    clearTimeout(lcuRestTimer);
+    lcuRestTimer = null;
+  }
+  const delayMs = lcuSocket.isLive() ? 15_000 : 2_500;
+  lcuRestTimer = setTimeout(() => {
+    void runLcuRestPollOnce(lcuSocket.isLive()).finally(() => {
+      scheduleLcuRestPoll();
+    });
+  }, delayMs);
 }
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[Prio] Servidor activo en http://127.0.0.1:${PORT}`);
   void refreshDDragonCache().then(() => broadcast());
-  void pollLoop();
-  setInterval(() => {
-    void pollLoop();
-  }, 2500);
+  lcuSocket.start();
+  void runLcuRestPollOnce(false).finally(() => {
+    scheduleLcuRestPoll();
+  });
+  rearmLiveClientPoll();
 });

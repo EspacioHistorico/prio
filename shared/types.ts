@@ -109,8 +109,13 @@ export type ClientPhase =
   | 'ChampSelect'
   | 'GameStart'
   | 'InProgress'
+  | 'Reconnect'
   | 'WaitingForStats'
-  | 'EndOfGame';
+  | 'PreEndOfGame'
+  | 'EndOfGame'
+  | 'TerminatedInError';
+
+export type LcuTransport = 'ws' | 'rest' | 'offline';
 
 export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY';
 
@@ -160,7 +165,11 @@ export interface ChampSelectState {
   allies: ChampSlot[];
   enemies: ChampSlot[];
   bans: string[];
+  sessionKey: string;
+  timerEndsAt?: number;
   timerRemainingSec?: number;
+  playerSpells: { d: number; f: number } | null;
+  playerLock: { championId: number; locked: boolean };
 }
 
 export interface CompAnalysis {
@@ -209,6 +218,7 @@ export interface DraftRecommendation {
 export interface DraftAnalysisResult {
   compAnalysis: CompAnalysis;
   recommendations: DraftRecommendation[];
+  lockedPick: DraftRecommendation | null;
   summary: string;
 }
 
@@ -437,6 +447,7 @@ export interface TimelineAutopsy {
 
 export interface ConnectionStatus {
   lcuConnected: boolean;
+  lcuTransport?: LcuTransport;
   liveClientConnected: boolean;
   riotApiConfigured: boolean;
   patchVersion: string;

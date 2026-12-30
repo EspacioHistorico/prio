@@ -2,14 +2,25 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 · Fase S2-F0 implementada (pendiente de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 · Fases S2-F0 y S2-F1 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
   - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **54/54 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0)
+  - `npm.cmd test` → **65/65 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1)
   - `npm.cmd run build` → OK (`client/dist/` con fuentes `.woff2` locales y `server/dist/` compilados)
 - **Parche DataDragon activo:** `16.24.1` (`championFull.json` en `es_MX`, **173 campeones**: `55 curated / 118 base / 0 auto`)
+
+## Resumen de fase S2-F1 (LCU WebSocket en tiempo real)
+- **`server/src/connectors/lcuSocket.ts`:** Cliente WAMP sobre `wss://127.0.0.1:{puerto}/` con `localHttpsAgent` (nunca `NODE_TLS_REJECT_UNAUTHORIZED`). Suscripción exclusiva a los 3 temas (`gameflow-phase`, `champ-select/v1/session`, `current-summoner`) **antes** de los GET iniciales (si llega un evento en vuelo, gana el evento). Máquina de estados `SIN_LOCKFILE → CONECTANDO → SINCRONIZANDO → EN_VIVO`, comprobación de lockfile cada 2 s, backoff `1/2/5/10 s`, reconexión si cambian puerto/contraseña y sanitización estricta (`sanitizeLcuText`) para que la contraseña jamás aparezca en logs, errores ni snapshot.
+- **`server/src/connectors/lcu.ts`:** `normalizeChampSelect` puro (compartido por REST y WS) con `sessionKey`, `timerEndsAt`, `playerSpells` (`{ d, f }`) y `playerLock` (`locked: true` solo con acción `pick` completada). `normalizeClientPhase` añade `Reconnect`, `PreEndOfGame` y `TerminatedInError`.
+- **`server/src/state/sessionState.ts` y `server/src/index.ts`:** Separación `champSelect` vs `planChampSelect` (un evento `Delete` limpia Draft pero conserva el Plan). Emisiones agrupadas en ventana de 50 ms (`createBroadcastCoalescer`). Respaldo REST cada 2.5 s si el WS cae, reconciliación cada 15 s si está en vivo. `:2999` cada 1 s solo en `GameStart`/`InProgress`/`Reconnect`, 5 s si LoL está cerrado, detenido en las demás fases.
+- **`server/src/engines/draftEngine.ts`, `StatusBar.tsx`, `DraftView.tsx`:** Indicador de conexión distingue **En vivo / Conexión lenta / LoL cerrado** (`lcuTransport`). Tras fijar campeón, la Losa del Draft pasa a **"Campeón fijado"** con su botón **Importar runas**, aunque no estuviera en el Top 3. Cuenta atrás en cliente desde `timerEndsAt`.
+- **Nota de preferencia del usuario:** Destello en **`F`** (se integrará con selector visual `D` / `F` estilo Blitz/iTero en `S2-F3`, tanto en Draft como en Ajustes).
+
+### Puntos [VERIFICAR] pendientes en LoL real (S2-F1)
+- Cerrar y abrir LoL con Prio abierto → se reconecta solo (8.3 #1).
+- Cambiar el campeón mostrado → actualiza al instante sin importar nada (8.3 #2).
 
 ## Resumen de fase S2-F0 (Correcciones de la auditoría A1–A12)
 - **A1 / A2 (`lcu.ts`, `gameplanEngine.ts`, `GameplanView.tsx`):** `mapPosition` ahora devuelve `Role | null`. Si no hay posición asignada, tu rol usa `config.primaryRole`. El rival de línea (y la alerta de `Gank temprano`) solo se muestra como `"Rival probable"` (`enemyLanerConfidence: 'likely'`) cuando **exactamente un** enemigo sin posición coincide en rol; con 0 o ≥2 queda `null`. Con `:2999` activo, `position` manda y confirma.
@@ -50,6 +61,6 @@
   1. `ChampionSplash.tsx`: faltaba `absolute inset-0` en el contenedor de imagen (empujaba el texto fuera del hero); corregido y verificado en Perfil, Draft, Plan y Autopsia.
   2. `historyService.ts`: en modo Demo, `getMatchAutopsy` devolvía siempre Ahri; ahora refleja la partida elegida (`Syndra 8/2/9`, `Orianna 3/6/4`, etc.) y `Anterior`/`Siguiente` funcionan.
 
-## Próximo paso sugerido: **Sprint 2 · Fase S2-F1 (LCU WebSocket)**
-- Implementar `server/src/connectors/lcuSocket.ts` según la sección 3 de `SPRINT_2_SPEC.md`.
-- Pendiente respuesta del usuario sobre su tecla de Destello (`D` o `F`) antes de `S2-F3`.
+## Próximo paso sugerido: **Sprint 2 · Fase S2-F2 (Calculadora de Back exacta)**
+- Implementar `server/src/engines/purchaseEngine.ts` y `schemaVersion: 2` en `ddragon-cache.json` según la sección 4 de `SPRINT_2_SPEC.md`.
+- En `S2-F3`, añadir el selector visual rápido de tecla de Destello (`D` / `F`) en Draft y en Ajustes (preferencia del usuario: `F`).

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type {
   ChampSelectState,
   DraftAnalysisResult,
@@ -33,7 +34,28 @@ export function DraftView({
   topMasteryChampions,
   busy,
 }: DraftViewProps) {
-  if (!champSelect || !draftAnalysis || draftAnalysis.recommendations.length === 0) {
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+
+  useEffect(() => {
+    const endsAt = champSelect?.timerEndsAt;
+    if (!endsAt) {
+      setRemainingSec(champSelect?.timerRemainingSec ?? null);
+      return;
+    }
+    const update = () => {
+      const diff = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setRemainingSec(diff);
+    };
+    update();
+    const id = setInterval(update, 500);
+    return () => clearInterval(id);
+  }, [champSelect?.timerEndsAt, champSelect?.timerRemainingSec]);
+
+  if (
+    !champSelect ||
+    !draftAnalysis ||
+    (!draftAnalysis.lockedPick && draftAnalysis.recommendations.length === 0)
+  ) {
     return (
       <div className="space-y-6">
         <PrioritySlab label="Draft">
@@ -68,9 +90,12 @@ export function DraftView({
     );
   }
 
-  const { compAnalysis, recommendations } = draftAnalysis;
-  const topPick = recommendations[0];
-  const alternatives = recommendations.slice(1);
+  const { compAnalysis, recommendations, lockedPick } = draftAnalysis;
+  const topPick = lockedPick ?? recommendations[0];
+  const isLockedSlab = Boolean(lockedPick);
+  const alternatives = lockedPick
+    ? recommendations.filter((r) => r.champId !== lockedPick.champId)
+    : recommendations.slice(1);
 
   const renderPersonal = (rec: typeof topPick, onSlab: boolean) => {
     if (!rec.personal) return null;
@@ -87,13 +112,16 @@ export function DraftView({
 
   return (
     <div className="space-y-6">
-      {/* Splash del pick #1 */}
+      {/* Splash del campeón fijado o pick #1 */}
       <ChampionSplash championKey={topPick.championKey} heightClass="h-[190px] sm:h-[230px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-[#9BA8A8]">Rol {champSelect.playerRole}</p>
+            <p className="text-[13px] text-[#9BA8A8] tabular-nums">
+              Rol {champSelect.playerRole}
+              {remainingSec !== null && remainingSec > 0 ? ` · ${remainingSec}s` : ''}
+            </p>
             <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[52px]">
-              Draft sugerido
+              {isLockedSlab ? topPick.champName : 'Draft sugerido'}
             </h2>
           </div>
           {champSelect.bans.length > 0 && (
@@ -104,8 +132,8 @@ export function DraftView({
         </div>
       </ChampionSplash>
 
-      {/* La Losa (única): Pick #1 */}
-      <PrioritySlab label="Sugerencia 1">
+      {/* La Losa (única): Campeón fijado o Sugerencia 1 */}
+      <PrioritySlab label={isLockedSlab ? 'Campeón fijado' : 'Sugerencia 1'}>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 items-start gap-4">
             <img

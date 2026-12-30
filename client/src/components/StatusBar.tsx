@@ -38,22 +38,30 @@ export function StatusBar({
           <span className="inline-flex items-center gap-1.5">
             <span
               className={`h-2 w-2 rounded-full ${
-                connection.lcuConnected ? 'bg-[#58BD90]' : 'bg-[#4A5658]'
+                !connection.lcuConnected
+                  ? 'bg-[#4A5658]'
+                  : connection.lcuTransport === 'rest'
+                    ? 'bg-[#E9B949]'
+                    : 'bg-[#58BD90]'
               }`}
             />
             <span className={connection.lcuConnected ? 'text-[#E9EEEC]' : 'text-[#9BA8A8]'}>
-              {connection.lcuConnected
-                ? connection.summonerDisplay
+              {!connection.lcuConnected
+                ? 'LoL cerrado'
+                : connection.lcuTransport === 'rest'
                   ? connection.summonerDisplay
-                  : 'LoL conectado'
-                : 'LoL cerrado'}
+                    ? `${connection.summonerDisplay} · Conexión lenta`
+                    : 'Conexión lenta'
+                  : connection.summonerDisplay
+                    ? `${connection.summonerDisplay} · En vivo`
+                    : 'En vivo'}
             </span>
           </span>
 
           {connection.liveClientConnected && (
             <span className="inline-flex items-center gap-1.5 text-[#58BD90]">
               <span className="h-2 w-2 rounded-full bg-[#58BD90]" />
-              En vivo
+              Partida en curso
             </span>
           )}
 

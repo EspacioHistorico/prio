@@ -25,7 +25,10 @@ export function buildSimulatedChampSelect(config: UserConfig): ChampSelectState 
   return {
     phase: 'FINALIZATION',
     playerRole,
+    sessionKey: 'sim-session-1',
     timerRemainingSec: 24,
+    playerSpells: { d: 14, f: 4 },
+    playerLock: { championId: 0, locked: false },
     bans: ['Katarina', 'Darius', 'Caitlyn', 'Blitzcrank'],
     allies: [
       { championId: 157, championName: 'Yasuo', role: 'TOP', summonerName: 'VientoSur', recentWinrate: 44, recentGames: 25, streak: -3 },
@@ -55,6 +58,7 @@ export function buildSimulatedGameplanLobby(config: UserConfig): ChampSelectStat
   cs.allies = cs.allies.map((a) =>
     a.isPlayer ? { ...a, championId: playerChampId, championName: playerChampName } : a
   );
+  cs.playerLock = { championId: playerChampId, locked: true };
   return cs;
 }
 
