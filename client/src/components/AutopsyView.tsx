@@ -512,6 +512,133 @@ export function AutopsyView({
               </p>
             </section>
           </div>
+
+          {/* Autopsia macro (Sprint 3) */}
+          {autopsy.macro && (() => {
+            const macro = autopsy.macro;
+            const verdictMeta = (v: typeof macro.verdicts.objectives) => {
+              if (v === 'solid') return { label: '✓ Sólido', cls: 'border-[#34D399]/50 bg-[#34D399]/12 text-[#34D399]' };
+              if (v === 'review') return { label: '▲ Para revisar', cls: 'border-[#E9B949]/50 bg-[#E9B949]/12 text-[#E9B949]' };
+              if (v === 'critical') return { label: '✕ Crítico', cls: 'border-[#FB7185]/50 bg-[#FB7185]/12 text-[#FB7185]' };
+              return { label: '— Sin datos', cls: 'border-[#1E3048] bg-[#0B121E] text-[#8BA0B8]' };
+            };
+            const verdicts: { label: string; value: typeof macro.verdicts.objectives }[] = [
+              { label: 'Objetivos', value: macro.verdicts.objectives },
+              { label: 'Ventajas', value: macro.verdicts.leads },
+              { label: 'Intercambios', value: macro.verdicts.trades },
+            ];
+            const diffPts = macro.teamGoldDiff;
+            const mw = 920;
+            const mh = 120;
+            const mpL = 44;
+            const mpR = 16;
+            const mpT = 14;
+            const mpB = 22;
+            const mMaxMin = Math.max(1, diffPts[diffPts.length - 1]?.minute || 1);
+            const mMaxAbs = Math.max(1000, ...diffPts.map((p) => Math.abs(p.diff)));
+            const mx = (m: number) => mpL + (m / mMaxMin) * (mw - mpL - mpR);
+            const my = (d: number) => mpT + ((mMaxAbs - d) / (2 * mMaxAbs)) * (mh - mpT - mpB);
+            const mPath = diffPts
+              .map((p, i) => `${i === 0 ? 'M' : 'L'} ${mx(p.minute).toFixed(1)} ${my(p.diff).toFixed(1)}`)
+              .join(' ');
+            const zeroY = my(0);
+            const formatSwing = (g: number) => {
+              const sign = g > 0 ? '+' : '';
+              return Math.abs(g) >= 1000 ? `${sign}${(g / 1000).toFixed(1)}k` : `${sign}${g}`;
+            };
+
+            return (
+              <section className="space-y-4 pt-2" aria-label="Autopsia macro">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] pb-2">
+                  <h3 className="text-[16px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
+                    Autopsia macro
+                  </h3>
+                  <span className="text-[12px] text-[#8BA0B8]">
+                    Decisiones de equipo y ventanas de objetivo
+                  </span>
+                </div>
+
+                {/* 3 veredictos cualitativos */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {verdicts.map((v) => {
+                    const meta = verdictMeta(v.value);
+                    return (
+                      <div
+                        key={v.label}
+                        className="hex-panel flex items-center justify-between rounded-[2px] px-4 py-3"
+                      >
+                        <span className="text-[13px] font-bold uppercase tracking-[0.06em] text-[#94ADC7]">
+                          {v.label}
+                        </span>
+                        <span className={`rounded-[2px] border px-2 py-0.5 text-[12px] font-bold ${meta.cls}`}>
+                          {meta.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Takeaway */}
+                <p className="hex-panel rounded-[2px] border-l-2 border-l-[#22D3EE] px-4 py-3 text-[14px] text-[#F0F6FC]">
+                  {macro.takeaway}
+                </p>
+
+                {/* Curva compacta de diferencia de oro de equipo */}
+                {diffPts.length > 1 && (
+                  <div className="hex-panel overflow-hidden rounded-[2px] p-3">
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-[#8BA0B8]">
+                      <span>Diferencia de oro de equipo</span>
+                      <span className="tabular-nums">
+                        <span className="text-[#34D399]">▲ Ventaja</span>
+                        <span className="mx-2">·</span>
+                        <span className="text-[#FB7185]">▼ Desventaja</span>
+                      </span>
+                    </div>
+                    <svg viewBox={`0 0 ${mw} ${mh}`} className="w-full">
+                      <line x1={mpL} y1={zeroY} x2={mw - mpR} y2={zeroY} stroke="#1E3048" strokeDasharray="4 3" />
+                      <text x={6} y={zeroY + 4} fontSize="11" fill="#8BA0B8">0</text>
+                      <text x={6} y={mpT + 4} fontSize="11" fill="#34D399">+{Math.round(mMaxAbs / 1000)}k</text>
+                      <text x={6} y={mh - mpB} fontSize="11" fill="#FB7185">-{Math.round(mMaxAbs / 1000)}k</text>
+                      <path d={mPath} fill="none" stroke="#22D3EE" strokeWidth="2.4" />
+                    </svg>
+                  </div>
+                )}
+
+                {/* Hallazgos cronológicos */}
+                {macro.findings.length > 0 && (
+                  <ul className="space-y-2">
+                    {macro.findings.map((f, idx) => (
+                      <li
+                        key={`${f.kind}-${f.timestampSec}-${idx}`}
+                        className={`hex-panel rounded-[2px] border-l-2 p-3.5 ${
+                          f.impact === 'positive' ? 'border-l-[#34D399]' : 'border-l-[#FB7185]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+                          <span className="text-[14.5px] font-bold text-[#F0F6FC]">
+                            <span className={f.impact === 'positive' ? 'text-[#34D399]' : 'text-[#FB7185]'}>
+                              {f.timeFormatted}
+                            </span>{' '}
+                            · {f.title}
+                          </span>
+                          {f.goldSwing !== null && (
+                            <span
+                              className={`text-[12.5px] font-bold ${
+                                f.goldSwing >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
+                              }`}
+                            >
+                              {formatSwing(f.goldSwing)} oro de equipo
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[13px] text-[#94ADC7]">{f.detail}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })()}
         </>
       )}
     </div>

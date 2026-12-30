@@ -893,6 +893,36 @@ export interface TiltAnalysis {
   insights: string[];
 }
 
+export type MacroFindingKind =
+  | 'death_before_objective'
+  | 'lead_thrown'
+  | 'missed_trade'
+  | 'baron_unused'
+  | 'numbers_unused'
+  | 'good_conversion'
+  | 'good_trade';
+
+export interface MacroFinding {
+  kind: MacroFindingKind;
+  impact: 'negative' | 'positive';
+  timestampSec: number;
+  timeFormatted: string;
+  title: string;            // <= 48 caracteres
+  detail: string;           // <= 160 caracteres
+  goldSwing: number | null; // oro de EQUIPO; null si no se puede medir
+  involvesPlayer: boolean;
+}
+
+export type MacroVerdict = 'solid' | 'review' | 'critical' | 'no_data';
+
+export interface MacroAutopsy {
+  coverage: { teamGold: boolean; structures: boolean; objectives: boolean };
+  verdicts: { objectives: MacroVerdict; leads: MacroVerdict; trades: MacroVerdict };
+  findings: MacroFinding[];                                   // máx. 6, orden cronológico
+  teamGoldDiff: { minute: number; diff: number }[];           // [] si !coverage.teamGold
+  takeaway: string;                                           // <= 120 caracteres
+}
+
 export interface TimelineAutopsy {
   matchId: string;
   championKey: string;
@@ -915,6 +945,7 @@ export interface TimelineAutopsy {
   deaths: DeathMarker[];
   nextMission: MissionCard;
   tiltAnalysis: TiltAnalysis;
+  macro?: MacroAutopsy | null;
   source: DataSource;
 }
 

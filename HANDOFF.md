@@ -14,6 +14,15 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F6 COMPLETA** (Autopsia macro pro: `macroAutopsyEngine.ts` + UI + T51–T59)
+- **`shared/types.ts`:** añadidos `MacroFindingKind`, `MacroFinding`, `MacroVerdict`, `MacroAutopsy` y `TimelineAutopsy.macro` (sin nota numérica global, solo veredictos cualitativos `solid` / `review` / `critical` / `no_data`).
+- **`server/src/engines/macroAutopsyEngine.ts`:** cobertura real (`teamGold`, `structures`, `objectives`), 7 reglas de auditoría (`death_before_objective`, `lead_thrown`, `missed_trade`, `baron_unused`, `numbers_unused`, `good_conversion`, `good_trade`), exclusión de Larvas (`HORDE`) y últimos 60 s, selección máx. 6 / máx. 2 por tipo con 1 puesto reservado para hallazgo positivo, orden cronológico y tono no culpabilizante.
+- **`server/src/engines/timelineEngine.ts`:** `RiotTimelineEvent` ampliado con `teamId?`, `laneType?`, `towerType?`; integración de `analyzeMacro` en `try/catch` cuando `hasTimeline && !isRm`.
+- **`server/src/simulator/scenarios.ts`:** `buildSimulatedAutopsy` ampliado a 10 participantes con estructuras y eventos para mostrar Autopsia macro real en Demo.
+- **`client/src/components/AutopsyView.tsx`:** nueva sección **"Autopsia macro"** con 3 veredictos cualitativos, `takeaway`, curva compacta SVG de diferencia de oro de equipo y lista cronológica de hallazgos.
+- **Tests:** `server/src/engines/__tests__/s3-macro.test.ts` (**T51–T59**). **`171/171` tests pasando** (18 archivos), `typecheck` 0 errores, `build` OK.
+- **Siguiente:** ejecutar **S3-F7** (Cumplimiento Riot en `docs/RIOT_COMPLIANCE.md`, reescritura de imperativos en `tabStrategyEngine.ts`, QA visual en navegador e instalador Windows `Prio Setup 0.1.0.exe`).
+
 ## Sprint 3 — **S3-F5 COMPLETA** ("Guerra de composiciones" y reloj de escalado en `GameplanView`)
 - **`server/src/engines/gameplanEngine.ts`:** usa los campeones de `options.liveGame` (y sus Teleports) para `compIdentity` cuando hay partida en vivo.
 - **`client/src/components/GameplanView.tsx`:** cuando existe `compIdentity`, reemplaza la tarjeta "Condición de victoria" por **"Guerra de composiciones"** con etiqueta `Estimado` si `confidence === 'low'`, subtítulo por `edge`, reloj de escalado (3 barras dobles `Early`/`Mid`/`Late`) y 3 líneas del plan (`Early`/`Mid`/`Cierre`).

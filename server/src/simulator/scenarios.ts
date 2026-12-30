@@ -559,6 +559,26 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
           teamId: 100,
         },
         {
+          puuid: 'ally-top', championName: 'Yasuo', teamPosition: 'TOP', win,
+          kills: 3, deaths: 4, assists: 2, totalMinionsKilled: 170, neutralMinionsKilled: 4,
+          participantId: 2, teamId: 100,
+        },
+        {
+          puuid: 'ally-jg', championName: 'Viego', teamPosition: 'JUNGLE', win,
+          kills: 4, deaths: 3, assists: 6, totalMinionsKilled: 25, neutralMinionsKilled: 130,
+          participantId: 3, teamId: 100,
+        },
+        {
+          puuid: 'ally-adc', championName: 'Jinx', teamPosition: 'BOTTOM', win,
+          kills: 5, deaths: 3, assists: 5, totalMinionsKilled: 205, neutralMinionsKilled: 6,
+          participantId: 4, teamId: 100,
+        },
+        {
+          puuid: 'ally-sup', championName: 'Thresh', teamPosition: 'UTILITY', win,
+          kills: 1, deaths: 4, assists: 11, totalMinionsKilled: 30, neutralMinionsKilled: 0,
+          participantId: 5, teamId: 100,
+        },
+        {
           puuid: 'enemy-mid',
           championName: 'Zed',
           teamPosition: 'MIDDLE',
@@ -583,6 +603,21 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
           neutralMinionsKilled: 120,
           participantId: 7,
           teamId: 200,
+        },
+        {
+          puuid: 'enemy-top', championName: 'Aatrox', teamPosition: 'TOP', win: !win,
+          kills: 5, deaths: 2, assists: 4, totalMinionsKilled: 190, neutralMinionsKilled: 4,
+          participantId: 8, teamId: 200,
+        },
+        {
+          puuid: 'enemy-adc', championName: "Kai'Sa", teamPosition: 'BOTTOM', win: !win,
+          kills: 4, deaths: 3, assists: 6, totalMinionsKilled: 198, neutralMinionsKilled: 4,
+          participantId: 9, teamId: 200,
+        },
+        {
+          puuid: 'enemy-sup', championName: 'Soraka', teamPosition: 'UTILITY', win: !win,
+          kills: 0, deaths: 2, assists: 14, totalMinionsKilled: 22, neutralMinionsKilled: 0,
+          participantId: 10, teamId: 200,
         },
       ],
     },
@@ -647,6 +682,13 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
             monsterType: 'DRAGON',
             position: { x: 9866, y: 4414 },
           });
+          events.push({
+            type: 'BUILDING_KILL',
+            timestamp: 875000, // 14:35 — ally trades top tower for dragon
+            teamId: 200,
+            buildingType: 'TOWER_BUILDING',
+            laneType: 'TOP_LANE',
+          });
         }
         if (idx === 18) {
           events.push({
@@ -674,25 +716,31 @@ export function buildSimulatedAutopsy(config: UserConfig): TimelineAutopsy {
             assistingParticipantIds: [],
             position: { x: 5600, y: 9850 },
           });
+          events.push({
+            type: 'BUILDING_KILL',
+            timestamp: 1415000, // 23:35 — enemy pushes mid tower with Baron
+            teamId: 100,
+            buildingType: 'TOWER_BUILDING',
+            laneType: 'MID_LANE',
+          });
         }
+        // Build 10-player participantFrames with a realistic early lead thrown after Baron
+        const teamBonus = idx <= 15 ? idx * 140 : idx <= 20 ? 2240 - (idx - 15) * 180 : 1340 - (idx - 20) * 520;
+        const pf: Record<string, { participantId: number; totalGold: number; xp: number; minionsKilled: number; jungleMinionsKilled: number }> = {
+          '1': { participantId: 1, totalGold, xp: idx * 450, minionsKilled: idx * 6, jungleMinionsKilled: 0 },
+          '2': { participantId: 2, totalGold: Math.round(totalGold + teamBonus * 0.35), xp: idx * 440, minionsKilled: idx * 6, jungleMinionsKilled: 0 },
+          '3': { participantId: 3, totalGold: Math.round(totalGold + teamBonus * 0.25), xp: idx * 430, minionsKilled: idx, jungleMinionsKilled: idx * 4 },
+          '4': { participantId: 4, totalGold: Math.round(totalGold + teamBonus * 0.4), xp: idx * 445, minionsKilled: idx * 7, jungleMinionsKilled: 0 },
+          '5': { participantId: 5, totalGold: Math.round(totalGold * 0.72), xp: idx * 360, minionsKilled: idx, jungleMinionsKilled: 0 },
+          '6': { participantId: 6, totalGold: oppTrajectory[idx], xp: idx * 480, minionsKilled: idx * 7, jungleMinionsKilled: 0 },
+          '7': { participantId: 7, totalGold: Math.round(oppTrajectory[idx] * 0.92), xp: idx * 430, minionsKilled: idx, jungleMinionsKilled: idx * 4 },
+          '8': { participantId: 8, totalGold: Math.round(oppTrajectory[idx] * 0.98), xp: idx * 465, minionsKilled: idx * 6, jungleMinionsKilled: 0 },
+          '9': { participantId: 9, totalGold: Math.round(oppTrajectory[idx] * 0.95), xp: idx * 450, minionsKilled: idx * 7, jungleMinionsKilled: 0 },
+          '10': { participantId: 10, totalGold: Math.round(oppTrajectory[idx] * 0.68), xp: idx * 355, minionsKilled: idx, jungleMinionsKilled: 0 },
+        };
         return {
           timestamp: idx * 60000,
-          participantFrames: {
-            '1': {
-              participantId: 1,
-              totalGold,
-              xp: idx * 450,
-              minionsKilled: idx * 6,
-              jungleMinionsKilled: 0,
-            },
-            '6': {
-              participantId: 6,
-              totalGold: oppTrajectory[idx],
-              xp: idx * 480,
-              minionsKilled: idx * 7,
-              jungleMinionsKilled: 0,
-            },
-          },
+          participantFrames: pf,
           events,
         };
       }),

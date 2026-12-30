@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/types.js';
 import { getChampionIconUrl } from '../ddragon.js';
 import { resolveChampion } from './championMeta.js';
+import { analyzeMacro } from './macroAutopsyEngine.js';
 
 export interface RiotMatchParticipant {
   puuid: string;
@@ -49,6 +50,9 @@ export interface RiotTimelineEvent {
   monsterType?: string;
   monsterSubType?: string;
   buildingType?: string;
+  teamId?: number;
+  laneType?: string;
+  towerType?: string;
   position?: { x: number; y: number };
 }
 
@@ -568,6 +572,16 @@ export function analyzeTimeline(
               ? 'normal'
               : 'other');
 
+  let macro: TimelineAutopsy['macro'] = null;
+  if (hasTimeline && !isRm) {
+    try {
+      macro = analyzeMacro(matchDetail, timelineData, playerId);
+    } catch (err) {
+      console.warn('[Prio] macroAutopsyEngine error:', err);
+      macro = null;
+    }
+  }
+
   return {
     matchId: matchDetail.metadata.matchId,
     championKey,
@@ -594,6 +608,7 @@ export function analyzeTimeline(
     deaths,
     nextMission,
     tiltAnalysis,
+    macro,
     source,
   };
 }
