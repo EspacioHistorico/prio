@@ -1,21 +1,117 @@
-import type { Gameplan30s } from '../../../shared/types';
+import type { Gameplan30s, ScoutPlayerCard } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
 import { PrioritySlab } from './PrioritySlab';
+import { SkillOrderMatrix } from './SkillOrderMatrix';
 
 interface GameplanViewProps {
   gameplan: Gameplan30s | null;
+}
+
+const ROLE_SHORT: Record<string, string> = {
+  TOP: 'TOP',
+  JUNGLE: 'JG',
+  MIDDLE: 'MID',
+  BOTTOM: 'ADC',
+  UTILITY: 'SUP',
+};
+
+function dmgColor(type: 'AD' | 'AP' | 'MIXED'): string {
+  if (type === 'AP') return 'text-[#38BDF8]';
+  if (type === 'AD') return 'text-[#F97316]';
+  return 'text-[#E9B949]';
+}
+
+function ScoutRow({ card, side }: { card: ScoutPlayerCard; side: 'ally' | 'enemy' }) {
+  const isPlayer = Boolean(card.isPlayer);
+  const isOpponent = Boolean(card.isLaneOpponent);
+  const borderClass = isPlayer
+    ? 'border-[#22D3EE]/70 bg-[#0D1E2E]/95'
+    : isOpponent
+      ? 'border-[#FB7185]/70 bg-[#23121E]/92'
+      : side === 'ally'
+        ? 'border-[#1B2A3E] bg-[#0B1422]/90'
+        : 'border-[#2A1E2B] bg-[#140F1A]/90';
+
+  return (
+    <div className={`rounded-[2px] border p-3 transition ${borderClass}`}>
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {card.iconUrl ? (
+            <img
+              src={card.iconUrl}
+              alt={card.championName}
+              className={`h-11 w-11 shrink-0 rounded-[2px] border object-cover ${
+                isPlayer ? 'border-[#22D3EE]' : isOpponent ? 'border-[#FB7185]' : 'border-[#1B2A3E]'
+              }`}
+            />
+          ) : (
+            <div className="h-11 w-11 shrink-0 rounded-[2px] bg-[#101927]" />
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#8BA0B8]">
+                {ROLE_SHORT[card.role] || card.role || '—'}
+              </span>
+              <span className="truncate text-[15px] font-bold text-[#F0F6FC]">
+                {card.championName}
+              </span>
+              <span className={`text-[10px] font-bold uppercase ${dmgColor(card.damageType)}`}>
+                {card.damageType}
+              </span>
+            </div>
+            <p className="truncate text-[12px] text-[#94ADC7] tabular-nums">
+              {card.summonerName ? `${card.summonerName} · ` : ''}
+              {card.statText}
+            </p>
+          </div>
+        </div>
+
+        <span
+          className={`shrink-0 rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.05em] ${
+            isPlayer
+              ? 'bg-[#22D3EE] text-[#050910]'
+              : isOpponent
+                ? 'bg-[#FB7185] text-[#050910]'
+                : card.threatLevel === 'ALTA'
+                  ? 'bg-[#F97316]/20 text-[#F97316] border border-[#F97316]/50'
+                  : card.hiddenByZen
+                    ? 'bg-[#101927] text-[#22D3EE] border border-[#22D3EE]/35'
+                    : card.tag === 'Buen momento'
+                      ? 'bg-[#34D399]/18 text-[#34D399] border border-[#34D399]/40'
+                      : 'bg-[#101927] text-[#8BA0B8] border border-[#1B2A3E]'
+          }`}
+        >
+          {card.tag}
+        </span>
+      </div>
+
+      <div className="mt-2 space-y-1 border-t border-[#1B2A3E]/80 pt-2 text-[12px]">
+        <p className="text-[#94ADC7]">
+          <span className="font-semibold text-[#E9B949]">Pico:</span> {card.powerspike}
+        </p>
+        {card.keyThreat && (
+          <p className="text-[#FB7185]">
+            <span className="font-semibold">Amenaza:</span> {card.keyThreat}
+          </p>
+        )}
+        {card.tip && (
+          <p className="text-[#C9D7E8]">{card.tip}</p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function GameplanView({ gameplan }: GameplanViewProps) {
   if (!gameplan) {
     return (
       <div className="space-y-6">
-        <PrioritySlab label="Plan">
-          <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+        <PrioritySlab label="Plan y Pantalla de Carga">
+          <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[42px]">
             Plan de 30 segundos en espera
           </h2>
-          <p className="mt-2 text-[15px] text-[#4A5658]">
-            Se activa automáticamente al confirmarse los campeones de la partida.
+          <p className="mt-2 text-[15px] text-[#94ADC7]">
+            Se activa automáticamente al confirmarse los campeones de la partida con el Scouting 5v5 completo de tu equipo y tus rivales.
           </p>
         </PrioritySlab>
       </div>
@@ -23,33 +119,33 @@ export function GameplanView({ gameplan }: GameplanViewProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Splash dual de ambos campeones enfrentados */}
       <ChampionSplash
         championKey={gameplan.playerChampionKey}
         secondaryChampionKey={gameplan.enemyChampionKey}
-        heightClass="h-[220px] sm:h-[260px]"
+        heightClass="h-[210px] sm:h-[245px]"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-[#9BA8A8]">
+            <p className="text-[13px] text-[#94ADC7]">
               Plan de línea · Parche {gameplan.patch}
               {gameplan.enemyLaner && gameplan.enemyLanerConfidence === 'likely' && (
-                <span className="ml-2 text-[#E9B949]">· Rival probable</span>
+                <span className="ml-2 font-semibold text-[#E9B949]">· Rival probable</span>
               )}
             </p>
-            <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[56px]">
+            <h2 className="font-display text-[44px] font-bold leading-none text-[#F0F6FC] sm:text-[56px]">
               {gameplan.playerChampion}
               {gameplan.enemyLaner && (
                 <>
-                  <span className="mx-2 text-[#9BA8A8]">vs</span>
+                  <span className="mx-2 text-[#22D3EE]">vs</span>
                   {gameplan.enemyLaner}
                 </>
               )}
             </h2>
           </div>
-          <span className="text-[13px] text-[#9BA8A8]">
-            Modo Zen {gameplan.zenModeActive ? 'activo' : 'desactivado'}
+          <span className="rounded-[2px] border border-[#22D3EE]/40 bg-[#0A1320]/90 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[#22D3EE]">
+            Modo Zen {gameplan.zenModeActive ? 'ON' : 'OFF'}
           </span>
         </div>
       </ChampionSplash>
@@ -58,100 +154,118 @@ export function GameplanView({ gameplan }: GameplanViewProps) {
       <PrioritySlab label="Tu regla de línea">
         <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <p className="text-[13px] font-semibold text-[#4A5658]">Cómo jugarlo</p>
-            <p className="mt-1 text-[16px] font-semibold leading-snug text-[#101314]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22D3EE]">
+              Cómo jugarlo
+            </p>
+            <p className="mt-1.5 text-[16px] font-semibold leading-snug text-[#F0F6FC]">
               {gameplan.laneBriefing.playTip}
             </p>
           </div>
-          <div>
-            <p className="text-[13px] font-semibold text-[#4A5658]">Cómo enfrentarlo</p>
-            <p className="mt-1 text-[16px] font-semibold leading-snug text-[#101314]">
+          <div className="border-t border-[#1B2A3E] pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E9B949]">
+              Cómo enfrentarlo
+            </p>
+            <p className="mt-1.5 text-[16px] font-semibold leading-snug text-[#F0F6FC]">
               {gameplan.laneBriefing.tradeRule}
             </p>
           </div>
         </div>
       </PrioritySlab>
 
+      {/* Orden compacto de habilidades */}
+      <SkillOrderMatrix championName={gameplan.playerChampion} compact />
+
+      {/* === SCOUTING 5v5 DE PANTALLA DE CARGA === */}
+      {gameplan.scoutingBoard && (
+        <section aria-label="Scouting 5v5 de pantalla de carga" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] pb-2">
+            <h3 className="text-[16px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
+              Scouting 5v5 · Pantalla de Carga
+            </h3>
+            <span className="text-[12px] text-[#8BA0B8]">
+              Estadísticas tuyas, de tu equipo y contrincantes
+            </span>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2.5">
+              <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+                Tu equipo ({gameplan.scoutingBoard.allies.length})
+              </p>
+              {gameplan.scoutingBoard.allies.map((a, idx) => (
+                <ScoutRow key={`ally-${a.championName}-${idx}`} card={a} side="ally" />
+              ))}
+            </div>
+            <div className="space-y-2.5">
+              <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#FB7185]">
+                Equipo rival ({gameplan.scoutingBoard.enemies.length})
+              </p>
+              {gameplan.scoutingBoard.enemies.map((e, idx) => (
+                <ScoutRow key={`enemy-${e.championName}-${idx}`} card={e} side="enemy" />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Detalles tácticos */}
-      <div className="grid gap-8 md:grid-cols-3">
-        <section className="space-y-3 border-t border-[#2C3437] pt-4">
-          <h3 className="text-[18px] font-semibold text-[#E9EEEC]">Powerspikes y amenaza</h3>
-          <div className="space-y-2.5 text-[15px]">
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className="hex-panel space-y-3 rounded-[2px] border-t-2 border-t-[#22D3EE] p-4">
+          <h3 className="text-[14px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+            Powerspikes y amenaza
+          </h3>
+          <div className="space-y-2.5 text-[14px]">
             <div>
-              <p className="text-[13px] text-[#9BA8A8]">Tu pico</p>
-              <p className="text-[#E9EEEC]">{gameplan.laneBriefing.powerspike}</p>
+              <p className="text-[12px] text-[#8BA0B8]">Tu pico</p>
+              <p className="font-semibold text-[#F0F6FC]">{gameplan.laneBriefing.powerspike}</p>
             </div>
             <div>
-              <p className="text-[13px] text-[#9BA8A8]">Pico del rival</p>
-              <p className="text-[#E9EEEC]">{gameplan.laneBriefing.enemyPowerspike}</p>
+              <p className="text-[12px] text-[#8BA0B8]">Pico del rival</p>
+              <p className="font-semibold text-[#F0F6FC]">{gameplan.laneBriefing.enemyPowerspike}</p>
             </div>
             <div>
-              <p className="text-[13px] text-[#9BA8A8]">Habilidad clave</p>
-              <p className="font-semibold text-[#F0646A]">{gameplan.laneBriefing.keyThreat}</p>
+              <p className="text-[12px] text-[#8BA0B8]">Habilidad clave</p>
+              <p className="font-bold text-[#FB7185]">{gameplan.laneBriefing.keyThreat}</p>
             </div>
           </div>
         </section>
 
-        <section className="space-y-3 border-t border-[#2C3437] pt-4">
-          <h3 className="text-[18px] font-semibold text-[#E9EEEC]">Condición de victoria</h3>
-          <p className="font-display text-[32px] font-bold leading-none text-[#E9EEEC]">
+        <section className="hex-panel space-y-3 rounded-[2px] border-t-2 border-t-[#E9B949] p-4">
+          <h3 className="text-[14px] font-bold uppercase tracking-[0.08em] text-[#E9B949]">
+            Condición de victoria
+          </h3>
+          <p className="font-display text-[32px] font-bold leading-none text-[#F0F6FC]">
             {gameplan.teamWinCondition.headline}
           </p>
-          <p className="text-[13px] text-[#9BA8A8]">
+          <p className="text-[12px] font-semibold text-[#94ADC7]">
             Tú: {gameplan.teamWinCondition.allyStyle} · Rival: {gameplan.teamWinCondition.enemyStyle}
           </p>
-          <p className="text-[15px] text-[#E9EEEC]">{gameplan.teamWinCondition.detail}</p>
+          <p className="text-[14px] text-[#F0F6FC]">{gameplan.teamWinCondition.detail}</p>
         </section>
 
-        <section className="space-y-3 border-t border-[#2C3437] pt-4">
-          <h3 className="text-[18px] font-semibold text-[#E9EEEC]">Alertas</h3>
+        <section className="hex-panel space-y-3 rounded-[2px] border-t-2 border-t-[#FB7185] p-4">
+          <h3 className="text-[14px] font-bold uppercase tracking-[0.08em] text-[#FB7185]">
+            Alertas
+          </h3>
           {gameplan.criticalAlerts.length === 0 ? (
-            <p className="text-[15px] text-[#9BA8A8]">Sin alertas críticas detectadas.</p>
+            <p className="text-[14px] text-[#8BA0B8]">Sin alertas críticas detectadas.</p>
           ) : (
             <ul className="space-y-2.5">
               {gameplan.criticalAlerts.map((a, idx) => (
                 <li
                   key={idx}
-                  className={`border-l-2 pl-3 text-[14px] ${
-                    a.severity === 'high' ? 'border-[#F0646A]' : 'border-[#E9B949]'
+                  className={`border-l-2 pl-3 text-[13px] ${
+                    a.severity === 'high' ? 'border-[#FB7185]' : 'border-[#E9B949]'
                   }`}
                 >
-                  <p className="font-semibold text-[#E9EEEC]">{a.title}</p>
-                  <p className="text-[#9BA8A8]">{a.detail}</p>
+                  <p className="font-bold text-[#F0F6FC]">{a.title}</p>
+                  <p className="text-[#94ADC7]">{a.detail}</p>
                 </li>
               ))}
             </ul>
           )}
         </section>
       </div>
-
-      {/* Equipo filtrado por Modo Zen */}
-      <section className="border-t border-[#2C3437] pt-4" aria-label="Tu equipo">
-        <h3 className="mb-3 text-[18px] font-semibold text-[#E9EEEC]">
-          Tu equipo
-        </h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {gameplan.zenFilteredAllies.map((a, idx) => (
-            <div key={`${a.championName}-${idx}`} className="flex items-center gap-3 py-1.5">
-              {a.iconUrl ? (
-                <img
-                  src={a.iconUrl}
-                  alt={a.championName}
-                  className="h-9 w-9 shrink-0 rounded-[4px] object-cover"
-                />
-              ) : (
-                <div className="h-9 w-9 shrink-0 rounded-[4px] bg-[#181D1F]" />
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-[#E9EEEC]">
-                  {a.championName}
-                </p>
-                <p className="truncate text-[13px] text-[#9BA8A8]">{a.statText}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

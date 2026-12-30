@@ -12,6 +12,38 @@ interface StatusBarProps {
   onOpenSettings: () => void;
 }
 
+function PrioEmblem() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 drop-shadow-[0_0_8px_rgba(34,211,238,0.45)]"
+    >
+      <polygon
+        points="16,2 28,9 28,23 16,30 4,23 4,9"
+        fill="#080E18"
+        stroke="#E9B949"
+        strokeWidth="1.75"
+      />
+      <polygon
+        points="16,4.8 25.5,10.3 25.5,21.7 16,27.2 6.5,21.7 6.5,10.3"
+        fill="none"
+        stroke="#22D3EE"
+        strokeOpacity="0.35"
+        strokeWidth="0.9"
+      />
+      <path
+        d="M11.5 23V9.5H17.6C20.2 9.5 21.8 11 21.8 13.4C21.8 15.8 20.2 17.3 17.6 17.3H14.5V23H11.5ZM14.5 14.8H17.2C18.3 14.8 18.9 14.3 18.9 13.4C18.9 12.5 18.3 12 17.2 12H14.5V14.8Z"
+        fill="#F0F6FC"
+      />
+      <polygon points="16.5,19 22,19 19.5,23 16.5,23" fill="#22D3EE" />
+    </svg>
+  );
+}
+
 export function StatusBar({
   connection,
   mode,
@@ -32,31 +64,34 @@ export function StatusBar({
   }, [canPin]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#2C3437] bg-[#101314]">
+    <header className="sticky top-0 z-30 border-b border-[#1B2A3E] bg-[#06090F]/88 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        {/* Marca */}
-        <div className="flex items-center gap-3">
-          <span className="font-display text-[28px] font-bold leading-none tracking-tight text-[#E9EEEC]">
-            Prio
-          </span>
-          <span className="text-[13px] text-[#9BA8A8] tabular-nums">
-            Parche {connection.patchVersion}
-          </span>
+        {/* Marca Hextech */}
+        <div className="flex items-center gap-2.5">
+          <PrioEmblem />
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-display text-[28px] font-bold leading-none tracking-[0.04em] text-[#F0F6FC]">
+              PRIO
+            </span>
+            <span className="rounded-[2px] border border-[#1E3048] bg-[#0D1624] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8BA0B8] tabular-nums">
+              Parche {connection.patchVersion}
+            </span>
+          </div>
         </div>
 
-        {/* Estado técnico compacto */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#9BA8A8]">
-          <span className="inline-flex items-center gap-1.5">
+        {/* Telemetría de conexión */}
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#8BA0B8]">
+          <span className="inline-flex items-center gap-2 rounded-[2px] border border-[#1B2A3E] bg-[#0B121E]/90 px-2.5 py-1">
             <span
               className={`h-2 w-2 rounded-full ${
                 !connection.lcuConnected
-                  ? 'bg-[#4A5658]'
+                  ? 'bg-[#4B5F77]'
                   : connection.lcuTransport === 'rest'
                     ? 'bg-[#E9B949]'
-                    : 'bg-[#58BD90]'
+                    : 'hex-pulse bg-[#34D399]'
               }`}
             />
-            <span className={connection.lcuConnected ? 'text-[#E9EEEC]' : 'text-[#9BA8A8]'}>
+            <span className={connection.lcuConnected ? 'font-medium text-[#F0F6FC]' : 'text-[#8BA0B8]'}>
               {!connection.lcuConnected
                 ? 'LoL cerrado'
                 : connection.lcuTransport === 'rest'
@@ -70,31 +105,33 @@ export function StatusBar({
           </span>
 
           {connection.liveClientConnected && (
-            <span className="inline-flex items-center gap-1.5 text-[#58BD90]">
-              <span className="h-2 w-2 rounded-full bg-[#58BD90]" />
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/10 px-2.5 py-1 text-[12px] font-semibold text-[#34D399]">
+              <span className="hex-pulse h-2 w-2 rounded-full bg-[#34D399]" />
               Partida en curso
             </span>
           )}
 
           {!wsConnected && (
-            <span className="text-[#F0646A]">Reconectando</span>
+            <span className="rounded-[2px] border border-[#FB7185]/40 bg-[#FB7185]/10 px-2 py-1 text-[12px] font-semibold text-[#FB7185]">
+              Reconectando
+            </span>
           )}
         </div>
 
         {/* Controles */}
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="flex rounded-[4px] border border-[#2C3437] bg-[#181D1F] p-0.5"
+            className="flex rounded-[3px] border border-[#1E3048] bg-[#0A111C] p-0.5"
             role="group"
             aria-label="Modo de datos"
           >
             <button
               type="button"
               onClick={() => onToggleMode('live')}
-              className={`min-h-[34px] rounded-[3px] px-3 text-[13px] font-semibold transition ${
+              className={`min-h-[34px] rounded-[2px] px-3 text-[13px] font-bold transition ${
                 mode === 'live'
-                  ? 'bg-[#E9EEEC] text-[#101314]'
-                  : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                  ? 'bg-gradient-to-r from-[#22D3EE] to-[#0EA5E9] text-[#050910] shadow-[0_0_12px_-2px_rgba(34,211,238,0.55)]'
+                  : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
               }`}
             >
               En vivo
@@ -102,10 +139,10 @@ export function StatusBar({
             <button
               type="button"
               onClick={() => onToggleMode('simulator')}
-              className={`min-h-[34px] rounded-[3px] px-3 text-[13px] font-semibold transition ${
+              className={`min-h-[34px] rounded-[2px] px-3 text-[13px] font-bold transition ${
                 mode === 'simulator'
-                  ? 'bg-[#E9EEEC] text-[#101314]'
-                  : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                  ? 'bg-gradient-to-r from-[#E9B949] to-[#F59E0B] text-[#06090F] shadow-[0_0_12px_-2px_rgba(233,185,73,0.45)]'
+                  : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
               }`}
             >
               Demo
@@ -116,10 +153,10 @@ export function StatusBar({
             type="button"
             onClick={onToggleZen}
             aria-pressed={zenMode}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-3 text-[13px] font-semibold transition ${
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[3px] border px-3 text-[13px] font-semibold transition ${
               zenMode
-                ? 'border-[#E9EEEC] bg-[#181D1F] text-[#E9EEEC]'
-                : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                ? 'border-[#22D3EE]/60 bg-[#22D3EE]/10 text-[#22D3EE] shadow-[0_0_12px_-4px_rgba(34,211,238,0.4)]'
+                : 'border-[#1E3048] bg-[#0B121E] text-[#8BA0B8] hover:border-[#22D3EE]/40 hover:text-[#F0F6FC]'
             }`}
             title="Oculta récords negativos para cuidar tu mental"
           >
@@ -136,10 +173,10 @@ export function StatusBar({
                   .then((next) => setPinned(Boolean(next)))
               }
               aria-pressed={pinned}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[13px] font-semibold transition ${
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[3px] border px-2.5 text-[13px] font-semibold transition ${
                 pinned
-                  ? 'border-[#E9B949] bg-[#E9B949]/15 text-[#E9B949]'
-                  : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                  ? 'border-[#E9B949]/80 bg-[#E9B949]/15 text-[#E9B949] shadow-[0_0_12px_-4px_rgba(233,185,73,0.5)]'
+                  : 'border-[#1E3048] bg-[#0B121E] text-[#8BA0B8] hover:border-[#E9B949]/45 hover:text-[#F0F6FC]'
               }`}
               title="Mantener Prio encima del cliente de LoL"
             >
@@ -151,7 +188,7 @@ export function StatusBar({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[4px] border border-[#2C3437] bg-[#101314] text-[#9BA8A8] transition hover:border-[#9BA8A8] hover:text-[#E9EEEC]"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[3px] border border-[#1E3048] bg-[#0B121E] text-[#8BA0B8] transition hover:border-[#22D3EE]/60 hover:text-[#22D3EE]"
             aria-label="Abrir ajustes"
           >
             <Settings className="h-4 w-4" />
@@ -161,8 +198,8 @@ export function StatusBar({
 
       {/* Franja fija en modo Demo */}
       {mode === 'simulator' && (
-        <div className="border-t border-[#2C3437] bg-[#181D1F] px-4 py-1.5 text-center text-[13px] font-medium text-[#E9EEEC]">
-          Demo: estos datos no son tuyos
+        <div className="border-t border-[#E9B949]/30 bg-gradient-to-r from-[#0B111B] via-[#1C180E] to-[#0B111B] px-4 py-1.5 text-center text-[12px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
+          Modo Demo activo · Estos datos son simulados
         </div>
       )}
     </header>

@@ -102,10 +102,10 @@ export function OverlayView() {
   return (
     <div style={{ width: scaledW, height: scaledH, overflow: 'hidden' }}>
       <div
-        className={`h-[126px] w-[276px] overflow-hidden rounded-none transition-opacity duration-150 motion-reduce:transition-none ${
+        className={`relative h-[126px] w-[276px] overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
           isPositioning
-            ? 'overlay-drag cursor-move border-2 border-dashed border-[#E9EEEC]'
-            : 'border border-[#2C3437]'
+            ? 'overlay-drag cursor-move border-2 border-dashed border-[#22D3EE]'
+            : 'border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
         }`}
         style={{
           opacity,
@@ -113,6 +113,12 @@ export function OverlayView() {
           transformOrigin: 'top left',
         }}
       >
+        {/* Línea energética superior cian → oro */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949]"
+        />
+
         {/* Top Strip (28px): agarrable con el ratón directamente en partida */}
         <div
           onMouseEnter={() => {
@@ -146,19 +152,19 @@ export function OverlayView() {
             void window.prioDesktop?.endOverlayDrag?.();
           }}
           title={!isPositioning && !isLocked ? 'Arrastra desde aquí para mover el panel' : undefined}
-          className={`flex h-[28px] select-none items-center justify-between gap-1.5 bg-[#E9EEEC] px-2 text-[#101314] ${
+          className={`flex h-[28px] select-none items-center justify-between gap-1.5 border-b border-[#1B2A3E] bg-[#0B1422] px-2 pt-[2px] text-[#F0F6FC] ${
             !isPositioning && !isLocked ? 'cursor-grab active:cursor-grabbing' : ''
           }`}
         >
           {isPositioning ? (
             <>
-              <span className="font-display text-[17px] font-bold leading-none">
+              <span className="font-display text-[17px] font-bold leading-none text-[#22D3EE]">
                 Arrastra donde quieras
               </span>
               <button
                 type="button"
                 onClick={() => void window.prioDesktop?.stopOverlayPositioning()}
-                className="overlay-no-drag flex h-[20px] items-center bg-[#101314] px-2 text-[11px] font-semibold text-[#E9EEEC]"
+                className="overlay-no-drag flex h-[20px] items-center rounded-[2px] bg-[#22D3EE] px-2 text-[11px] font-bold text-[#050910]"
               >
                 Guardar
               </button>
@@ -169,7 +175,7 @@ export function OverlayView() {
                 {!isLocked && (
                   <span
                     aria-hidden="true"
-                    className="mr-0.5 text-[11px] font-bold leading-none tracking-tighter text-[#4A5658]"
+                    className="mr-0.5 text-[11px] font-bold leading-none tracking-tighter text-[#22D3EE]/80"
                   >
                     ⋮⋮
                   </span>
@@ -179,25 +185,31 @@ export function OverlayView() {
                     src={plan.championIconUrl}
                     alt={plan.championName}
                     draggable={false}
-                    className="h-[18px] w-[18px] shrink-0 rounded-none border border-[#101314]/25 object-cover"
+                    className="h-[18px] w-[18px] shrink-0 rounded-[2px] border border-[#22D3EE]/50 object-cover"
                   />
                 )}
                 {showLive && live ? (
-                  <span className="truncate font-display text-[17px] font-bold leading-none text-[#101314] tabular-nums">
+                  <span className="truncate font-display text-[18px] font-bold leading-none text-[#E9B949] tabular-nums">
                     {live.currentGold.toLocaleString('es-ES')} oro
                   </span>
                 ) : (
-                  <span className="truncate font-display text-[17px] font-bold leading-none text-[#101314]">
+                  <span className="truncate font-display text-[17px] font-bold leading-none text-[#F0F6FC]">
                     {plan
                       ? `${plan.championName}${plan.confirmedEnemy ? ` vs ${plan.confirmedEnemy}` : ''}`
-                      : 'Prio'}
+                      : 'PRIO'}
                   </span>
                 )}
               </div>
 
               <div className="flex shrink-0 items-center gap-1">
                 {showLive && live && (
-                  <span className="bg-[#101314] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-[#E9B949] tabular-nums">
+                  <span
+                    className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tabular-nums ${
+                      live.buildComplete || live.options.length > 0
+                        ? 'bg-[#34D399] text-[#050910]'
+                        : 'border border-[#E9B949]/50 bg-[#06090F] text-[#E9B949]'
+                    }`}
+                  >
                     {live.buildComplete
                       ? '6/6'
                       : live.options.length > 0
@@ -207,7 +219,7 @@ export function OverlayView() {
                           : 'Línea'}
                   </span>
                 )}
-                <span className="text-[10px] font-semibold leading-none text-[#4A5658]">
+                <span className="text-[10px] font-semibold leading-none text-[#8BA0B8]">
                   {hotkeyLabel}
                 </span>
                 {!isLocked && (
@@ -217,7 +229,7 @@ export function OverlayView() {
                     aria-label="Bloquear posición"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => void window.prioDesktop?.setOverlayLocked?.(true)}
-                    className="flex h-[16px] w-[16px] items-center justify-center rounded-[2px] text-[#4A5658] hover:bg-[#101314]/15 hover:text-[#101314]"
+                    className="flex h-[16px] w-[16px] items-center justify-center rounded-[2px] text-[#8BA0B8] hover:bg-[#22D3EE]/20 hover:text-[#22D3EE]"
                   >
                     <Lock className="h-2.5 w-2.5" />
                   </button>
@@ -228,18 +240,18 @@ export function OverlayView() {
         </div>
 
         {/* Build Path Strip (40px): siempre click-through */}
-        <div className="pointer-events-none flex h-[40px] items-center justify-between gap-2 border-b border-[#2C3437]/90 bg-[#101314]/[0.94] px-2.5 text-[#E9EEEC]">
+        <div className="pointer-events-none flex h-[40px] items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
           <div className="flex shrink-0 items-center gap-0.5">
             {showLive && live && live.buildTrack.length > 0
               ? live.buildTrack.slice(0, 5).map((item, idx) => (
                   <div key={item.itemId} className="flex items-center gap-0.5">
-                    {idx > 0 && <span className="text-[10px] font-bold text-[#4A5658]">›</span>}
+                    {idx > 0 && <span className="text-[10px] font-bold text-[#22D3EE]/60">›</span>}
                     <div
                       title={item.name}
-                      className={`relative h-[28px] w-[28px] shrink-0 overflow-hidden bg-[#181D1F] ${
+                      className={`relative h-[28px] w-[28px] shrink-0 overflow-hidden rounded-[2px] bg-[#0B111B] ${
                         item.status === 'next'
                           ? 'ring-2 ring-[#E9B949]'
-                          : 'border border-[#2C3437]'
+                          : 'border border-[#1B2A3E]'
                       }`}
                     >
                       <img
@@ -247,11 +259,11 @@ export function OverlayView() {
                         alt={item.name}
                         draggable={false}
                         className={`h-full w-full object-cover ${
-                          item.status === 'owned' ? 'opacity-45' : ''
+                          item.status === 'owned' ? 'opacity-40' : ''
                         }`}
                       />
                       {item.status === 'owned' && (
-                        <span className="absolute bottom-0 right-0 flex h-[12px] w-[12px] items-center justify-center bg-[#101314] text-[9px] font-bold leading-none text-[#58BD90]">
+                        <span className="absolute bottom-0 right-0 flex h-[12px] w-[12px] items-center justify-center bg-[#06090F] text-[9px] font-bold leading-none text-[#34D399]">
                           ✓
                         </span>
                       )}
@@ -260,19 +272,19 @@ export function OverlayView() {
                 ))
               : level1Items.map((it, idx) => (
                   <div key={it.itemId} className="flex items-center gap-0.5">
-                    {idx > 0 && <span className="text-[10px] font-bold text-[#4A5658]">›</span>}
+                    {idx > 0 && <span className="text-[10px] font-bold text-[#22D3EE]/60">›</span>}
                     <img
                       src={it.iconUrl}
                       alt={it.name}
                       title={it.name}
                       draggable={false}
-                      className="h-[28px] w-[28px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
+                      className="h-[28px] w-[28px] rounded-[2px] border border-[#1B2A3E] bg-[#0B111B] object-cover"
                     />
                   </div>
                 ))}
           </div>
 
-          <span className="min-w-0 truncate text-right text-[11px] font-semibold text-[#E9B949]">
+          <span className="min-w-0 truncate text-right text-[11px] font-bold text-[#22D3EE]">
             {showLive && live
               ? live.buildComplete
                 ? 'Completa'
@@ -284,7 +296,7 @@ export function OverlayView() {
         </div>
 
         {/* Buy / Progress Strip (58px): siempre click-through */}
-        <div className="pointer-events-none flex h-[58px] flex-col justify-center bg-[#101314]/[0.93] px-2.5 py-1.5 text-[#E9EEEC]">
+        <div className="pointer-events-none flex h-[58px] flex-col justify-center bg-[#070C14]/[0.94] px-2.5 py-1.5 text-[#F0F6FC]">
           {showLive && live ? (
             live.options.length > 0 ? (
               <div className="space-y-1">
@@ -306,18 +318,18 @@ export function OverlayView() {
                               alt={b.name}
                               title={b.name}
                               draggable={false}
-                              className="h-[20px] w-[20px] border border-[#2C3437] bg-[#181D1F] object-cover"
+                              className="h-[20px] w-[20px] rounded-[2px] border border-[#1B2A3E] bg-[#0B111B] object-cover"
                             />
                           ))}
                         </div>
-                        <span className="truncate text-[12px] font-semibold leading-none text-[#E9EEEC]">
+                        <span className="truncate text-[12px] font-semibold leading-none text-[#F0F6FC]">
                           {opt.buys.map((b) => b.name).join(' + ')}
                         </span>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1 tabular-nums leading-none">
                         {totalDiscount > 0 && (
-                          <span className="text-[10px] font-semibold text-[#58BD90]">
+                          <span className="text-[10px] font-bold text-[#34D399]">
                             -{totalDiscount}g
                           </span>
                         )}
@@ -330,7 +342,7 @@ export function OverlayView() {
                 })}
               </div>
             ) : live.buildComplete ? (
-              <p className="text-center text-[12px] font-medium text-[#9BA8A8]">
+              <p className="text-center text-[12px] font-bold text-[#34D399]">
                 Build completa (6/6)
               </p>
             ) : live.nextTarget ? (
@@ -341,9 +353,9 @@ export function OverlayView() {
                       src={live.nextTarget.iconUrl}
                       alt={live.nextTarget.name}
                       draggable={false}
-                      className="h-[24px] w-[24px] shrink-0 border border-[#E9B949]/60 bg-[#181D1F] object-cover"
+                      className="h-[24px] w-[24px] shrink-0 rounded-[2px] border border-[#E9B949]/65 bg-[#0B111B] object-cover"
                     />
-                    <span className="truncate text-[12px] font-semibold leading-tight text-[#E9EEEC]">
+                    <span className="truncate text-[12px] font-semibold leading-tight text-[#F0F6FC]">
                       {live.nextTarget.name}
                     </span>
                   </div>
@@ -351,27 +363,27 @@ export function OverlayView() {
                     <p className="text-[12px] font-bold text-[#E9B949]">
                       {live.nextTarget.payNow.toLocaleString('es-ES')}g
                     </p>
-                    <p className="text-[10px] text-[#9BA8A8]">
+                    <p className="text-[10px] text-[#94ADC7]">
                       faltan {missingForTarget.toLocaleString('es-ES')}g
                     </p>
                   </div>
                 </div>
-                <div className="mt-1.5 h-[3px] w-full overflow-hidden bg-[#2C3437]">
+                <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-[1px] bg-[#1B2A3E]">
                   <div
-                    className="h-full bg-[#E9B949] transition-all duration-150 motion-reduce:transition-none"
+                    className="h-full bg-gradient-to-r from-[#22D3EE] to-[#E9B949] transition-all duration-150 motion-reduce:transition-none"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
               </div>
             ) : (
-              <p className="truncate text-[12px] text-[#9BA8A8]">Sigue farmeando.</p>
+              <p className="truncate text-[12px] text-[#94ADC7]">Sigue farmeando.</p>
             )
           ) : (
             <div className="flex flex-col justify-center gap-1">
-              <p className="truncate text-[12px] font-medium text-[#E9EEEC]">
+              <p className="truncate text-[12px] font-semibold text-[#F0F6FC]">
                 {plan?.laneRule || 'Plan de línea en espera'}
               </p>
-              <p className="truncate text-[11px] text-[#9BA8A8]">
+              <p className="truncate text-[11px] text-[#94ADC7]">
                 {plan?.missionTitle || 'Sin misión activa'}
               </p>
             </div>

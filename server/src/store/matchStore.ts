@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { MatchSummary, PlayerProfile } from '../../../shared/types.js';
+import type { LpHistoryPoint, MatchSummary, PlayerProfile } from '../../../shared/types.js';
 import { getDataDir } from '../config.js';
 
 export interface ProfileStoreData {
@@ -13,6 +13,7 @@ export interface ProfileStoreData {
   prioItemSetUid?: string;
   profile: PlayerProfile | null;
   matches: MatchSummary[];
+  lpHistory?: LpHistoryPoint[];
 }
 
 export function canonicalGameId(rawId: string | number): string {
@@ -61,6 +62,7 @@ export function loadProfileStore(accountKey: string): ProfileStoreData {
       prioItemSetUid: parsed.prioItemSetUid,
       profile: parsed.profile || null,
       matches: parsed.matches,
+      lpHistory: Array.isArray(parsed.lpHistory) ? parsed.lpHistory : [],
     };
   } catch (err) {
     console.warn(`[matchStore] Archivo corrupto detectado (${filePath}), renombrando a .corrupt:`, err);
@@ -91,6 +93,7 @@ export function saveProfileStoreAtomic(accountKey: string, data: ProfileStoreDat
     ...(data.prioItemSetUid ? { prioItemSetUid: data.prioItemSetUid } : {}),
     profile: data.profile,
     matches: data.matches,
+    ...(data.lpHistory && data.lpHistory.length > 0 ? { lpHistory: data.lpHistory } : {}),
   };
   fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
   fs.renameSync(tmpPath, targetPath);

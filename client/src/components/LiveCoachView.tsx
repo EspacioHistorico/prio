@@ -28,10 +28,10 @@ export function LiveCoachView({
     return (
       <div className="space-y-6">
         <PrioritySlab label="En vivo">
-          <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+          <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[42px]">
             Esperando partida en vivo
           </h2>
-          <p className="mt-2 text-[15px] text-[#4A5658]">
+          <p className="mt-2 text-[15px] text-[#94ADC7]">
             Entra a una partida o a la Herramienta de Práctica en LoL. Prio leerá tu oro e ítems reales cada 2.5 segundos.
           </p>
         </PrioritySlab>
@@ -60,10 +60,10 @@ export function LiveCoachView({
   const primaryBuy = displayedBuys[0];
 
   return (
-    <div className="space-y-6">
-      {/* === POR ENCIMA DEL PLIEGUE (legible en 2 segundos, SIN splash) === */}
+    <div className="space-y-5">
+      {/* === POR ENCIMA DEL PLIEGUE (SIN splash para escaneo instantáneo) === */}
 
-      {/* La Losa (única): Opciones para tu próximo back o Build completa */}
+      {/* La Losa (única): Opciones para tu próximo back */}
       <PrioritySlab
         label={
           nextBack.buildComplete
@@ -75,10 +75,10 @@ export function LiveCoachView({
       >
         {nextBack.buildComplete ? (
           <div>
-            <h2 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[40px]">
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#34D399] sm:text-[42px]">
               Build completa
             </h2>
-            <p className="mt-1 text-[15px] text-[#4A5658]">
+            <p className="mt-1 text-[15px] text-[#94ADC7]">
               Tus 6 espacios están completos.
             </p>
           </div>
@@ -95,13 +95,13 @@ export function LiveCoachView({
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setSelectedOptionId(opt.id)}
-                      className={`min-h-[34px] rounded-[4px] border px-3 text-[13px] font-semibold tabular-nums transition ${
+                      className={`min-h-[34px] rounded-[2px] border px-3 text-[12px] font-bold uppercase tracking-[0.04em] tabular-nums transition ${
                         selected
-                          ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
-                          : 'border-[#4A5658]/50 bg-transparent text-[#101314] hover:border-[#101314]'
+                          ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910] shadow-[0_0_12px_-2px_rgba(34,211,238,0.5)]'
+                          : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:border-[#22D3EE]/50 hover:text-[#F0F6FC]'
                       }`}
                     >
-                      {opt.label} · {opt.totalSpend}
+                      {opt.label} · {opt.totalSpend}g
                     </button>
                   );
                 })}
@@ -115,29 +115,29 @@ export function LiveCoachView({
                     <img
                       src={buy.iconUrl}
                       alt={buy.name}
-                      className="h-12 w-12 shrink-0 rounded-[4px] bg-[#101314] object-cover"
+                      className="h-14 w-14 shrink-0 rounded-[2px] border border-[#E9B949]/60 bg-[#06090F] object-cover shadow-[0_0_16px_-4px_rgba(233,185,73,0.45)]"
                     />
                     <div>
-                      <p className="font-display text-[32px] font-bold leading-none text-[#101314] sm:text-[38px]">
+                      <p className="font-display text-[34px] font-bold leading-none text-[#F0F6FC] sm:text-[40px]">
                         {buy.name}
-                        <span className="ml-2.5 text-[#4A5658] tabular-nums">{buy.payNow}</span>
+                        <span className="ml-2.5 text-[#E9B949] tabular-nums">{buy.payNow}g</span>
                       </p>
                       {buy.discount > 0 ? (
-                        <p className="mt-0.5 text-[13px] font-medium text-[#101314] tabular-nums">
-                          {buy.cost} en total · ya tienes {buy.discount}
+                        <p className="mt-0.5 text-[13px] font-semibold text-[#34D399] tabular-nums">
+                          {buy.cost}g en total · ya tienes {buy.discount}g
                         </p>
                       ) : !nextBack.discountAvailable ? (
-                        <p className="mt-0.5 text-[13px] text-[#4A5658]">
+                        <p className="mt-0.5 text-[12px] text-[#8BA0B8]">
                           sin descuento calculado
                         </p>
                       ) : null}
-                      <p className="mt-0.5 text-[14px] text-[#4A5658]">{buy.reason}</p>
+                      <p className="mt-0.5 text-[13px] text-[#94ADC7]">{buy.reason}</p>
                     </div>
                   </div>
                 ))}
               </div>
               {nextBack.urgentPivot && (
-                <p className="w-full text-[14px] font-semibold text-[#B4232A]">
+                <p className="w-full rounded-[2px] border-l-2 border-[#FB7185] bg-[#FB7185]/10 px-3 py-1.5 text-[13px] font-semibold text-[#FB7185]">
                   {nextBack.urgentPivot}
                 </p>
               )}
@@ -145,21 +145,23 @@ export function LiveCoachView({
           </div>
         ) : (
           <div>
-            <h2 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[40px]">
-              Sigue farmeando: te faltan {nextBack.goldNeededForSpike.toLocaleString('es-ES')} de oro para {nextBack.spikeItemName}
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[40px]">
+              Sigue farmeando: te faltan{' '}
+              <span className="text-[#E9B949]">{nextBack.goldNeededForSpike.toLocaleString('es-ES')}</span>{' '}
+              de oro para {nextBack.spikeItemName}
             </h2>
           </div>
         )}
       </PrioritySlab>
 
       {/* Oro gigante + Daño enemigo AD/AP + Mayor amenaza */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2C3437] pb-4">
+      <div className="space-y-4">
+        <div className="hex-panel flex flex-wrap items-end justify-between gap-4 rounded-[2px] p-4">
           <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums">
-            <span className="font-display text-[56px] font-bold leading-none text-[#E9B949] md:text-[72px]">
+            <span className="font-display text-[56px] font-bold leading-none text-[#E9B949] drop-shadow-[0_0_18px_rgba(233,185,73,0.3)] md:text-[72px]">
               {nextBack.currentGold.toLocaleString('es-ES')} oro
             </span>
-            <span className="text-[15px] text-[#9BA8A8]">
+            <span className="text-[14px] text-[#94ADC7]">
               {nextBack.buildComplete
                 ? 'build completa'
                 : nextBack.goldNeededForSpike > 0
@@ -173,21 +175,21 @@ export function LiveCoachView({
               <button
                 type="button"
                 onClick={() => onAdjustGold({ delta: 300 })}
-                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                className="hex-btn-ghost min-h-[34px] rounded-[2px] px-3 text-[12px] font-bold"
               >
                 +300 oro
               </button>
               <button
                 type="button"
                 onClick={() => onAdjustGold({ delta: 800 })}
-                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                className="hex-btn-ghost min-h-[34px] rounded-[2px] px-3 text-[12px] font-bold"
               >
                 +800 oro
               </button>
               <button
                 type="button"
                 onClick={() => onAdjustGold({ gold: 1350 })}
-                className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+                className="hex-btn-ghost min-h-[34px] rounded-[2px] px-3 text-[12px] font-bold text-[#E9B949]"
               >
                 1350
               </button>
@@ -196,63 +198,63 @@ export function LiveCoachView({
         </div>
 
         {/* Barra de daño enemigo */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between text-[14px] font-semibold tabular-nums">
+        <div className="hex-panel rounded-[2px] p-4">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[14px] font-bold tabular-nums">
             <span>
-              <span className="text-[#F0803C]">AD {enemyDamageSplit.ad}%</span>
-              <span className="mx-2 text-[#4A5658]">/</span>
-              <span className="text-[#6AA8F7]">AP {enemyDamageSplit.ap}%</span>
+              <span className="text-[#F97316]">AD {enemyDamageSplit.ad}%</span>
+              <span className="mx-2 text-[#8BA0B8]">/</span>
+              <span className="text-[#38BDF8]">AP {enemyDamageSplit.ap}%</span>
             </span>
-            <span className="text-[13px] font-normal text-[#9BA8A8]">
+            <span className="text-[12px] font-medium text-[#94ADC7]">
               {liveGame.activePlayer.championName} · Nv {liveGame.activePlayer.level} ·{' '}
               {liveGame.activePlayer.cs} CS ({liveGame.activePlayer.csPerMin}/min) · {formatClock(liveGame.gameTime)}
             </span>
           </div>
-          <div className="flex h-3 overflow-hidden bg-[#181D1F]">
-            <div className="bg-[#F0803C]" style={{ width: `${enemyDamageSplit.ad}%` }} />
-            <div className="bg-[#6AA8F7]" style={{ width: `${enemyDamageSplit.ap}%` }} />
+          <div className="flex h-3 overflow-hidden rounded-[1px] bg-[#06090F]">
+            <div className="bg-[#F97316]" style={{ width: `${enemyDamageSplit.ad}%` }} />
+            <div className="bg-[#38BDF8]" style={{ width: `${enemyDamageSplit.ap}%` }} />
           </div>
         </div>
 
         {/* Mayor amenaza */}
         {topThreat && (
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2C3437] pb-4">
+          <div className="hex-panel flex flex-wrap items-center justify-between gap-4 rounded-[2px] border-l-2 border-l-[#FB7185] p-4">
             <div className="flex items-center gap-3">
               <img
                 src={topThreat.iconUrl}
                 alt={topThreat.championName}
-                className="h-11 w-11 shrink-0 rounded-[4px] object-cover"
+                className="h-12 w-12 shrink-0 rounded-[2px] border border-[#FB7185]/60 object-cover"
               />
               <div>
                 <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
-                  <span className="text-[18px] font-semibold text-[#E9EEEC]">
+                  <span className="text-[18px] font-bold text-[#F0F6FC]">
                     {topThreat.championName}
                   </span>
-                  <span className="text-[15px] text-[#9BA8A8]">{topThreat.kda}</span>
+                  <span className="text-[14px] text-[#94ADC7]">{topThreat.kda}</span>
                   <span
-                    className={`text-[13px] font-bold ${
+                    className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                       topThreat.threatLevel === 'EXTREMA'
-                        ? 'text-[#F0646A]'
+                        ? 'bg-[#FB7185] text-[#06090F]'
                         : topThreat.threatLevel === 'ALTA'
-                          ? 'text-[#F0803C]'
-                          : 'text-[#9BA8A8]'
+                          ? 'bg-[#F97316] text-[#06090F]'
+                          : 'bg-[#1E3048] text-[#F0F6FC]'
                     }`}
                   >
                     {topThreat.threatLevel}
                   </span>
                   <span
-                    className={`text-[13px] font-semibold ${
+                    className={`text-[12px] font-bold ${
                       topThreat.damageType === 'AP'
-                        ? 'text-[#6AA8F7]'
+                        ? 'text-[#38BDF8]'
                         : topThreat.damageType === 'AD'
-                          ? 'text-[#F0803C]'
-                          : 'text-[#9BA8A8]'
+                          ? 'text-[#F97316]'
+                          : 'text-[#8BA0B8]'
                     }`}
                   >
                     {topThreat.damageType}
                   </span>
                 </div>
-                <p className="text-[13px] text-[#9BA8A8]">{topThreat.reason}</p>
+                <p className="text-[13px] text-[#94ADC7]">{topThreat.reason}</p>
               </div>
             </div>
 
@@ -263,7 +265,7 @@ export function LiveCoachView({
                   src={it.iconUrl}
                   alt={it.name}
                   title={it.name}
-                  className="h-8 w-8 rounded-[4px] bg-[#181D1F] object-cover"
+                  className="h-8 w-8 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
                 />
               ))}
             </div>
@@ -272,58 +274,58 @@ export function LiveCoachView({
       </div>
 
       {/* === DEBAJO DEL PLIEGUE === */}
-      <div className="grid gap-10 pt-2 lg:grid-cols-12">
+      <div className="grid gap-5 pt-1 lg:grid-cols-12">
         <section className="space-y-4 lg:col-span-7" aria-label="Otras amenazas y alertas">
           {(antiHealNeeded || penetrationNeeded) && (
             <div className="space-y-2">
               {antiHealNeeded && (
-                <p className="border-l-2 border-[#E9B949] pl-3 text-[14px] text-[#E9EEEC]">
-                  <strong>Cortacuras:</strong> {antiHealReason}
+                <p className="hex-panel rounded-[2px] border-l-2 border-l-[#E9B949] px-3.5 py-2.5 text-[13px] text-[#F0F6FC]">
+                  <strong className="text-[#E9B949]">Cortacuras:</strong> {antiHealReason}
                 </p>
               )}
               {penetrationNeeded && (
-                <p className="border-l-2 border-[#6AA8F7] pl-3 text-[14px] text-[#E9EEEC]">
-                  <strong>Penetración:</strong> {penetrationReason}
+                <p className="hex-panel rounded-[2px] border-l-2 border-l-[#38BDF8] px-3.5 py-2.5 text-[13px] text-[#F0F6FC]">
+                  <strong className="text-[#38BDF8]">Penetración:</strong> {penetrationReason}
                 </p>
               )}
             </div>
           )}
 
           <div>
-            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+            <h3 className="mb-2 border-b border-[#1B2A3E] pb-2 text-[15px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
               Resto del equipo enemigo
             </h3>
-            <ul className="divide-y divide-[#2C3437]">
+            <ul className="space-y-2">
               {otherThreats.map((t) => (
                 <li
                   key={t.championName}
-                  className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                  className="hex-panel flex flex-wrap items-center justify-between gap-3 rounded-[2px] p-3"
                 >
                   <div className="flex items-center gap-3">
                     <img
                       src={t.iconUrl}
                       alt={t.championName}
-                      className="h-9 w-9 rounded-[4px] object-cover"
+                      className="h-9 w-9 rounded-[2px] border border-[#1B2A3E] object-cover"
                     />
                     <div>
                       <div className="flex items-center gap-2 tabular-nums">
-                        <span className="text-[15px] font-semibold text-[#E9EEEC]">
+                        <span className="text-[15px] font-bold text-[#F0F6FC]">
                           {t.championName}
                         </span>
-                        <span className="text-[14px] text-[#9BA8A8]">{t.kda}</span>
+                        <span className="text-[13px] text-[#94ADC7]">{t.kda}</span>
                         <span
-                          className={`text-[13px] font-medium ${
+                          className={`text-[12px] font-bold ${
                             t.damageType === 'AP'
-                              ? 'text-[#6AA8F7]'
+                              ? 'text-[#38BDF8]'
                               : t.damageType === 'AD'
-                                ? 'text-[#F0803C]'
-                                : 'text-[#9BA8A8]'
+                                ? 'text-[#F97316]'
+                                : 'text-[#8BA0B8]'
                           }`}
                         >
                           {t.damageType}
                         </span>
                       </div>
-                      <p className="text-[13px] text-[#9BA8A8]">{t.reason}</p>
+                      <p className="text-[12px] text-[#8BA0B8]">{t.reason}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
@@ -333,7 +335,7 @@ export function LiveCoachView({
                         src={it.iconUrl}
                         alt={it.name}
                         title={it.name}
-                        className="h-7 w-7 rounded-[4px] bg-[#181D1F] object-cover"
+                        className="h-7 w-7 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
                       />
                     ))}
                   </div>
@@ -343,62 +345,64 @@ export function LiveCoachView({
           </div>
         </section>
 
-        <section className="space-y-6 lg:col-span-5" aria-label="Ruta de ítems y misión">
-          <div>
-            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+        <section className="space-y-4 lg:col-span-5" aria-label="Ruta de ítems y misión">
+          <div className="hex-panel rounded-[2px] border-t-2 border-t-[#34D399] p-4">
+            <h3 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#34D399]">
               Tu misión en vivo
             </h3>
-            <p className="text-[15px] font-semibold text-[#E9EEEC]">
+            <p className="mt-1 text-[15px] font-bold text-[#F0F6FC]">
               {activeMissionProgress.title}
             </p>
             <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
               <span
-                className={`font-display text-[36px] font-bold leading-none ${
-                  activeMissionProgress.onTrack ? 'text-[#58BD90]' : 'text-[#F0646A]'
+                className={`font-display text-[38px] font-bold leading-none ${
+                  activeMissionProgress.onTrack ? 'text-[#34D399]' : 'text-[#FB7185]'
                 }`}
               >
                 {activeMissionProgress.current} / {activeMissionProgress.target}
               </span>
-              <span className="text-[13px] text-[#9BA8A8]">
+              <span className="text-[12px] text-[#94ADC7]">
                 {activeMissionProgress.statusText}
               </span>
             </div>
           </div>
 
-          <div>
-            <h3 className="mb-2 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+          <div className="hex-panel rounded-[2px] p-4">
+            <h3 className="mb-2 border-b border-[#1B2A3E] pb-2 text-[14px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
               Ruta adaptativa
             </h3>
-            <ul className="divide-y divide-[#2C3437]">
+            <ul className="divide-y divide-[#1B2A3E]">
               {adaptiveItemOrder.map((slot) => (
                 <li
                   key={slot.slot}
                   className={`flex items-center gap-3 py-2 ${
-                    slot.status === 'owned' ? 'opacity-60' : ''
+                    slot.status === 'owned' ? 'opacity-55' : ''
                   }`}
                 >
                   <img
                     src={slot.iconUrl}
                     alt={slot.name}
-                    className="h-9 w-9 shrink-0 rounded-[4px] bg-[#181D1F] object-cover"
+                    className={`h-9 w-9 shrink-0 rounded-[2px] border bg-[#06090F] object-cover ${
+                      slot.status === 'next' ? 'border-[#E9B949]' : 'border-[#1B2A3E]'
+                    }`}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-[#E9EEEC]">
+                    <p className="truncate text-[14px] font-bold text-[#F0F6FC]">
                       {slot.name}
                       {slot.pivoted && (
-                        <span className="ml-2 text-[13px] font-normal text-[#E9B949]">
+                        <span className="ml-2 text-[11px] font-bold uppercase text-[#E9B949]">
                           pivote
                         </span>
                       )}
                     </p>
-                    <p className="truncate text-[13px] text-[#9BA8A8]">{slot.reason}</p>
+                    <p className="truncate text-[12px] text-[#8BA0B8]">{slot.reason}</p>
                   </div>
-                  <span className="shrink-0 text-[13px] text-[#9BA8A8] tabular-nums">
+                  <span className="shrink-0 text-[12px] font-semibold text-[#94ADC7] tabular-nums">
                     {slot.status === 'owned'
                       ? 'Comprado'
                       : slot.discount > 0
-                        ? `${slot.payNow} (${slot.cost})`
-                        : `${slot.payNow}`}
+                        ? `${slot.payNow}g (${slot.cost}g)`
+                        : `${slot.payNow}g`}
                   </span>
                 </li>
               ))}

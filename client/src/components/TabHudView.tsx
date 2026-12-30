@@ -7,19 +7,19 @@ function stateAccent(gameState: TabHudSnapshot['gameState']): {
   border: string;
 } {
   if (gameState === 'ahead') {
-    return { bg: 'bg-[#58BD90]', text: 'text-[#101314]', border: 'border-[#58BD90]' };
+    return { bg: 'bg-[#34D399]', text: 'text-[#050910]', border: 'border-[#34D399]/70' };
   }
   if (gameState === 'behind') {
-    return { bg: 'bg-[#F0646A]', text: 'text-[#101314]', border: 'border-[#F0646A]' };
+    return { bg: 'bg-[#FB7185]', text: 'text-[#050910]', border: 'border-[#FB7185]/70' };
   }
-  return { bg: 'bg-[#E9B949]', text: 'text-[#101314]', border: 'border-[#E9B949]' };
+  return { bg: 'bg-[#E9B949]', text: 'text-[#050910]', border: 'border-[#E9B949]/70' };
 }
 
 function threatPill(level: 'EXTREMA' | 'ALTA' | 'MEDIA' | 'BAJA'): string {
-  if (level === 'EXTREMA') return 'bg-[#F0646A] text-[#101314]';
-  if (level === 'ALTA') return 'bg-[#F0803C] text-[#101314]';
-  if (level === 'MEDIA') return 'bg-[#E9B949] text-[#101314]';
-  return 'bg-[#2C3437] text-[#E9EEEC]';
+  if (level === 'EXTREMA') return 'bg-[#FB7185] text-[#050910]';
+  if (level === 'ALTA') return 'bg-[#F97316] text-[#050910]';
+  if (level === 'MEDIA') return 'bg-[#E9B949] text-[#050910]';
+  return 'bg-[#1E3048] text-[#F0F6FC]';
 }
 
 export function TabHudView() {
@@ -74,7 +74,7 @@ export function TabHudView() {
   const isWaiting = !personalBack && enemyCounters.threats.length === 0;
 
   return (
-    <div className="pointer-events-none fixed inset-0 select-none overflow-hidden text-[#E9EEEC]">
+    <div className="pointer-events-none fixed inset-0 select-none overflow-hidden text-[#F0F6FC]">
       {/*
         Layout de 2 columnas laterales puras (1920x1080):
         - Centro SUPERIOR (x: 24%..76%, y: 0%..74%): 100% LIBRE para objetivos/reloj y el marcador Tab de Riot.
@@ -87,46 +87,47 @@ export function TabHudView() {
         style={{ transform: `scale(${tabScale})`, transformOrigin: 'top left' }}
       >
         {/* Tarjeta 1: Plan Macro */}
-        <div className={`border ${accent.border}/70 bg-[#101314]/[0.95]`}>
-          <div className="flex items-center justify-between gap-2 border-b border-[#2C3437] bg-[#E9EEEC] px-3 py-1.5 text-[#101314]">
+        <div className={`overflow-hidden rounded-[2px] border ${accent.border} bg-[#070C14]/[0.95] shadow-[0_10px_28px_rgba(0,0,0,0.8)]`}>
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949]" />
+          <div className="flex items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#0B1422] px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
-                className={`px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                   data.mode === 'soloq'
-                    ? 'bg-[#101314] text-[#E9B949]'
-                    : 'bg-[#101314] text-[#6AA8F7]'
+                    ? 'bg-[#E9B949] text-[#050910]'
+                    : 'bg-[#22D3EE] text-[#050910]'
                 }`}
               >
                 {data.mode === 'soloq' ? 'SOLO Q' : 'EQUIPO'}
               </span>
-              <span className={`${accent.bg} ${accent.text} truncate px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide`}>
+              <span className={`${accent.bg} ${accent.text} truncate rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide`}>
                 {macroPlan.badge}
               </span>
             </div>
-            <span className="shrink-0 font-display text-[17px] font-bold leading-none">
+            <span className="shrink-0 font-display text-[17px] font-bold leading-none text-[#22D3EE]">
               {macroPlan.phaseLabel}
             </span>
           </div>
 
-          <div className="flex items-center justify-between border-b border-[#2C3437] bg-[#181D1F] px-3 py-1 text-[11px] font-bold tabular-nums text-[#C9D2D1]">
+          <div className="flex items-center justify-between border-b border-[#1B2A3E] bg-[#09111D] px-3 py-1 text-[11px] font-bold tabular-nums text-[#C9D7E8]">
             <span>
-              Kills <span className="text-[#58BD90]">{scoreSummary.allyKills}</span>–<span className="text-[#F0646A]">{scoreSummary.enemyKills}</span>
+              Kills <span className="text-[#34D399]">{scoreSummary.allyKills}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyKills}</span>
             </span>
             <span>
-              Drag <span className="text-[#58BD90]">{scoreSummary.allyDragons}</span>–<span className="text-[#F0646A]">{scoreSummary.enemyDragons}</span>
+              Drag <span className="text-[#34D399]">{scoreSummary.allyDragons}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyDragons}</span>
             </span>
             <span>
-              Torres <span className="text-[#58BD90]">{scoreSummary.allyTowers}</span>–<span className="text-[#F0646A]">{scoreSummary.enemyTowers}</span>
+              Torres <span className="text-[#34D399]">{scoreSummary.allyTowers}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyTowers}</span>
             </span>
             {(scoreSummary.allyBarons > 0 || scoreSummary.enemyBarons > 0) && (
               <span>
-                Barón <span className="text-[#58BD90]">{scoreSummary.allyBarons}</span>–<span className="text-[#F0646A]">{scoreSummary.enemyBarons}</span>
+                Barón <span className="text-[#34D399]">{scoreSummary.allyBarons}</span>–<span className="text-[#FB7185]">{scoreSummary.enemyBarons}</span>
               </span>
             )}
           </div>
 
           <div className="space-y-2 p-3">
-            <p className="text-[14px] font-bold leading-snug text-[#E9EEEC]">
+            <p className="text-[14px] font-bold leading-snug text-[#F0F6FC]">
               {isWaiting
                 ? 'Vista previa — en partida verás aquí tu plan macro para cerrar o remontar.'
                 : macroPlan.headline}
@@ -136,7 +137,7 @@ export function TabHudView() {
                 {macroPlan.directives.map((d, i) => (
                   <p
                     key={i}
-                    className="border-l-2 border-[#E9B949] pl-2.5 text-[12.5px] leading-snug text-[#C9D2D1]"
+                    className="border-l-2 border-[#E9B949] pl-2.5 text-[12.5px] leading-snug text-[#D6E2F0]"
                   >
                     {d}
                   </p>
@@ -147,11 +148,11 @@ export function TabHudView() {
         </div>
 
         {/* Tarjeta 2: Con quién jugar + Próximo back */}
-        <div className="border border-[#2C3437] bg-[#101314]/[0.95]">
-          <div className="border-b border-[#2C3437] bg-[#181D1F] px-3 py-1.5">
+        <div className="overflow-hidden rounded-[2px] border border-[#22D3EE]/35 bg-[#070C14]/[0.95] shadow-[0_10px_28px_rgba(0,0,0,0.8)]">
+          <div className="border-b border-[#1B2A3E] bg-[#0B1422] px-3 py-1.5">
             <p
-              className={`text-[10px] font-bold uppercase tracking-wider ${
-                allySynergy.pure1v9 ? 'text-[#E9B949]' : 'text-[#58BD90]'
+              className={`text-[10px] font-bold uppercase tracking-[0.1em] ${
+                allySynergy.pure1v9 ? 'text-[#E9B949]' : 'text-[#34D399]'
               }`}
             >
               {data.mode === 'soloq'
@@ -160,40 +161,40 @@ export function TabHudView() {
                   : 'Solo Q · Con quién jugar'
                 : 'Tu equipo · Sinergias'}
             </p>
-            <p className="font-display text-[20px] font-bold leading-tight text-[#E9EEEC]">
+            <p className="font-display text-[20px] font-bold leading-tight text-[#F0F6FC]">
               {allySynergy.winConditionTitle}
             </p>
           </div>
 
           <div className="space-y-2 p-3">
             {allySynergy.carryHighlight ? (
-              <div className="border border-[#2C3437] bg-[#181D1F]/80 p-2">
+              <div className="rounded-[2px] border border-[#1B2A3E] bg-[#0D1624]/90 p-2">
                 <div className="flex items-center gap-2.5">
                   <img
                     src={allySynergy.carryHighlight.iconUrl}
                     alt={allySynergy.carryHighlight.championName}
-                    className="h-8 w-8 shrink-0 border border-[#58BD90]/70 object-cover"
+                    className="h-8 w-8 shrink-0 rounded-[2px] border border-[#34D399]/70 object-cover"
                   />
                   <div className="min-w-0 leading-tight">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[13px] font-bold text-[#E9EEEC]">
+                      <span className="truncate text-[13px] font-bold text-[#F0F6FC]">
                         {allySynergy.carryHighlight.championName}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#58BD90] tabular-nums">
+                      <span className="text-[11px] font-bold text-[#34D399] tabular-nums">
                         {allySynergy.carryHighlight.kda}
                       </span>
                     </div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9BA8A8]">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94ADC7]">
                       {allySynergy.carryHighlight.isPlayer ? 'Tu momento clave' : 'Aliado más fuerte'}
                     </p>
                   </div>
                 </div>
-                <p className="mt-1.5 text-[12px] leading-snug text-[#C9D2D1]">
+                <p className="mt-1.5 text-[12px] leading-snug text-[#D6E2F0]">
                   {allySynergy.carryHighlight.note}
                 </p>
               </div>
             ) : isWaiting ? (
-              <p className="text-[12.5px] leading-snug text-[#C9D2D1]">
+              <p className="text-[12.5px] leading-snug text-[#D6E2F0]">
                 Aquí verás a tu aliado más fiable (o aviso de Modo 1v9) y cómo jugar con tu rol.
               </p>
             ) : null}
@@ -203,7 +204,7 @@ export function TabHudView() {
                 {allySynergy.tips.slice(0, 2).map((tip, i) => (
                   <li
                     key={i}
-                    className="border-l-2 border-[#58BD90]/80 pl-2.5 text-[12.5px] leading-snug text-[#E9EEEC]"
+                    className="border-l-2 border-[#22D3EE]/85 pl-2.5 text-[12.5px] leading-snug text-[#F0F6FC]"
                   >
                     {tip}
                   </li>
@@ -213,41 +214,41 @@ export function TabHudView() {
           </div>
 
           {personalBack && (
-            <div className="flex items-center justify-between gap-2 border-t border-[#2C3437] bg-[#181D1F] px-3 py-2">
+            <div className="flex items-center justify-between gap-2 border-t border-[#1B2A3E] bg-[#0B1422] px-3 py-2">
               <div className="flex min-w-0 items-center gap-2">
                 <img
                   src={personalBack.championIconUrl}
                   alt={personalBack.championName}
-                  className="h-6 w-6 shrink-0 border border-[#E9EEEC]/40 object-cover"
+                  className="h-6 w-6 shrink-0 rounded-[2px] border border-[#22D3EE]/45 object-cover"
                 />
                 <span className="shrink-0 font-display text-[19px] font-bold leading-none text-[#E9B949] tabular-nums">
                   {personalBack.currentGold.toLocaleString('es-ES')}g
                 </span>
                 {personalBack.topOption ? (
-                  <div className="flex min-w-0 items-center gap-1.5 border-l border-[#2C3437] pl-2">
+                  <div className="flex min-w-0 items-center gap-1.5 border-l border-[#1B2A3E] pl-2">
                     <img
                       src={personalBack.topOption.buys[0]?.iconUrl}
                       alt={personalBack.topOption.buys[0]?.name}
-                      className="h-5 w-5 shrink-0 border border-[#2C3437] object-cover"
+                      className="h-5 w-5 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
                     />
-                    <span className="truncate text-[12px] font-semibold text-[#E9EEEC]">
+                    <span className="truncate text-[12px] font-semibold text-[#F0F6FC]">
                       {personalBack.topOption.buys.map((b) => b.name).join(' + ')}
                     </span>
                   </div>
                 ) : personalBack.nextTarget ? (
-                  <div className="flex min-w-0 items-center gap-1.5 border-l border-[#2C3437] pl-2">
+                  <div className="flex min-w-0 items-center gap-1.5 border-l border-[#1B2A3E] pl-2">
                     <img
                       src={personalBack.nextTarget.iconUrl}
                       alt={personalBack.nextTarget.name}
-                      className="h-5 w-5 shrink-0 border border-[#E9B949]/60 object-cover"
+                      className="h-5 w-5 shrink-0 rounded-[2px] border border-[#E9B949]/60 object-cover"
                     />
-                    <span className="truncate text-[12px] text-[#C9D2D1]">
+                    <span className="truncate text-[12px] text-[#D6E2F0]">
                       -{Math.max(0, personalBack.nextTarget.payNow - personalBack.currentGold)}g
                     </span>
                   </div>
                 ) : null}
               </div>
-              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[#9BA8A8]">
+              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[#8BA0B8]">
                 Suelta Tab
               </span>
             </div>
@@ -260,63 +261,64 @@ export function TabHudView() {
         className="fixed right-[14px] top-[56px] w-[336px]"
         style={{ transform: `scale(${tabScale})`, transformOrigin: 'top right' }}
       >
-        <div className="border border-[#2C3437] bg-[#101314]/[0.95]">
-          <div className="flex items-center justify-between gap-2 border-b border-[#2C3437] bg-[#181D1F] px-3 py-1.5">
+        <div className="overflow-hidden rounded-[2px] border border-[#FB7185]/40 bg-[#070C14]/[0.95] shadow-[0_10px_28px_rgba(0,0,0,0.8)]">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#FB7185] via-[#F97316] to-[#E9B949]" />
+          <div className="flex items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#0B1422] px-3 py-1.5">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#F0646A]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#FB7185]">
                 Rivales · Contramedidas
               </p>
-              <p className="font-display text-[20px] font-bold leading-tight text-[#E9EEEC]">
+              <p className="font-display text-[20px] font-bold leading-tight text-[#F0F6FC]">
                 Amenazas prioritarias
               </p>
             </div>
             <div className="shrink-0 text-right text-[11px] font-bold tabular-nums leading-tight">
-              <p className="text-[#F0803C]">{split.ad}% AD</p>
-              <p className="text-[#6AA8F7]">{split.ap}% AP</p>
+              <p className="text-[#F97316]">{split.ad}% AD</p>
+              <p className="text-[#38BDF8]">{split.ap}% AP</p>
             </div>
           </div>
 
           <div className="space-y-2 p-3">
             {enemyCounters.threats.length > 0 ? (
               enemyCounters.threats.slice(0, 2).map((t) => (
-                <div key={t.championName} className="border border-[#2C3437] bg-[#181D1F]/80 p-2.5">
+                <div key={t.championName} className="rounded-[2px] border border-[#1B2A3E] bg-[#0D1624]/90 p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={t.iconUrl}
                         alt={t.championName}
-                        className="h-8 w-8 shrink-0 border border-[#2C3437] object-cover"
+                        className="h-8 w-8 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
                       />
                       <div className="min-w-0 leading-tight">
-                        <p className="truncate text-[13.5px] font-bold text-[#E9EEEC]">
+                        <p className="truncate text-[13.5px] font-bold text-[#F0F6FC]">
                           {t.championName}{' '}
-                          <span className="font-normal text-[#9BA8A8] tabular-nums">{t.kda}</span>
+                          <span className="font-normal text-[#94ADC7] tabular-nums">{t.kda}</span>
                         </p>
-                        <p className="text-[11px] font-semibold">
-                          <span className={t.damageType === 'AP' ? 'text-[#6AA8F7]' : t.damageType === 'AD' ? 'text-[#F0803C]' : 'text-[#9BA8A8]'}>
+                        <p className="text-[11px] font-bold">
+                          <span className={t.damageType === 'AP' ? 'text-[#38BDF8]' : t.damageType === 'AD' ? 'text-[#F97316]' : 'text-[#8BA0B8]'}>
                             {t.damageType}
                           </span>{' '}
-                          <span className="text-[#9BA8A8]">· Nv {t.level}</span>
+                          <span className="text-[#94ADC7]">· Nv {t.level}</span>
                         </p>
                       </div>
                     </div>
-                    <span className={`shrink-0 px-1.5 py-0.5 text-[10px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
+                    <span className={`shrink-0 rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
                       {t.threatLevel}
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-[12.5px] leading-snug text-[#C9D2D1]">
+                  <p className="mt-1.5 text-[12.5px] leading-snug text-[#D6E2F0]">
                     {t.counterTip}
                   </p>
                   {t.recommendedItem && (
-                    <p className="mt-1 text-[11.5px] font-semibold text-[#E9B949]">
+                    <p className="mt-1 text-[11.5px] font-bold text-[#E9B949]">
                       Opción: {t.recommendedItem}
                     </p>
                   )}
                 </div>
               ))
             ) : (
-              <p className="text-[12.5px] leading-snug text-[#C9D2D1]">
+              <p className="text-[12.5px] leading-snug text-[#D6E2F0]">
                 {isWaiting
                   ? 'Aquí verás cómo jugar contra las 2 mayores amenazas rivales y el rival más explotable en tiempo real.'
                   : 'Sin amenazas registradas aún.'}
@@ -324,34 +326,34 @@ export function TabHudView() {
             )}
 
             {data.mode === 'soloq' && enemyCounters.exploitableEnemy && (
-              <div className="border border-[#58BD90]/75 bg-[#181D1F]/90 p-2.5">
+              <div className="rounded-[2px] border border-[#34D399]/65 bg-[#0D1A1D]/90 p-2.5">
                 <div className="flex items-center gap-2">
                   <img
                     src={enemyCounters.exploitableEnemy.iconUrl}
                     alt={enemyCounters.exploitableEnemy.championName}
-                    className="h-7 w-7 shrink-0 border border-[#58BD90]/70 object-cover"
+                    className="h-7 w-7 shrink-0 rounded-[2px] border border-[#34D399]/70 object-cover"
                   />
                   <div className="min-w-0 leading-tight">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#58BD90]">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#34D399]">
                       Rival explotable
                     </p>
-                    <p className="truncate text-[13px] font-bold text-[#E9EEEC]">
+                    <p className="truncate text-[13px] font-bold text-[#F0F6FC]">
                       {enemyCounters.exploitableEnemy.championName}{' '}
-                      <span className="font-normal text-[#9BA8A8] tabular-nums">
+                      <span className="font-normal text-[#94ADC7] tabular-nums">
                         {enemyCounters.exploitableEnemy.kda} · Nv {enemyCounters.exploitableEnemy.level}
                       </span>
                     </p>
                   </div>
                 </div>
-                <p className="mt-1.5 text-[12px] leading-snug text-[#C9D2D1]">
+                <p className="mt-1.5 text-[12px] leading-snug text-[#D6E2F0]">
                   {enemyCounters.exploitableEnemy.note}
                 </p>
               </div>
             )}
 
             {enemyCounters.compAlerts.length > 0 && (
-              <div className="border-t border-[#2C3437] pt-2">
-                <p className="border-l-2 border-[#E9B949] pl-2.5 text-[12px] leading-snug text-[#E9EEEC]">
+              <div className="border-t border-[#1B2A3E] pt-2">
+                <p className="border-l-2 border-[#E9B949] pl-2.5 text-[12px] leading-snug text-[#F0F6FC]">
                   {enemyCounters.compAlerts[0]}
                 </p>
               </div>

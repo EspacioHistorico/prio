@@ -54,6 +54,16 @@ export interface RankedQueueInfo {
   losses: number;
 }
 
+export interface LpHistoryPoint {
+  recordedAt: string;
+  tier: string;
+  division: string | null;
+  lp: number;
+  score: number;
+  wins: number;
+  losses: number;
+}
+
 export interface PlayerProfile {
   riotId: string;
   level: number | null;
@@ -63,6 +73,7 @@ export interface PlayerProfile {
   storedMatches: number;
   lastSyncAt: string | null;
   source: DataSource;
+  lpHistory?: LpHistoryPoint[];
 }
 
 export interface MatchListResponse {
@@ -427,6 +438,25 @@ export interface ChampionCatalogEntry {
   variants: { id: string; label: string }[];
 }
 
+export interface MatchupCounterSummary {
+  enemyName: string;
+  reason: string;
+  counterItems: { itemId: number; name: string; iconUrl: string }[];
+}
+
+export interface DraftBuildPreviewItem {
+  itemId: number;
+  name: string;
+  iconUrl: string;
+}
+
+export interface DraftBuildPreview {
+  starters: DraftBuildPreviewItem[];
+  core: DraftBuildPreviewItem[];
+  boots: DraftBuildPreviewItem | null;
+  situational: DraftBuildPreviewItem[];
+}
+
 export interface DraftRecommendation {
   champId: number;
   champName: string;
@@ -447,14 +477,41 @@ export interface DraftRecommendation {
   variants: { id: string; label: string; runePage: RunePagePayload }[];
   damageType?: 'AD' | 'AP' | 'MIXED';
   tags?: string[];
+  counterVs?: MatchupCounterSummary;
+  buildPreview?: DraftBuildPreview;
 }
 
 export interface DraftAnalysisResult {
   compAnalysis: CompAnalysis;
+  enemyCompAnalysis?: CompAnalysis;
+  detectedEnemyLaner?: {
+    champId: number;
+    champName: string;
+    championKey: string;
+    iconUrl: string;
+  } | null;
   recommendations: DraftRecommendation[];
   availableForRole?: DraftRecommendation[];
   lockedPick: DraftRecommendation | null;
   summary: string;
+}
+
+export interface ScoutPlayerCard {
+  championName: string;
+  championKey: string;
+  iconUrl: string;
+  summonerName?: string;
+  role: string;
+  isPlayer?: boolean;
+  isLaneOpponent?: boolean;
+  damageType: 'AD' | 'AP' | 'MIXED';
+  powerspike: string;
+  keyThreat?: string;
+  threatLevel?: 'ALTA' | 'MEDIA' | 'BAJA';
+  tag: string;
+  statText: string;
+  tip?: string;
+  hiddenByZen: boolean;
 }
 
 export interface GameplanAlert {
@@ -494,6 +551,10 @@ export interface Gameplan30s {
     statText: string; // ocultado si zenMode y es negativo
     hiddenByZen: boolean;
   }[];
+  scoutingBoard?: {
+    allies: ScoutPlayerCard[];
+    enemies: ScoutPlayerCard[];
+  };
   zenModeActive: boolean;
 }
 

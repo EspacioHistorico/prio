@@ -126,8 +126,11 @@ export default function App() {
 
   if (!snapshot) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#101314] text-[#E9EEEC]">
-        <p className="font-display text-[32px] font-bold">Prio</p>
+      <div className="hex-canvas flex min-h-screen flex-col items-center justify-center gap-2 bg-[#06090F] text-[#F0F6FC]">
+        <p className="font-display text-[38px] font-bold tracking-[0.08em] text-[#F0F6FC]">
+          PRIO
+        </p>
+        <div className="h-[2px] w-24 bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949]" />
       </div>
     );
   }
@@ -140,7 +143,7 @@ export default function App() {
       : -1;
 
   return (
-    <div className="min-h-screen bg-[#101314] text-[#E9EEEC]">
+    <div className="hex-canvas min-h-screen bg-[#06090F] text-[#F0F6FC]">
       <StatusBar
         connection={snapshot.connection}
         mode={snapshot.mode}
@@ -154,7 +157,7 @@ export default function App() {
       {/* Navegación principal */}
       <nav
         aria-label="Secciones de Prio"
-        className="border-b border-[#2C3437] bg-[#101314]"
+        className="border-b border-[#1B2A3E] bg-[#080E17]/82 backdrop-blur-md"
       >
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-1 px-4 sm:px-6">
           {TABS.map(({ id, label }) => {
@@ -165,13 +168,19 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`min-h-[44px] border-b-2 px-3.5 text-[15px] font-semibold transition sm:px-4 ${
+                className={`relative min-h-[46px] px-4 text-[14px] font-bold uppercase tracking-[0.06em] transition sm:px-5 ${
                   active
-                    ? 'border-[#E9EEEC] text-[#E9EEEC]'
-                    : 'border-transparent text-[#9BA8A8] hover:text-[#E9EEEC]'
+                    ? 'bg-gradient-to-t from-[#22D3EE]/12 to-transparent text-[#F0F6FC]'
+                    : 'text-[#8BA0B8] hover:bg-[#101A2A]/60 hover:text-[#F0F6FC]'
                 }`}
               >
                 {label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949] shadow-[0_0_12px_rgba(34,211,238,0.85)]"
+                  />
+                )}
               </button>
             );
           })}
@@ -182,18 +191,18 @@ export default function App() {
         {snapshot.overlayHint?.needsBorderless &&
           !borderlessDismissed &&
           (snapshot.config.overlay.enabled || snapshot.config.overlay.tabHudEnabled) && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-l-2 border-[#E9B949] bg-[#181D1F] px-4 py-3 text-[13px] text-[#E9EEEC]">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#E9B949]/40 bg-[#14130D]/90 px-4 py-3 text-[13px] text-[#F0F6FC] shadow-[0_0_24px_-12px_rgba(233,185,73,0.4)]">
               <p>
-                <strong>Para ver el panel táctico (Tab) y el Mini-Overlay dentro de LoL:</strong>{' '}
-                en el juego ve a <span className="font-semibold text-[#E9B949]">Esc → Video → Modo de ventana → Sin bordes → Aceptar</span>.{' '}
-                <span className="text-[#9BA8A8]">
+                <strong className="text-[#E9B949]">Para ver el panel táctico (Tab) y el Mini-Overlay dentro de LoL:</strong>{' '}
+                en el juego ve a <span className="font-semibold text-[#22D3EE]">Esc → Video → Modo de ventana → Sin bordes → Aceptar</span>.{' '}
+                <span className="text-[#8BA0B8]">
                   (Runas, hechizos y tienda funcionan igual en Pantalla completa.)
                 </span>
               </p>
               <button
                 type="button"
                 onClick={() => setBorderlessDismissed(true)}
-                className="shrink-0 rounded-[4px] border border-[#2C3437] px-2.5 py-1 text-[12px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+                className="hex-btn-ghost shrink-0 rounded-[3px] px-3 py-1 text-[12px] font-semibold"
               >
                 Entendido
               </button>
@@ -204,6 +213,9 @@ export default function App() {
           <ProfileView
             mode={snapshot.mode}
             profile={snapshot.profile}
+            patchVersion={snapshot.connection.patchVersion}
+            primaryRole={snapshot.config.primaryRole}
+            zenMode={snapshot.config.zenMode}
             lcuConnected={snapshot.connection.lcuConnected}
             activeMission={snapshot.activeMission}
             matches={matchData.matches}
@@ -356,12 +368,12 @@ export default function App() {
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 max-w-sm" role="status">
           <div
-            className={`border-l-2 bg-[#181D1F] px-4 py-3 text-[14px] text-[#E9EEEC] ${
+            className={`hex-panel rounded-[2px] border-l-2 px-4 py-3 text-[14px] text-[#F0F6FC] ${
               toast.type === 'success'
-                ? 'border-[#58BD90]'
+                ? 'border-l-[#34D399]'
                 : toast.type === 'error'
-                  ? 'border-[#F0646A]'
-                  : 'border-[#E9EEEC]'
+                  ? 'border-l-[#FB7185]'
+                  : 'border-l-[#22D3EE]'
             }`}
           >
             {toast.message}

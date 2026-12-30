@@ -149,6 +149,24 @@ export function buildSimulatedLiveGame(
 
 export function buildSimulatedProfile(config: UserConfig): PlayerProfile {
   const champ = resolveChampion(config.championPool[0] || 'Ahri', { warn: false });
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const simPoints = [
+    { daysAgo: 26, tier: 'Oro', division: 'II', lp: 32, score: 1432, wins: 16, losses: 17 },
+    { daysAgo: 24, tier: 'Oro', division: 'II', lp: 64, score: 1464, wins: 17, losses: 17 },
+    { daysAgo: 22, tier: 'Oro', division: 'I', lp: 12, score: 1512, wins: 19, losses: 17 },
+    { daysAgo: 20, tier: 'Oro', division: 'I', lp: 58, score: 1558, wins: 20, losses: 17 },
+    { daysAgo: 18, tier: 'Platino', division: 'IV', lp: 14, score: 1614, wins: 21, losses: 18 },
+    { daysAgo: 16, tier: 'Platino', division: 'IV', lp: 72, score: 1672, wins: 23, losses: 18 },
+    { daysAgo: 14, tier: 'Platino', division: 'III', lp: 28, score: 1728, wins: 24, losses: 19 },
+    { daysAgo: 12, tier: 'Platino', division: 'II', lp: 45, score: 1845, wins: 25, losses: 20 },
+    { daysAgo: 10, tier: 'Platino', division: 'I', lp: 88, score: 1988, wins: 26, losses: 21 },
+    { daysAgo: 8, tier: 'Esmeralda', division: 'IV', lp: 79, score: 2079, wins: 27, losses: 21 },
+    { daysAgo: 6, tier: 'Esmeralda', division: 'IV', lp: 36, score: 2036, wins: 27, losses: 22 },
+    { daysAgo: 4, tier: 'Esmeralda', division: 'IV', lp: 18, score: 2018, wins: 27, losses: 23 },
+    { daysAgo: 2, tier: 'Esmeralda', division: 'IV', lp: 62, score: 2062, wins: 28, losses: 23 },
+    { daysAgo: 0, tier: 'Esmeralda', division: 'IV', lp: 44, score: 2044, wins: 28, losses: 24 },
+  ];
   return {
     riotId: config.summonerName || 'Demo#LAS',
     level: 142,
@@ -156,8 +174,17 @@ export function buildSimulatedProfile(config: UserConfig): PlayerProfile {
     flex: { tier: 'Platino', division: 'II', lp: 18, wins: 9, losses: 7 },
     splashChampionKey: champ?.id || 'Ahri',
     storedMatches: 20,
-    lastSyncAt: new Date().toISOString(),
+    lastSyncAt: new Date(now).toISOString(),
     source: 'simulator',
+    lpHistory: simPoints.map((p) => ({
+      recordedAt: new Date(now - p.daysAgo * dayMs).toISOString(),
+      tier: p.tier,
+      division: p.division,
+      lp: p.lp,
+      score: p.score,
+      wins: p.wins,
+      losses: p.losses,
+    })),
   };
 }
 

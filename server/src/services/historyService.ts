@@ -4,6 +4,7 @@ import type {
   AppMode,
   ChampionPersonalStats,
   DataSource,
+  LpHistoryPoint,
   MatchSummary,
   MissionCard,
   PlayerProfile,
@@ -68,6 +69,28 @@ function sameRiotId(a?: string | null, b?: string | null): boolean {
   return normA === normB;
 }
 
+function rankedToLpScore(solo: RankedQueueInfo): number {
+  const tierKey = (solo.tier || '').toLowerCase();
+  let base = 1200;
+  if (tierKey.includes('hierro') || tierKey.includes('iron')) base = 0;
+  else if (tierKey.includes('bronce') || tierKey.includes('bronze')) base = 400;
+  else if (tierKey.includes('plata') || tierKey.includes('silver')) base = 800;
+  else if (tierKey.includes('oro') || tierKey.includes('gold')) base = 1200;
+  else if (tierKey.includes('platino') || tierKey.includes('platinum')) base = 1600;
+  else if (tierKey.includes('esmeralda') || tierKey.includes('emerald')) base = 2000;
+  else if (tierKey.includes('diamante') || tierKey.includes('diamond')) base = 2400;
+  else if (tierKey.includes('gran') || tierKey.includes('grandmaster')) base = 2900;
+  else if (tierKey.includes('retador') || tierKey.includes('challenger')) base = 3000;
+  else if (tierKey.includes('maestro') || tierKey.includes('master')) base = 2800;
+
+  let divOffset = 0;
+  const div = (solo.division || '').toUpperCase();
+  if (div === 'III') divOffset = 100;
+  else if (div === 'II') divOffset = 200;
+  else if (div === 'I') divOffset = 300;
+  return base + divOffset + Math.max(0, Number(solo.lp) || 0);
+}
+
 export class HistoryService {
   private currentAccountKey: string | null = null;
   private currentRiotApiPuuid: string | null = null;
@@ -75,6 +98,7 @@ export class HistoryService {
   private currentPrioItemSetUid: string | null = null;
   private currentProfile: PlayerProfile | null = null;
   private currentMatches: MatchSummary[] = [];
+  private currentLpHistory: LpHistoryPoint[] = [];
   private historyRevision = 1;
   private inFlightSync: Promise<{ added: number; totalStored: number; revision: number }> | null = null;
   private autopsyCache = new Map<string, TimelineAutopsy>();
@@ -103,6 +127,7 @@ export class HistoryService {
       this.currentPrioItemSetUid = latest.data.prioItemSetUid ?? null;
       this.currentProfile = latest.data.profile;
       this.currentMatches = latest.data.matches;
+      this.currentLpHistory = Array.isArray(latest.data.lpHistory) ? latest.data.lpHistory : [];
       this.historyRevision += 1;
     }
   }
@@ -148,8 +173,37 @@ export class HistoryService {
       this.currentRiotApiKeyHash = stored.riotApiKeyHash ?? null;
       this.currentPrioItemSetUid = stored.prioItemSetUid ?? null;
       this.currentMatches = stored.matches;
+      this.currentLpHistory = Array.isArray(stored.lpHistory) ? stored.lpHistory : [];
       this.currentProfile = stored.profile;
       this.historyRevision += 1;
+    }
+
+    let lpChanged = false;
+    const effectiveSolo = info.solo !== undefined ? info.solo : (this.currentProfile?.solo ?? null);
+    if (effectiveSolo) {
+      const last = this.currentLpHistory[this.currentLpHistory.length - 1];
+      const changed =
+        !last ||
+        last.tier !== effectiveSolo.tier ||
+        last.division !== effectiveSolo.division ||
+        last.lp !== effectiveSolo.lp ||
+        last.wins !== effectiveSolo.wins ||
+        last.losses !== effectiveSolo.losses;
+      if (changed) {
+        this.currentLpHistory = [
+          ...this.currentLpHistory,
+          {
+            recordedAt: new Date().toISOString(),
+            tier: effectiveSolo.tier,
+            division: effectiveSolo.division,
+            lp: effectiveSolo.lp,
+            score: rankedToLpScore(effectiveSolo),
+            wins: effectiveSolo.wins,
+            losses: effectiveSolo.losses,
+          },
+        ].slice(-150);
+        lpChanged = true;
+      }
     }
 
     const stats = computeChampionStats(this.currentMatches, { queue: 'all' });
@@ -161,15 +215,16 @@ export class HistoryService {
     this.currentProfile = {
       riotId: info.riotId || this.currentProfile?.riotId || 'Jugador LoL',
       level: info.level ?? this.currentProfile?.level ?? null,
-      solo: info.solo !== undefined ? info.solo : (this.currentProfile?.solo ?? null),
+      solo: effectiveSolo,
       flex: info.flex !== undefined ? info.flex : (this.currentProfile?.flex ?? null),
       splashChampionKey: splashKey,
       storedMatches: this.currentMatches.length,
       lastSyncAt: this.currentProfile?.lastSyncAt ?? null,
       source: 'lcu_local',
+      lpHistory: this.currentLpHistory,
     };
 
-    if (switched) {
+    if (switched || lpChanged) {
       this.persist();
     }
     return switched;
@@ -193,6 +248,7 @@ export class HistoryService {
       prioItemSetUid: this.currentPrioItemSetUid ?? undefined,
       profile: this.currentProfile,
       matches: this.currentMatches,
+      lpHistory: this.currentLpHistory,
     });
   }
 

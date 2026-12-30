@@ -54,7 +54,15 @@ export function isAllowedHost(host?: string): boolean {
 
 export function isAllowedOrigin(origin?: string): boolean {
   if (!origin) return true;
-  return ALLOWED_ORIGINS.has(origin.trim());
+  const trimmed = origin.trim();
+  if (ALLOWED_ORIGINS.has(trimmed)) return true;
+  const envPort = process.env.PORT?.trim();
+  if (envPort && /^\d{1,5}$/.test(envPort)) {
+    if (trimmed === `http://127.0.0.1:${envPort}` || trimmed === `http://localhost:${envPort}`) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isAllowedWsUpgrade(req: IncomingMessage): boolean {

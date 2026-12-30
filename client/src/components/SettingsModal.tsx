@@ -184,18 +184,21 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#030509]/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Ajustes de Prio"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto border border-[#2C3437] bg-[#181D1F]">
-        <div className="flex items-center justify-between border-b border-[#2C3437] px-5 py-4">
-          <h2 className="text-[18px] font-semibold text-[#E9EEEC]">Ajustes de Prio</h2>
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[2px] border border-[#22D3EE]/35 bg-[#080E17]/95 shadow-[0_24px_64px_rgba(0,0,0,0.88)]">
+        <div className="h-[2px] w-full bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949]" />
+        <div className="flex items-center justify-between border-b border-[#1B2A3E] px-5 py-4">
+          <h2 className="text-[16px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+            Ajustes de Prio
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[4px] border border-[#2C3437] text-[#9BA8A8] hover:text-[#E9EEEC]"
+            className="hex-btn-ghost inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-[2px]"
             aria-label="Cerrar ajustes"
           >
             <X className="h-4 w-4" />
@@ -205,21 +208,21 @@ export function SettingsModal({
         <div className="space-y-4 p-5 text-[14px]">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Riot ID (Nombre#TAG)</span>
+              <span className="mb-1 block text-[13px] text-[#8BA0B8]">Riot ID (Nombre#TAG)</span>
               <input
                 value={summonerName}
                 onChange={(e) => setSummonerName(e.target.value)}
                 placeholder="TuNick#LAS"
-                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Región</span>
+              <span className="mb-1 block text-[13px] text-[#8BA0B8]">Región</span>
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value as RiotRegion)}
-                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
               >
                 {REGIONS.map((r) => (
                   <option key={r} value={r}>
@@ -230,11 +233,11 @@ export function SettingsModal({
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Rol principal</span>
+              <span className="mb-1 block text-[13px] text-[#8BA0B8]">Rol principal</span>
               <select
                 value={primaryRole}
                 onChange={(e) => setPrimaryRole(e.target.value as Role)}
-                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
               >
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -245,11 +248,11 @@ export function SettingsModal({
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-[13px] text-[#9BA8A8]">Elo de referencia</span>
+              <span className="mb-1 block text-[13px] text-[#8BA0B8]">Elo de referencia</span>
               <select
                 value={targetElo}
                 onChange={(e) => setTargetElo(e.target.value)}
-                className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+                className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
               >
                 {ELOS.map((e) => (
                   <option key={e} value={e}>
@@ -262,7 +265,7 @@ export function SettingsModal({
 
           <div className="block">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="text-[13px] text-[#9BA8A8]">
+              <span className="text-[13px] text-[#8BA0B8]">
                 Riot API Key (opcional, para completar hasta 20 partidas)
               </span>
               {config.riotApiKeySet && !clearKey && (
@@ -272,7 +275,7 @@ export function SettingsModal({
                     setClearKey(true);
                     setRiotApiKey('');
                   }}
-                  className="text-[13px] font-semibold text-[#F0646A] hover:underline"
+                  className="text-[13px] font-semibold text-[#FB7185] hover:underline"
                 >
                   Borrar clave
                 </button>
@@ -290,7 +293,7 @@ export function SettingsModal({
                   ? 'Clave guardada (deja vacío para conservar)'
                   : 'Pega aquí tu clave de Riot Developer Portal'
               }
-              className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+              className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
             />
             {clearKey && (
               <p className="mt-1 text-[13px] text-[#E9B949]">
@@ -300,27 +303,27 @@ export function SettingsModal({
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[13px] text-[#9BA8A8]">Carpeta de instalación de LoL</span>
+            <span className="mb-1 block text-[13px] text-[#8BA0B8]">Carpeta de instalación de LoL</span>
             <input
               value={lolInstallPath}
               onChange={(e) => setLolInstallPath(e.target.value)}
-              className="min-h-[38px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+              className="min-h-[38px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
             />
           </label>
 
           <div>
-            <span className="mb-1.5 block text-[13px] text-[#9BA8A8]">Tu champion pool</span>
+            <span className="mb-1.5 block text-[13px] text-[#8BA0B8]">Tu champion pool</span>
             <div className="mb-2 flex flex-wrap gap-2">
               {pool.map((c) => (
                 <span
                   key={c}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 text-[13px] text-[#E9EEEC]"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-2.5 text-[13px] text-[#F0F6FC]"
                 >
                   {c}
                   <button
                     type="button"
                     onClick={() => removeChamp(c)}
-                    className="text-[#9BA8A8] hover:text-[#E9EEEC]"
+                    className="text-[#8BA0B8] hover:text-[#F0F6FC]"
                     aria-label={`Quitar ${c}`}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -339,12 +342,12 @@ export function SettingsModal({
                   }
                 }}
                 placeholder="Shaco, Teemo, Shen..."
-                className="min-h-[38px] flex-1 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[#E9EEEC]"
+                className="min-h-[38px] flex-1 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[#F0F6FC]"
               />
               <button
                 type="button"
                 onClick={addChamp}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] font-semibold text-[#F0F6FC] hover:border-[#8BA0B8]"
               >
                 <Plus className="h-4 w-4" /> Añadir
               </button>
@@ -352,18 +355,18 @@ export function SettingsModal({
           </div>
 
           {/* Destello D / F y hechizos iniciales */}
-          <div className="space-y-3 border-t border-[#2C3437] pt-4">
-            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Hechizos y tecla de Destello</h3>
+          <div className="space-y-3 border-t border-[#1B2A3E] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#F0F6FC]">Hechizos y tecla de Destello</h3>
             <div className="flex flex-wrap items-center gap-3">
               <img
                 src={`https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/spell/SummonerFlash.png`}
                 alt="Destello"
-                className="h-9 w-9 rounded-[4px] border border-[#2C3437] object-cover"
+                className="h-9 w-9 rounded-[4px] border border-[#1B2A3E] object-cover"
               />
-              <span className="text-[13px] text-[#9BA8A8]">
+              <span className="text-[13px] text-[#8BA0B8]">
                 {flashKey ? 'Tu tecla de Destello:' : '¿En qué tecla usas Destello?'}
               </span>
-              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437]" role="group" aria-label="Tecla de Destello">
+              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#1B2A3E]" role="group" aria-label="Tecla de Destello">
                 {(['D', 'F'] as const).map((k) => (
                   <button
                     key={k}
@@ -372,8 +375,8 @@ export function SettingsModal({
                     onClick={() => setFlashKey(k)}
                     className={`min-h-[34px] min-w-[40px] px-3 text-[13px] font-bold transition ${
                       flashKey === k
-                        ? 'bg-[#E9EEEC] text-[#101314]'
-                        : 'bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                        ? 'bg-[#22D3EE] text-[#050910]'
+                        : 'bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
                     }`}
                   >
                     {k}
@@ -386,8 +389,8 @@ export function SettingsModal({
               {ROLES.map((r) => {
                 const pair = spellsByRole[r.value] || [4, 14];
                 return (
-                  <div key={r.value} className="flex items-center justify-between gap-2 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 py-2">
-                    <span className="text-[13px] font-medium text-[#E9EEEC]">{r.label}</span>
+                  <div key={r.value} className="flex items-center justify-between gap-2 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-2.5 py-2">
+                    <span className="text-[13px] font-medium text-[#F0F6FC]">{r.label}</span>
                     <div className="flex items-center gap-1.5">
                       <select
                         value={pair[0]}
@@ -396,7 +399,7 @@ export function SettingsModal({
                           if (nextFirst === pair[1]) return;
                           setSpellsByRole({ ...spellsByRole, [r.value]: [nextFirst, pair[1]] });
                         }}
-                        className="rounded-[3px] border border-[#2C3437] bg-[#181D1F] px-1.5 py-1 text-[13px] text-[#E9EEEC]"
+                        className="rounded-[3px] border border-[#1B2A3E] bg-[#0D1624] px-1.5 py-1 text-[13px] text-[#F0F6FC]"
                       >
                         {CLASSIC_SPELL_OPTIONS.map((s) => (
                           <option key={s.id} value={s.id}>{s.name}</option>
@@ -409,7 +412,7 @@ export function SettingsModal({
                           if (nextSecond === pair[0]) return;
                           setSpellsByRole({ ...spellsByRole, [r.value]: [pair[0], nextSecond] });
                         }}
-                        className="rounded-[3px] border border-[#2C3437] bg-[#181D1F] px-1.5 py-1 text-[13px] text-[#E9EEEC]"
+                        className="rounded-[3px] border border-[#1B2A3E] bg-[#0D1624] px-1.5 py-1 text-[13px] text-[#F0F6FC]"
                       >
                         {CLASSIC_SPELL_OPTIONS.map((s) => (
                           <option key={s.id} value={s.id}>{s.name}</option>
@@ -420,30 +423,30 @@ export function SettingsModal({
                 );
               })}
             </div>
-            <p className="text-[13px] text-[#9BA8A8]">
+            <p className="text-[13px] text-[#8BA0B8]">
               Valores iniciales configurables por rol; puedes cambiarlos cuando quieras.
             </p>
           </div>
 
           {/* Preparación automática */}
-          <div className="space-y-2.5 border-t border-[#2C3437] pt-4">
+          <div className="space-y-2.5 border-t border-[#1B2A3E] pt-4">
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"
                 checked={autoImportOnLock}
                 onChange={(e) => setAutoImportOnLock(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
-                <span className="block text-[14px] font-semibold text-[#E9EEEC]">
+                <span className="block text-[14px] font-semibold text-[#F0F6FC]">
                   Preparación automática al fijar campeón
                 </span>
-                <span className="block text-[13px] text-[#9BA8A8]">
+                <span className="block text-[13px] text-[#8BA0B8]">
                   Al fijar tu campeón, Prio prepara runas, hechizos y tienda. Nunca elige ni banea por ti.
                 </span>
               </span>
             </label>
-            <div className="flex flex-wrap gap-4 pl-6 text-[13px] text-[#E9EEEC]">
+            <div className="flex flex-wrap gap-4 pl-6 text-[13px] text-[#F0F6FC]">
               {([
                 ['runes', 'Runas'],
                 ['spells', 'Hechizos'],
@@ -456,7 +459,7 @@ export function SettingsModal({
                     onChange={() =>
                       setImportParts({ ...importParts, [part]: !importParts[part] })
                     }
-                    className="h-4 w-4 accent-[#E9EEEC]"
+                    className="h-4 w-4 accent-[#22D3EE]"
                   />
                   {label}
                 </label>
@@ -465,56 +468,56 @@ export function SettingsModal({
           </div>
 
           {/* Tienda de LoL (Sets de ítems) */}
-          <div className="space-y-2 border-t border-[#2C3437] pt-4">
-            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Tienda de LoL (sets de ítems)</h3>
+          <div className="space-y-2 border-t border-[#1B2A3E] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#F0F6FC]">Tienda de LoL (sets de ítems)</h3>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void onRestoreItemSets().then((r) => setItemSetNotice(r.message))}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] font-semibold text-[#F0F6FC] hover:border-[#8BA0B8]"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Restaurar mis sets de ítems
               </button>
               <button
                 type="button"
                 onClick={() => void onRemovePrioItemSet().then((r) => setItemSetNotice(r.message))}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#F0646A] hover:border-[#F0646A]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] font-semibold text-[#FB7185] hover:border-[#FB7185]"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Quitar el set de Prio
               </button>
             </div>
             {itemSetNotice && (
-              <p className="text-[13px] text-[#E9EEEC]">{itemSetNotice}</p>
+              <p className="text-[13px] text-[#F0F6FC]">{itemSetNotice}</p>
             )}
           </div>
 
           {/* Mini-Overlay sobre LoL */}
-          <div className="space-y-3 border-t border-[#2C3437] pt-4">
-            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Mini-Overlay sobre LoL</h3>
+          <div className="space-y-3 border-t border-[#1B2A3E] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#F0F6FC]">Mini-Overlay sobre LoL</h3>
             {overlayHint?.needsBorderless && (
-              <p className="border-l-2 border-[#E9B949] pl-3 text-[13px] text-[#E9EEEC]">
+              <p className="border-l-2 border-[#E9B949] pl-3 text-[13px] text-[#F0F6FC]">
                 Para ver el overlay, en LoL ve a Ajustes → Video → Modo de ventana → Sin bordes.
               </p>
             )}
-            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={overlayCfg.tabHudEnabled ?? true}
                 onChange={(e) =>
                   setOverlayCfg({ ...overlayCfg, tabHudEnabled: e.target.checked })
                 }
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
                 <span className="block font-medium">Panel táctico al mantener Tab</span>
-                <span className="block text-[#9BA8A8]">
+                <span className="block text-[#8BA0B8]">
                   Muestra estrategias para remontar/cerrar, sinergias aliadas y contramedidas alrededor del marcador de LoL solo mientras mantienes Tab.
                 </span>
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-2 pl-6">
-              <span className="text-[12px] text-[#9BA8A8]">Modo del panel Tab:</span>
-              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437]" role="group" aria-label="Modo del panel Tab">
+              <span className="text-[12px] text-[#8BA0B8]">Modo del panel Tab:</span>
+              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#1B2A3E]" role="group" aria-label="Modo del panel Tab">
                 {([
                   ['soloq', 'Solo Q (1v9)'],
                   ['team', 'Equipo / Flex'],
@@ -526,8 +529,8 @@ export function SettingsModal({
                     onClick={() => setOverlayCfg({ ...overlayCfg, tabHudMode: m })}
                     className={`min-h-[28px] px-2.5 text-[12px] font-semibold transition ${
                       (overlayCfg.tabHudMode || 'soloq') === m
-                        ? 'bg-[#E9EEEC] text-[#101314]'
-                        : 'bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                        ? 'bg-[#22D3EE] text-[#050910]'
+                        : 'bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
                     }`}
                   >
                     {label}
@@ -537,7 +540,7 @@ export function SettingsModal({
             </div>
             <div className="space-y-2 pl-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] text-[#9BA8A8]">
+                <span className="text-[12px] text-[#8BA0B8]">
                   Tamaño de los consejos (Tab): {Math.round((overlayCfg.tabHudScale ?? 1.05) * 100)}%
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -553,8 +556,8 @@ export function SettingsModal({
                       onClick={() => setOverlayCfg({ ...overlayCfg, tabHudScale: val })}
                       className={`rounded-[3px] border px-2 py-0.5 text-[11px] font-semibold transition ${
                         Math.abs((overlayCfg.tabHudScale ?? 1.05) - val) < 0.03
-                          ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
-                          : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                          ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                          : 'border-[#1B2A3E] bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
                       }`}
                     >
                       {label}
@@ -572,7 +575,7 @@ export function SettingsModal({
                   onChange={(e) =>
                     setOverlayCfg({ ...overlayCfg, tabHudScale: Number(e.target.value) })
                   }
-                  className="flex-1 accent-[#E9EEEC]"
+                  className="flex-1 accent-[#22D3EE]"
                 />
                 {typeof window !== 'undefined' && window.prioDesktop?.previewTabHud && (
                   <button
@@ -593,52 +596,52 @@ export function SettingsModal({
                           .then((r) => setDesktopNotice(r.message));
                       });
                     }}
-                    className="shrink-0 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 py-1 text-[12px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                    className="shrink-0 rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-2.5 py-1 text-[12px] font-semibold text-[#F0F6FC] hover:border-[#8BA0B8]"
                   >
                     Vista previa (5 s)
                   </button>
                 )}
               </div>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={overlayCfg.enabled}
                 onChange={(e) => setOverlayCfg({ ...overlayCfg, enabled: e.target.checked })}
-                className="h-4 w-4 accent-[#E9EEEC]"
+                className="h-4 w-4 accent-[#22D3EE]"
               />
               Activar Mini-Overlay
             </label>
-            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={Boolean(overlayCfg.stayVisible)}
                 onChange={(e) => setOverlayCfg({ ...overlayCfg, stayVisible: e.target.checked })}
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
                 <span className="block font-medium">Mantener siempre visible en partida</span>
-                <span className="block text-[#9BA8A8]">
+                <span className="block text-[#8BA0B8]">
                   Si lo desactivas, se oculta solo al minuto 1:30 hasta que pulses el atajo.
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={overlayCfg.liveBack}
                 onChange={(e) => setOverlayCfg({ ...overlayCfg, liveBack: e.target.checked })}
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
                 <span className="block font-medium">Nivel 2: Mi próximo back</span>
-                <span className="block text-[#9BA8A8]">
+                <span className="block text-[#8BA0B8]">
                   Usa datos de tu partida en vivo. Está pendiente de confirmar con Riot.
                 </span>
               </span>
             </label>
             <div>
-              <span className="mb-1.5 block text-[13px] text-[#9BA8A8]">Posición rápida</span>
+              <span className="mb-1.5 block text-[13px] text-[#8BA0B8]">Posición rápida</span>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Posición rápida del overlay">
                 {([
                   ['bottom-left', 'Abajo izq.'],
@@ -653,8 +656,8 @@ export function SettingsModal({
                     onClick={() => setOverlayCfg({ ...overlayCfg, anchor })}
                     className={`min-h-[34px] rounded-[4px] border px-2 text-[13px] font-semibold transition ${
                       overlayCfg.anchor === anchor
-                        ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
-                        : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                        ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                        : 'border-[#1B2A3E] bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
                     }`}
                   >
                     {label}
@@ -664,7 +667,7 @@ export function SettingsModal({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-[13px] text-[#9BA8A8]">Atajo global</span>
+                <span className="mb-1 block text-[13px] text-[#8BA0B8]">Atajo global</span>
                 <input
                   value={hotkeyInput}
                   onChange={(e) => {
@@ -674,14 +677,14 @@ export function SettingsModal({
                     setHotkeyError(v.ok ? null : v.reason);
                   }}
                   placeholder="Alt+P"
-                  className="min-h-[36px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] text-[#E9EEEC]"
+                  className="min-h-[36px] w-full rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] text-[#F0F6FC]"
                 />
                 {hotkeyError && (
-                  <p className="mt-1 text-[13px] text-[#F0646A]">{hotkeyError}</p>
+                  <p className="mt-1 text-[13px] text-[#FB7185]">{hotkeyError}</p>
                 )}
               </label>
               <label className="block">
-                <span className="mb-1 block text-[13px] text-[#9BA8A8]">
+                <span className="mb-1 block text-[13px] text-[#8BA0B8]">
                   Opacidad ({Math.round(overlayCfg.opacity * 100)}%)
                 </span>
                 <input
@@ -693,13 +696,13 @@ export function SettingsModal({
                   onChange={(e) =>
                     setOverlayCfg({ ...overlayCfg, opacity: Number(e.target.value) })
                   }
-                  className="mt-2 w-full accent-[#E9EEEC]"
+                  className="mt-2 w-full accent-[#22D3EE]"
                 />
               </label>
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] text-[#9BA8A8]">
+                <span className="text-[13px] text-[#8BA0B8]">
                   Tamaño del Mini-Overlay ({Math.round((overlayCfg.scale ?? 0.88) * 100)}%)
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -715,8 +718,8 @@ export function SettingsModal({
                       onClick={() => setOverlayCfg({ ...overlayCfg, scale: val })}
                       className={`rounded-[3px] border px-2 py-0.5 text-[11px] font-semibold transition ${
                         Math.abs((overlayCfg.scale ?? 0.88) - val) < 0.02
-                          ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
-                          : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                          ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                          : 'border-[#1B2A3E] bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
                       }`}
                     >
                       {label}
@@ -733,35 +736,35 @@ export function SettingsModal({
                 onChange={(e) =>
                   setOverlayCfg({ ...overlayCfg, scale: Number(e.target.value) })
                 }
-                className="w-full accent-[#E9EEEC]"
+                className="w-full accent-[#22D3EE]"
               />
             </div>
-            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={overlayCfg.autoFocusChampSelect !== false}
                 onChange={(e) =>
                   setOverlayCfg({ ...overlayCfg, autoFocusChampSelect: e.target.checked })
                 }
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
                 <span className="block font-medium">Mostrar Prio encima de LoL en Champ Select</span>
-                <span className="block text-[#9BA8A8]">
+                <span className="block text-[#8BA0B8]">
                   Pone Prio al frente al entrar a selección de campeón para elegir runas y hechizos, y se quita al empezar la partida.
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={Boolean(overlayCfg.locked)}
                 onChange={(e) => setOverlayCfg({ ...overlayCfg, locked: e.target.checked })}
-                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+                className="mt-0.5 h-4 w-4 accent-[#22D3EE]"
               />
               <span>
                 <span className="block font-medium">Bloquear posición del Mini-Overlay</span>
-                <span className="block text-[#9BA8A8]">
+                <span className="block text-[#8BA0B8]">
                   Desactívalo para arrastrar el panel directamente dentro del juego agarrando su barra superior (⋮⋮).
                 </span>
               </span>
@@ -775,11 +778,11 @@ export function SettingsModal({
                       ?.startOverlayPositioning()
                       .then((r) => setDesktopNotice(r.message))
                   }
-                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                  className="min-h-[36px] rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] font-semibold text-[#F0F6FC] hover:border-[#8BA0B8]"
                 >
                   Mover libremente en pantalla
                 </button>
-                <span className="text-[12px] text-[#9BA8A8]">
+                <span className="text-[12px] text-[#8BA0B8]">
                   Arrastra el panel donde te quede más cómodo (incluso en partida) y pulsa Guardar.
                 </span>
               </div>
@@ -787,9 +790,9 @@ export function SettingsModal({
           </div>
 
           {typeof window !== 'undefined' && window.prioDesktop && (
-            <div className="space-y-2.5 border-t border-[#2C3437] pt-4">
-              <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Aplicación de escritorio</h3>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
+            <div className="space-y-2.5 border-t border-[#1B2A3E] pt-4">
+              <h3 className="text-[15px] font-semibold text-[#F0F6FC]">Aplicación de escritorio</h3>
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#F0F6FC]">
                 <input
                   type="checkbox"
                   checked={autoLaunch}
@@ -797,7 +800,7 @@ export function SettingsModal({
                     const next = e.target.checked;
                     void window.prioDesktop?.setAutoLaunch(next).then(setAutoLaunch);
                   }}
-                  className="h-4 w-4 accent-[#E9EEEC]"
+                  className="h-4 w-4 accent-[#22D3EE]"
                 />
                 Iniciar con Windows
               </label>
@@ -807,24 +810,24 @@ export function SettingsModal({
                   onClick={() =>
                     void window.prioDesktop?.importPreviousData().then((r) => setDesktopNotice(r.message))
                   }
-                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                  className="min-h-[36px] rounded-[4px] border border-[#1B2A3E] bg-[#0A111C] px-3 text-[13px] font-semibold text-[#F0F6FC] hover:border-[#8BA0B8]"
                 >
                   Importar datos de una carpeta anterior
                 </button>
               </div>
               {desktopNotice && (
-                <p className="text-[13px] text-[#E9EEEC]">{desktopNotice}</p>
+                <p className="text-[13px] text-[#F0F6FC]">{desktopNotice}</p>
               )}
             </div>
           )}
         </div>
 
-        <div className="space-y-3 border-t border-[#2C3437] px-5 py-4">
+        <div className="space-y-3 border-t border-[#1B2A3E] px-5 py-4">
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] rounded-[4px] border border-[#2C3437] px-4 text-[14px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+              className="hex-btn-ghost min-h-[38px] rounded-[2px] px-4 text-[13px] font-semibold"
             >
               Cancelar
             </button>
@@ -832,14 +835,14 @@ export function SettingsModal({
               type="button"
               onClick={() => void handleSave()}
               disabled={saving}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] bg-[#E9EEEC] px-4 text-[14px] font-semibold text-[#101314] disabled:opacity-50"
+              className="hex-btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-[2px] px-5 text-[13px] disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
 
-          <p className="text-[13px] leading-snug text-[#9BA8A8]">
+          <p className="text-[12px] leading-snug text-[#8BA0B8]">
             Prio no cuenta con el respaldo de Riot Games y no refleja las opiniones ni los puntos de vista de Riot Games ni de ninguna persona involucrada oficialmente en la producción o gestión de League of Legends. League of Legends y Riot Games son marcas comerciales o marcas registradas de Riot Games, Inc.
           </p>
         </div>

@@ -14,6 +14,24 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Resumen de rediseño **Hextech Cyber-Obsidian** + Suite Blitz-Killer (0% anuncios) + Icono de escritorio
+- **Icono propio Hextech Cyber-Obsidian:** generado y empaquetado en `desktop/assets/icon.png` (`256×256`, 111 KB), `desktop/assets/icon.ico` (multi-res `16/32/48/64/128/256`, 157 KB) y `client/public/favicon.png` (`64×64`). Embebido en `Prio.exe` y en `Prio Setup 0.1.0.exe`.
+- **Sistema de diseño Hextech Cyber-Obsidian (`client/src/index.css`, `PrioritySlab.tsx`, `ChampionSplash.tsx`, `StatusBar.tsx`, `App.tsx`, `desktop/src/main.ts`):** fondo obsidiana profundo (`#06090F`) con micro-grilla táctica sutil, paneles de vidrio oscuro (`.hex-panel`), Command Slab con línea energética cian→oro (`.hex-slab`), emblema hexagonal SVG en barra superior y cero texto oscuro sobre oscuro. Transparencia intacta en `?view=overlay` y `?view=tab-hud`.
+- **Perfil 4-pestañas (`ProfileView.tsx` + `lpHistory` persistente en `historyService.ts` / `matchStore.ts`):**
+  - **Resumen:** tarjeta Ranked Solo con barra LP, mini sparkline de LP, Top 6 rendimiento por campeón, franja de sesión y tarjetas ricas de partidas con ítems reales DataDragon e insignias (`Carreador`, `Inmortal`, `Farm Pro`, `Ojo de Halcón`, `Daño Top`, `Soporte Real`).
+  - **Champion Pool:** cuadrícula visual filtrable por rol con WR%, KDA, CS/min y estado (`CORE` / `EN RIESGO` / `ACTIVO`).
+  - **Pool Lab:** diagnóstico inteligente (arquetipo de pool, 4 KPIs, campeones Core y 6 tarjetas accionables: `En riesgo`, `Off-Role`, `Tamaño`, `Balance AD/AP`, `Qué añadir`, `Disciplina`).
+  - **Historial LP:** curva SVG interactiva con líneas de rango (Oro/Platino/Esmeralda/Diamante/Maestro), persistencia automática de `lpHistory` real en disco y tendencia estimada claramente etiquetada cuando aún hay `< 2` puntos reales.
+- **Draft Pro Matchup Cockpit (`matchupCounters.ts`, `shared/skillOrder.ts`, `RuneVisualPanel.tsx`, `SkillOrderMatrix.tsx`, `draftEngine.ts`, `DraftView.tsx`):**
+  - Counterpicks reales contra el rival detectado (ej. **Tryndamere** → **Kled**, **Malphite**, **Jax**, **Teemo**, **Shen**, **Poppy**) con badge `COUNTER VS`, razón táctica e ítems anti-matchup.
+  - **Árbol de runas visual** (Precisión/Dominación/Brujería/Inspiración/Valor + fragmentos con iconos oficiales de DataDragon).
+  - **Build recomendada visual** (Salida, Núcleo, Botas, Situacional/Counter).
+  - **Matriz de habilidades `Q → W → E` (niveles 1–18)** para 60+ campeones curados y respaldo automático para los 173.
+  - **Barra dual de daño:** `Tu Equipo (AD%/AP%)` vs `Equipo Rival (AD%/AP%)`.
+- **Pantalla de Carga · Scouting 5v5 (`gameplanEngine.ts`, `GameplanView.tsx`):** tarjetas lado a lado para los **5 aliados** (incluyendo tus stats reales WR/KDA/CS/m y protección de Modo Zen) y los **5 enemigos** (tipo de daño AD/AP, nivel de amenaza, powerspike, habilidad clave y consejo contra él).
+- **Overlays Hextech (`OverlayView.tsx`, `TabHudView.tsx`, `SettingsModal.tsx`):** misma geometría compacta/2 columnas y arrastre directo dentro del juego, ahora con estética Hextech Cyber-Obsidian de alto contraste.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores, **`110/110` tests pasando** (13 archivos, incluyendo `matchup-scouting.test.ts`), QA visual en navegador (0 errores de consola, 0 imágenes rotas, 0 desborde horizontal).
+
 ## Resumen de mejora post-S2-F5 (Runas sin error de "página llena" + Campeones disponibles por rol + Champ Select al frente + Smite automático + Modo Solo Q 1v9 + Tab HUD 2 columnas)
 - **Runas sin error de límite lleno (`lcuWrite.ts`, `lcu.ts`):** añadido `PUT /lol-perks/v1/pages/{id}` (con nombre `Prio - `). Actualiza páginas de Prio in-place y, si todos los slots de runas del usuario están llenos (ej. 2/2), respalda la página original en `data/backups/rune-page-backup.json` y aplica las runas en la página editable activa sin borrar nada ni mostrar "página llena".
 - **Campeones disponibles por rol (`championMeta.ts`, `draftEngine.ts`, `DraftView.tsx`):** `getChampionsForRole(role)` y `DraftAnalysisResult.availableForRole` garantizan hasta **12 campeones reales del rol asignado** (sin baneados ni elegidos), incluso si el pool del usuario es de otro rol. Nueva cuadrícula con filtros **`Todos / AD / AP / Tank / CC`** y botón **`Runas`** en 1 clic.

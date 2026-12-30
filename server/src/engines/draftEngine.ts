@@ -3,17 +3,29 @@ import type {
   ChampSelectState,
   CompAnalysis,
   DraftAnalysisResult,
+  DraftBuildPreview,
+  DraftBuildPreviewItem,
   DraftRecommendation,
+  MatchupCounterSummary,
   Role,
   UserConfig,
 } from '../../../shared/types.js';
-import { getChampionIconUrl, getChampionSplashUrl } from '../ddragon.js';
+import {
+  getChampionIconUrl,
+  getChampionSplashUrl,
+  getItemById,
+  getItemIconUrl,
+} from '../ddragon.js';
 import {
   getChampionsForRole,
   resolveChampion,
   selectChampionVariant,
   type ChampionMeta,
 } from './championMeta.js';
+import {
+  getBestCountersForEnemy,
+  getMatchupCounterInfo,
+} from './matchupCounters.js';
 
 export function computePersonalBonus(stats: ChampionPersonalStats | null): number {
   if (!stats || stats.games < 5) return 0;
@@ -217,6 +229,65 @@ export function analyzeDraft(
   }
 
   const compAnalysis = analyzeTeamComp(allyMetas);
+  const enemyCompAnalysis = analyzeTeamComp(enemyMetas);
+
+  // Detectar rival de línea por posición o candidato único en el rol
+  let detectedEnemyMeta: ChampionMeta | null = null;
+  const enemySlotByRole = champSelect.enemies.find(
+    (e) => e.role === playerRole && (e.championId || e.championName)
+  );
+  if (enemySlotByRole) {
+    detectedEnemyMeta = resolveChampion(enemySlotByRole.championId || enemySlotByRole.championName, { warn: false });
+  } else {
+    const candidatesByRole = enemyMetas.filter((m) => m.roles.includes(playerRole));
+    if (candidatesByRole.length === 1) {
+      detectedEnemyMeta = candidatesByRole[0];
+    }
+  }
+
+  const detectedEnemyLaner = detectedEnemyMeta
+    ? {
+        champId: detectedEnemyMeta.key,
+        champName: detectedEnemyMeta.name,
+        championKey: detectedEnemyMeta.id,
+        iconUrl: getChampionIconUrl(detectedEnemyMeta.id),
+      }
+    : null;
+
+  const toPreviewItem = (id: number): DraftBuildPreviewItem => {
+    const info = getItemById(id);
+    return {
+      itemId: id,
+      name: info.name,
+      iconUrl: getItemIconUrl(id),
+    };
+  };
+
+  const buildItemPreview = (
+    meta: ChampionMeta,
+    extraCounterIds: number[]
+  ): DraftBuildPreview => {
+    const starters: DraftBuildPreviewItem[] = [
+      toPreviewItem(meta.damageType === 'AP' ? 1056 : 1055),
+      toPreviewItem(2003),
+    ];
+    const core = meta.coreItems.slice(0, 4).map(toPreviewItem);
+    const boots = meta.bootsItem ? toPreviewItem(meta.bootsItem) : null;
+    const sitIds = Array.from(
+      new Set([
+        ...extraCounterIds,
+        meta.armorDefItem,
+        meta.mrDefItem,
+        meta.antiHealItem,
+      ])
+    ).filter((id) => id > 0 && !meta.coreItems.includes(id));
+    return {
+      starters,
+      core,
+      boots,
+      situational: sitIds.slice(0, 4).map(toPreviewItem),
+    };
+  };
 
   const seenKeys = new Set<string>();
   const candidates: { meta: ChampionMeta; inUserPool: boolean; playedInRole: boolean }[] = [];
@@ -235,6 +306,17 @@ export function analyzeDraft(
     seenKeys.add(key);
     candidates.push({ meta, inUserPool, playedInRole });
   };
+
+  // 0º Counterpicks directos contra el rival de línea detectado (disponibles)
+  if (detectedEnemyMeta) {
+    for (const c of getBestCountersForEnemy(detectedEnemyMeta.name, playerRole).slice(0, 3)) {
+      const cMeta = resolveChampion(c.champion, { warn: false });
+      const inPool = cMeta
+        ? config.championPool.some((ref) => resolveChampion(ref, { warn: false })?.key === cMeta.key)
+        : false;
+      addCandidate(cMeta, inPool, false);
+    }
+  }
 
   // 1º Pool configurado por el usuario que SÍ corresponde al rol actual
   for (const ref of config.championPool) {
@@ -297,6 +379,27 @@ export function analyzeDraft(
       config.zenMode
     );
 
+    let counterVs: MatchupCounterSummary | undefined;
+    let finalScore = scored.score;
+    let finalRationale = scored.rationale;
+    let finalWinTag = scored.winConditionTag;
+    let extraCounterIds: number[] = [];
+
+    if (detectedEnemyMeta) {
+      const cInfo = getMatchupCounterInfo(rawMeta.name, detectedEnemyMeta.name);
+      if (cInfo?.isCounter) {
+        finalScore = Math.min(99, finalScore + 18);
+        extraCounterIds = cInfo.counterItemIds;
+        finalWinTag = `Counter vs ${detectedEnemyMeta.name}`;
+        finalRationale = `Counter directo vs ${detectedEnemyMeta.name}: ${cInfo.reason}`;
+        counterVs = {
+          enemyName: detectedEnemyMeta.name,
+          reason: cInfo.reason,
+          counterItems: cInfo.counterItemIds.map(toPreviewItem),
+        };
+      }
+    }
+
     const variants = (rawMeta.variants || []).map((v) => ({
       id: v.id,
       label: v.label,
@@ -319,12 +422,12 @@ export function analyzeDraft(
       championKey: rawMeta.id,
       splashUrl: getChampionSplashUrl(rawMeta.id),
       coverage: rawMeta.coverage || 'curated',
-      score: scored.score,
+      score: finalScore,
       inUserPool,
       laneFit: meta.roles.includes(playerRole) ? `${playerRole} principal` : `${meta.roles[0]} flex`,
-      teamNeedFilled: scored.teamNeedFilled,
-      rationale: scored.rationale,
-      winConditionTag: scored.winConditionTag,
+      teamNeedFilled: counterVs ? `Counter vs ${detectedEnemyMeta?.name}` : scored.teamNeedFilled,
+      rationale: finalRationale,
+      winConditionTag: finalWinTag,
       runePage,
       iconUrl: getChampionIconUrl(rawMeta.id),
       personal,
@@ -333,6 +436,8 @@ export function analyzeDraft(
       variants,
       damageType: meta.damageType,
       tags: [...meta.tags],
+      counterVs,
+      buildPreview: buildItemPreview(meta, extraCounterIds),
     };
   };
 
@@ -349,12 +454,18 @@ export function analyzeDraft(
       (a, b) =>
         Number(b.inUserPool) - Number(a.inUserPool) ||
         Number(b.playedInRole) - Number(a.playedInRole) ||
+        Number(Boolean(b.rec.counterVs)) - Number(Boolean(a.rec.counterVs)) ||
         b.rec.score - a.rec.score
     )
     .slice(0, 3)
     .map((x) => x.rec);
 
-  const availableForRole: DraftRecommendation[] = allScoredEntries
+  const availableForRole: DraftRecommendation[] = [...allScoredEntries]
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.rec.counterVs)) - Number(Boolean(a.rec.counterVs)) ||
+        b.rec.score - a.rec.score
+    )
     .slice(0, 12)
     .map((x) => x.rec);
 
@@ -376,5 +487,13 @@ export function analyzeDraft(
       ? `Sugerencia #1: ${recommendations[0].champName} (encaje ${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
       : 'Esperando selecciones en Champ Select para sugerir tu mejor pick.';
 
-  return { compAnalysis, recommendations, availableForRole, lockedPick, summary };
+  return {
+    compAnalysis,
+    enemyCompAnalysis,
+    detectedEnemyLaner,
+    recommendations,
+    availableForRole,
+    lockedPick,
+    summary,
+  };
 }

@@ -364,7 +364,7 @@ function createMainWindow(): void {
     height: bounds.height,
     minWidth: 420,
     minHeight: 600,
-    backgroundColor: '#101314',
+    backgroundColor: '#06090F',
     title: 'Prio — League of Legends',
     icon: getIconPath(),
     autoHideMenuBar: true,

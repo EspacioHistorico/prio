@@ -36,7 +36,7 @@ function SingleSplashLayer({
         : null;
 
   if (!src) {
-    return <div className={`bg-[#181D1F] ${className}`} aria-hidden="true" />;
+    return <div className={`bg-[#0B111B] ${className}`} aria-hidden="true" />;
   }
 
   return (
@@ -58,7 +58,7 @@ function SingleSplashLayer({
 }
 
 /**
- * Splash Art a sangre (radio 0) con velo oscuro hacia #101314
+ * Splash Art Hextech con retícula táctica y velo obsidiana hacia #06090F
  * para garantizar contraste ≥ 4.5 en todo el texto superpuesto.
  */
 export function ChampionSplash({
@@ -69,7 +69,7 @@ export function ChampionSplash({
 }: ChampionSplashProps) {
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-none bg-[#181D1F] ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-[2px] border border-[#1B2A3E] bg-[#0B111B] ${heightClass}`}
     >
       <div className="pointer-events-none absolute inset-0">
         {secondaryChampionKey ? (
@@ -77,7 +77,7 @@ export function ChampionSplash({
             <div className="relative h-full w-full overflow-hidden">
               {championKey && <SingleSplashLayer champKey={championKey} />}
             </div>
-            <div className="relative h-full w-full overflow-hidden border-l border-[#2C3437]">
+            <div className="relative h-full w-full overflow-hidden border-l border-[#22D3EE]/35">
               <SingleSplashLayer champKey={secondaryChampionKey} />
             </div>
           </div>
@@ -86,14 +86,38 @@ export function ChampionSplash({
         )}
       </div>
 
-      {/* Velo oscuro para legibilidad (funcional, no decorativo) */}
+      {/* Velo obsidiana-cian para legibilidad */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(16,19,20,0.45) 0%, rgba(16,19,20,0.72) 55%, #101314 100%)',
+            'linear-gradient(180deg, rgba(6,9,15,0.38) 0%, rgba(8,14,24,0.72) 56%, #06090F 100%)',
         }}
+      />
+
+      {/* Línea central energética cuando hay duelo VS */}
+      {secondaryChampionKey && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-1/2 w-[1px] -translate-x-1/2 bg-gradient-to-b from-[#22D3EE]/70 via-[#E9B949]/60 to-transparent"
+        />
+      )}
+
+      {/* Retículas tácticas en esquinas superiores */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2.5 top-2.5 h-3 w-3 border-l-2 border-t-2 border-[#22D3EE]/70"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2.5 top-2.5 h-3 w-3 border-r-2 border-t-2 border-[#E9B949]/70"
+      />
+
+      {/* Línea inferior de energía */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-[#22D3EE]/60 via-[#1B2A3E] to-[#E9B949]/60"
       />
 
       {children && (

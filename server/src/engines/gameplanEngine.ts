@@ -5,6 +5,7 @@ import type {
   GameplanAlert,
   LiveGameState,
   Role,
+  ScoutPlayerCard,
   UserConfig,
 } from '../../../shared/types.js';
 import { mapPosition } from '../connectors/lcu.js';
@@ -229,6 +230,114 @@ export function generateGameplan30s(
     };
   });
 
+  const playerGeneralStat =
+    options?.personalStats?.find((s) => s.championId === rawPlayerMeta.key && s.role === effectiveRole) ||
+    options?.personalStats?.find((s) => s.championId === rawPlayerMeta.key) ||
+    null;
+
+  const scoutingAllies: ScoutPlayerCard[] = champSelect.allies.map((ally) => {
+    const resolved = resolveChampion(ally.championId || ally.championName, { warn: false });
+    const displayName = resolved?.name || ally.championName || 'Por elegir';
+    const iconUrl = resolved ? getChampionIconUrl(resolved.id) : '';
+    const wr = ally.recentWinrate;
+    const streak = ally.streak ?? 0;
+    const isNegative = (typeof wr === 'number' && wr < 49) || streak <= -2;
+
+    if (ally.isPlayer) {
+      const pStatText = playerGeneralStat
+        ? `${playerGeneralStat.winrate !== null ? `${Math.round(playerGeneralStat.winrate * 100)}% WR · ` : ''}${playerGeneralStat.kda.toFixed(1)} KDA · ${playerGeneralStat.csPerMin} CS/m (${playerGeneralStat.games}p)`
+        : 'Sin historial suficiente con este campeón';
+      return {
+        championName: displayName,
+        championKey: resolved?.id || playerMeta.id,
+        iconUrl,
+        summonerName: ally.summonerName || config.summonerName || 'Tú',
+        role: String(ally.role || effectiveRole),
+        isPlayer: true,
+        damageType: resolved?.damageType || playerMeta.damageType,
+        powerspike: resolved?.powerspike || playerMeta.powerspike,
+        tag: 'TÚ',
+        statText: pStatText,
+        tip: playerMeta.playTip,
+        hiddenByZen: false,
+      };
+    }
+
+    if (config.zenMode && isNegative) {
+      return {
+        championName: displayName,
+        championKey: resolved?.id || '',
+        iconUrl,
+        summonerName: ally.summonerName,
+        role: String(ally.role || ''),
+        damageType: resolved?.damageType || 'MIXED',
+        powerspike: resolved?.powerspike || 'Escala con nivel 6 y primer ítem',
+        tag: 'Modo Zen',
+        statText: 'Dato filtrado para cuidar tu mental',
+        tip: resolved?.playTip,
+        hiddenByZen: true,
+      };
+    }
+
+    const tag =
+      typeof wr === 'number' && wr >= 55
+        ? 'Buen momento'
+        : streak <= -2
+          ? 'Racha fría'
+          : 'Estable';
+    const statText =
+      typeof wr === 'number'
+        ? `${wr}% WR${ally.recentGames ? ` (${ally.recentGames}p)` : ''}${streak >= 2 ? ` · +${streak}V` : streak <= -2 ? ` · ${streak}D` : ''}`
+        : 'Sin historial reciente';
+    return {
+      championName: displayName,
+      championKey: resolved?.id || '',
+      iconUrl,
+      summonerName: ally.summonerName,
+      role: String(ally.role || ''),
+      damageType: resolved?.damageType || 'MIXED',
+      powerspike: resolved?.powerspike || 'Nivel 6 y primer ítem',
+      tag,
+      statText,
+      tip: resolved?.playTip,
+      hiddenByZen: false,
+    };
+  });
+
+  const scoutingEnemies: ScoutPlayerCard[] = champSelect.enemies.map((enemy) => {
+    const resolved = resolveChampion(enemy.championId || enemy.championName, { warn: false });
+    const displayName = resolved?.name || enemy.championName || 'Por elegir';
+    const isLaneOpponent = Boolean(enemyMeta && resolved && resolved.key === enemyMeta.key);
+    const threatLevel: 'ALTA' | 'MEDIA' | 'BAJA' =
+      isLaneOpponent ||
+      (resolved && (resolved.tags.includes('assassin') || resolved.tags.includes('earlyDominant') || resolved.tags.includes('heavyHeal')))
+        ? 'ALTA'
+        : resolved && (resolved.tags.includes('heavyCC') || resolved.tags.includes('scaling'))
+          ? 'MEDIA'
+          : 'BAJA';
+    const wr = enemy.recentWinrate;
+    const statText =
+      typeof wr === 'number'
+        ? `${wr}% WR${enemy.recentGames ? ` (${enemy.recentGames}p)` : ''}`
+        : 'Rival en Grieta';
+    return {
+      championName: displayName,
+      championKey: resolved?.id || '',
+      iconUrl: resolved ? getChampionIconUrl(resolved.id) : '',
+      summonerName: enemy.summonerName,
+      role: String(enemy.role || ''),
+      isLaneOpponent,
+      damageType: resolved?.damageType || 'MIXED',
+      powerspike: resolved?.powerspike || 'Nivel 6 y primer ítem',
+      keyThreat: resolved?.keyThreatSpell,
+      threatLevel,
+      tag: isLaneOpponent ? 'TU RIVAL' : threatLevel === 'ALTA' ? 'AMENAZA' : 'RIVAL',
+      statText,
+      tip: resolved?.tradeTip,
+      hiddenByZen: false,
+    };
+  });
+
   return {
     patch: getPatchVersion(),
     playerChampion: playerMeta.name,
@@ -257,6 +366,10 @@ export function generateGameplan30s(
     },
     criticalAlerts: alerts.slice(0, 4),
     zenFilteredAllies,
+    scoutingBoard: {
+      allies: scoutingAllies,
+      enemies: scoutingEnemies,
+    },
     zenModeActive: config.zenMode,
   };
 }

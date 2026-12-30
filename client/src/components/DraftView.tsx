@@ -12,6 +12,8 @@ import type {
 } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
 import { PrioritySlab } from './PrioritySlab';
+import { RuneVisualPanel } from './RuneVisualPanel';
+import { SkillOrderMatrix } from './SkillOrderMatrix';
 
 interface DraftViewProps {
   champSelect: ChampSelectState | null;
@@ -118,28 +120,28 @@ export function DraftView({
   ) {
     return (
       <div className="space-y-6">
-        <PrioritySlab label="Draft">
-          <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+        <PrioritySlab label="Draft táctico">
+          <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[42px]">
             {lcuConnected && summonerDisplay
               ? `${summonerDisplay} · Esperando Champ Select`
               : 'Esperando selección de campeón'}
           </h2>
-          <p className="mt-2 text-[15px] text-[#4A5658]">
+          <p className="mt-2 text-[15px] text-[#94ADC7]">
             {lcuConnected
-              ? `Cliente conectado (fase: ${clientPhase || 'Lobby'}). Al entrar a Champ Select, Prio sugerirá tus 3 mejores opciones con runas listas.`
-              : 'Al entrar a Champ Select en LoL, Prio analizará la composición y sugerirá 3 opciones de tu pool.'}
+              ? `Cliente conectado (fase: ${clientPhase || 'Lobby'}). Al entrar a Champ Select, Prio detectará tu rival, sugerirá counterpicks y cargará runas visuales, orden de habilidades y build completa.`
+              : 'Al entrar a Champ Select en LoL, Prio analizará la composición, detectará tu rival de línea y te recomendará el mejor counterpick.'}
           </p>
           {lcuConnected && topMasteryChampions && topMasteryChampions.length > 0 && onSyncPool && (
             <div className="mt-4 flex flex-wrap items-center gap-4">
-              <p className="text-[14px] text-[#4A5658]">
+              <p className="text-[14px] text-[#94ADC7]">
                 Tus campeones con más maestría:{' '}
-                <strong className="text-[#101314]">{topMasteryChampions.join(', ')}</strong>
+                <strong className="text-[#E9B949]">{topMasteryChampions.join(', ')}</strong>
               </p>
               <button
                 type="button"
                 onClick={onSyncPool}
                 disabled={busy}
-                className="min-h-[38px] rounded-[4px] bg-[#101314] px-4 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+                className="hex-btn-primary min-h-[38px] rounded-[2px] px-4 text-[14px] disabled:opacity-50"
               >
                 Sincronizar mis mains
               </button>
@@ -150,7 +152,8 @@ export function DraftView({
     );
   }
 
-  const { compAnalysis, recommendations, lockedPick } = draftAnalysis;
+  const { compAnalysis, enemyCompAnalysis, detectedEnemyLaner, recommendations, lockedPick } =
+    draftAnalysis;
   const topPick = lockedPick ?? recommendations[0];
   const isLockedSlab = Boolean(lockedPick);
   const alternatives = lockedPick
@@ -161,7 +164,7 @@ export function DraftView({
     if (!rec.personal) return null;
     if (zenMode && rec.personal.losses > rec.personal.wins) return null;
     return (
-      <span className={`tabular-nums ${onSlab ? 'text-[#4A5658]' : 'text-[#9BA8A8]'}`}>
+      <span className={`tabular-nums ${onSlab ? 'text-[#94ADC7]' : 'text-[#8BA0B8]'}`}>
         Tu récord: {rec.personal.wins}–{rec.personal.losses}
         {rec.personal.games >= 5 && rec.personal.winrate !== null
           ? ` (${Math.round(rec.personal.winrate * 100)}%)`
@@ -171,15 +174,23 @@ export function DraftView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Splash del campeón fijado o pick #1 */}
-      <ChampionSplash championKey={topPick.championKey} heightClass="h-[190px] sm:h-[230px]">
+    <div className="space-y-5">
+      {/* Splash del campeón fijado / sugerido VS Rival detectado */}
+      <ChampionSplash
+        championKey={topPick.championKey}
+        secondaryChampionKey={detectedEnemyLaner?.championKey}
+        heightClass="h-[190px] sm:h-[225px]"
+      >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-[#9BA8A8] tabular-nums">
-              <span>Rol</span>
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-[#94ADC7] tabular-nums">
+              <span className="font-semibold uppercase tracking-[0.08em] text-[#22D3EE]">Rol</span>
               {onSelectRole ? (
-                <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437] bg-[#101314]/80" role="group" aria-label="Rol de partida">
+                <div
+                  className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]/90"
+                  role="group"
+                  aria-label="Rol de partida"
+                >
                   {([
                     ['TOP', 'Top'],
                     ['JUNGLE', 'Jungla'],
@@ -194,10 +205,10 @@ export function DraftView({
                         type="button"
                         aria-pressed={activeRole}
                         onClick={() => onSelectRole(r)}
-                        className={`min-h-[26px] px-2 text-[11px] font-bold transition ${
+                        className={`min-h-[26px] px-2.5 text-[11px] font-bold uppercase tracking-[0.04em] transition ${
                           activeRole
-                            ? 'bg-[#E9EEEC] text-[#101314]'
-                            : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                            ? 'bg-[#22D3EE] text-[#050910]'
+                            : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
                         }`}
                       >
                         {label}
@@ -208,61 +219,77 @@ export function DraftView({
               ) : (
                 <span>{champSelect.playerRole}</span>
               )}
-              {remainingSec !== null && remainingSec > 0 ? ` · ${remainingSec}s` : ''}
+              {remainingSec !== null && remainingSec > 0 ? (
+                <span className="font-bold text-[#E9B949]">· {remainingSec}s</span>
+              ) : null}
             </div>
-            <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[52px]">
-              {isLockedSlab ? topPick.champName : 'Draft sugerido'}
+            <h2 className="font-display text-[44px] font-bold leading-none text-[#F0F6FC] sm:text-[54px]">
+              {topPick.champName}
+              {detectedEnemyLaner && (
+                <>
+                  <span className="mx-2 text-[#22D3EE]">vs</span>
+                  {detectedEnemyLaner.champName}
+                </>
+              )}
             </h2>
           </div>
           {champSelect.bans.length > 0 && (
-            <p className="text-[13px] text-[#9BA8A8]">
-              Baneados: {champSelect.bans.join(' · ')}
+            <p className="text-[12px] text-[#94ADC7]">
+              Baneados: <span className="text-[#F0F6FC]">{champSelect.bans.join(' · ')}</span>
             </p>
           )}
         </div>
       </ChampionSplash>
 
-      {/* La Losa (única): Campeón fijado o Sugerencia 1 */}
-      <PrioritySlab label={isLockedSlab ? 'Campeón fijado' : 'Sugerencia 1'}>
-        <div className="flex flex-wrap items-center justify-between gap-5">
+      {/* La Losa (única): Pro Matchup Cockpit */}
+      <PrioritySlab
+        label={
+          topPick.counterVs
+            ? `Counterpick vs ${topPick.counterVs.enemyName}`
+            : isLockedSlab
+              ? 'Campeón fijado'
+              : 'Sugerencia 1'
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
             <img
               src={topPick.iconUrl}
               alt={topPick.champName}
-              className="h-16 w-16 shrink-0 rounded-[4px] object-cover"
+              className="h-16 w-16 shrink-0 rounded-[3px] border border-[#22D3EE]/55 object-cover shadow-[0_0_16px_-4px_rgba(34,211,238,0.45)]"
             />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-3">
-                <h3 className="font-display text-[40px] font-bold leading-none text-[#101314]">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="font-display text-[40px] font-bold leading-none text-[#F0F6FC]">
                   {topPick.champName}
                 </h3>
-                <span className="text-[15px] font-semibold text-[#4A5658] tabular-nums">
-                  encaje {topPick.score}/100
+                <span className="rounded-[2px] border border-[#E9B949]/50 bg-[#E9B949]/15 px-2 py-0.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[#E9B949] tabular-nums">
+                  Encaje {topPick.score}/100
                 </span>
-                {topPick.coverage !== 'curated' && (
-                  <span className="text-[13px] font-medium text-[#4A5658]">
-                    {topPick.coverage === 'base' ? 'Guía base' : 'Estimado'}
+                {topPick.counterVs && (
+                  <span className="rounded-[2px] border border-[#34D399]/60 bg-[#34D399]/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#34D399]">
+                    Counter vs {topPick.counterVs.enemyName}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[15px] text-[#101314]">{topPick.rationale}</p>
+              <p className="mt-1.5 text-[14px] text-[#F0F6FC]">{topPick.rationale}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-                <span className="font-medium text-[#4A5658]">
+                <span className="font-semibold text-[#22D3EE]">
                   {topPick.runePage.keystoneName} · {topPick.runePage.secondaryName}
                 </span>
                 {renderPersonal(topPick, true)}
               </div>
               {topPick.variants.length > 1 && onSelectVariant && (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-2">
                   {topPick.variants.map((v) => (
                     <button
                       key={v.id}
                       type="button"
                       onClick={() => onSelectVariant(topPick.champId, v.id)}
-                      className={`min-h-[36px] rounded-[4px] border px-3 text-[13px] font-semibold transition ${
+                      className={`min-h-[32px] rounded-[2px] border px-3 text-[12px] font-bold uppercase tracking-[0.04em] transition ${
                         topPick.variantId === v.id
-                          ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
-                          : 'border-[#4A5658]/50 bg-transparent text-[#101314] hover:border-[#101314]'
+                          ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                          : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:border-[#22D3EE]/50 hover:text-[#F0F6FC]'
                       }`}
                     >
                       {v.label}
@@ -284,7 +311,7 @@ export function DraftView({
                 )
               }
               disabled={busy || (!importParts.runes && !importParts.spells && !importParts.itemSet)}
-              className="min-h-[42px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+              className="hex-btn-primary min-h-[42px] shrink-0 rounded-[2px] px-5 text-[14px] disabled:opacity-50"
             >
               {busy ? 'Preparando...' : 'Preparar partida'}
             </button>
@@ -293,26 +320,116 @@ export function DraftView({
               type="button"
               onClick={() => onImportRunes(topPick.runePage)}
               disabled={busy}
-              className="min-h-[40px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+              className="hex-btn-primary min-h-[42px] shrink-0 rounded-[2px] px-5 text-[14px] disabled:opacity-50"
             >
               Importar runas
             </button>
           )}
         </div>
 
-        {/* Selector visual de Destello (D / F) y vista previa de preparación */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#101314]/15 pt-3.5 text-[13px] text-[#101314]">
+        {/* === PRO MATCHUP WORKBENCH (Runas Visuales | Build + Skill Order 1–18) === */}
+        <div className="mt-4 grid gap-4 border-t border-[#1B2A3E] pt-4 lg:grid-cols-12">
+          {/* Izquierda: Árbol visual de runas */}
+          <div className="lg:col-span-6">
+            <RuneVisualPanel runePage={topPick.runePage} />
+          </div>
+
+          {/* Derecha: Build visual + Orden de Habilidades 1–18 */}
+          <div className="space-y-3 lg:col-span-6">
+            {topPick.buildPreview && (
+              <div className="rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 p-3.5">
+                <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E9B949]">
+                  Build recomendada{topPick.counterVs ? ` · Anti-${topPick.counterVs.enemyName}` : ''}
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
+                      Salida
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {topPick.buildPreview.starters.map((it) => (
+                        <img
+                          key={`st-${it.itemId}`}
+                          src={it.iconUrl}
+                          alt={it.name}
+                          title={it.name}
+                          className="h-8 w-8 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
+                      Botas
+                    </p>
+                    {topPick.buildPreview.boots && (
+                      <img
+                        src={topPick.buildPreview.boots.iconUrl}
+                        alt={topPick.buildPreview.boots.name}
+                        title={topPick.buildPreview.boots.name}
+                        className="h-8 w-8 rounded-[2px] border border-[#22D3EE]/50 bg-[#06090F] object-cover"
+                      />
+                    )}
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
+                      Núcleo
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {topPick.buildPreview.core.map((it, idx) => (
+                        <div key={`core-${it.itemId}`} className="flex items-center gap-1">
+                          {idx > 0 && <span className="text-[10px] text-[#8BA0B8]">›</span>}
+                          <img
+                            src={it.iconUrl}
+                            alt={it.name}
+                            title={it.name}
+                            className="h-8 w-8 rounded-[2px] border border-[#E9B949]/50 bg-[#06090F] object-cover"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
+                      Situacional / Counter
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {topPick.buildPreview.situational.map((it) => (
+                        <img
+                          key={`sit-${it.itemId}`}
+                          src={it.iconUrl}
+                          alt={it.name}
+                          title={it.name}
+                          className="h-8 w-8 rounded-[2px] border border-[#34D399]/40 bg-[#06090F] object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <SkillOrderMatrix championName={topPick.champName} />
+          </div>
+        </div>
+
+        {/* Selector visual de Destello (D / F) y preparación automática */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#1B2A3E] pt-3.5 text-[13px] text-[#F0F6FC]">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <img
                 src={`https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/spell/SummonerFlash.png`}
                 alt="Destello"
-                className="h-8 w-8 rounded-[4px] border border-[#101314]/20 object-cover"
+                className="h-8 w-8 rounded-[2px] border border-[#E9B949]/50 object-cover"
               />
-              <span className="font-semibold">
+              <span className="font-semibold text-[#94ADC7]">
                 {flashKey ? 'Destello:' : '¿En qué tecla usas Destello?'}
               </span>
-              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#101314]/30" role="group" aria-label="Tecla de Destello">
+              <div
+                className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]"
+                role="group"
+                aria-label="Tecla de Destello"
+              >
                 {(['D', 'F'] as const).map((k) => (
                   <button
                     key={k}
@@ -321,8 +438,8 @@ export function DraftView({
                     onClick={() => onChangeFlashKey(k)}
                     className={`min-h-[30px] min-w-[34px] px-2.5 text-[13px] font-bold transition ${
                       flashKey === k
-                        ? 'bg-[#101314] text-[#E9EEEC]'
-                        : 'bg-transparent text-[#101314] hover:bg-[#101314]/10'
+                        ? 'bg-[#E9B949] text-[#06090F]'
+                        : 'bg-transparent text-[#8BA0B8] hover:text-[#F0F6FC]'
                     }`}
                   >
                     {k}
@@ -332,23 +449,31 @@ export function DraftView({
             </div>
 
             {isLockedSlab && preview?.spells && (
-              <div className="flex items-center gap-2 border-l border-[#101314]/20 pl-3">
+              <div className="flex items-center gap-2 border-l border-[#1B2A3E] pl-3">
                 <div className="flex items-center gap-1" title={preview.spells.d.name}>
-                  <img src={preview.spells.d.iconUrl} alt={preview.spells.d.name} className="h-7 w-7 rounded-[3px] object-cover" />
-                  <span className="font-bold">D</span>
+                  <img
+                    src={preview.spells.d.iconUrl}
+                    alt={preview.spells.d.name}
+                    className="h-7 w-7 rounded-[2px] border border-[#1B2A3E] object-cover"
+                  />
+                  <span className="font-bold text-[#22D3EE]">D</span>
                 </div>
                 <div className="flex items-center gap-1" title={preview.spells.f.name}>
-                  <img src={preview.spells.f.iconUrl} alt={preview.spells.f.name} className="h-7 w-7 rounded-[3px] object-cover" />
-                  <span className="font-bold">F</span>
+                  <img
+                    src={preview.spells.f.iconUrl}
+                    alt={preview.spells.f.name}
+                    className="h-7 w-7 rounded-[2px] border border-[#1B2A3E] object-cover"
+                  />
+                  <span className="font-bold text-[#22D3EE]">F</span>
                 </div>
               </div>
             )}
-            <label className="inline-flex cursor-pointer items-center gap-1.5 border-l border-[#101314]/20 pl-3 font-semibold">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 border-l border-[#1B2A3E] pl-3 font-semibold text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={autoImportOnLock}
                 onChange={onToggleAutoImportOnLock}
-                className="h-4 w-4 accent-[#101314]"
+                className="h-4 w-4 accent-[#22D3EE]"
               />
               Auto al fijar (Runas · Hechizos · Tienda)
             </label>
@@ -361,12 +486,12 @@ export function DraftView({
                 ['spells', 'Hechizos'],
                 ['itemSet', 'Tienda'],
               ] as const).map(([part, label]) => (
-                <label key={part} className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                <label key={part} className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#F0F6FC]">
                   <input
                     type="checkbox"
                     checked={importParts[part]}
                     onChange={() => onToggleImportPart(part)}
-                    className="h-4 w-4 accent-[#101314]"
+                    className="h-4 w-4 accent-[#22D3EE]"
                   />
                   {label}
                 </label>
@@ -376,22 +501,22 @@ export function DraftView({
         </div>
 
         {isLockedSlab && preview?.itemSet && (
-          <p className="mt-2.5 text-[13px] font-medium text-[#4A5658]">
-            Tienda de LoL: <strong className="text-[#101314]">{preview.itemSet.title}</strong> ({preview.itemSet.blocks.length} bloques: Salida, Primer back, Núcleo, Botas y Situacionales)
+          <p className="mt-2.5 text-[13px] text-[#94ADC7]">
+            Tienda de LoL: <strong className="text-[#E9B949]">{preview.itemSet.title}</strong> ({preview.itemSet.blocks.length} bloques: Salida, Primer back, Núcleo, Botas y Situacionales)
           </p>
         )}
 
         {isLockedSlab && loadout && loadout.championId === topPick.champId && loadout.results.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium">
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold">
             {loadout.results.map((r) => (
               <li
                 key={r.part}
                 className={
                   r.status === 'error'
-                    ? 'text-[#B4232A]'
+                    ? 'text-[#FB7185]'
                     : r.status === 'applied'
-                      ? 'text-[#156C4A]'
-                      : 'text-[#4A5658]'
+                      ? 'text-[#34D399]'
+                      : 'text-[#94ADC7]'
                 }
               >
                 {r.part === 'runes' ? 'Runas' : r.part === 'spells' ? 'Hechizos' : 'Tienda'}:{' '}
@@ -406,39 +531,39 @@ export function DraftView({
         )}
       </PrioritySlab>
 
-      {/* Otras 2 alternativas con el mismo nivel de detalle */}
+      {/* Otras 2 alternativas */}
       {alternatives.length > 0 && (
         <section aria-label="Otras opciones">
-          <h3 className="mb-3 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+          <h3 className="mb-3 border-b border-[#1B2A3E] pb-2 text-[16px] font-bold uppercase tracking-[0.06em] text-[#F0F6FC]">
             Otras opciones
           </h3>
-          <div className="divide-y divide-[#2C3437]">
+          <div className="space-y-2.5">
             {alternatives.map((rec, idx) => (
               <div
                 key={rec.champName}
-                className="flex flex-wrap items-center justify-between gap-4 py-4"
+                className="hex-panel-interactive flex flex-wrap items-center justify-between gap-4 rounded-[2px] p-4"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <img
                     src={rec.iconUrl}
                     alt={rec.champName}
-                    className="h-12 w-12 shrink-0 rounded-[4px] object-cover"
+                    className="h-12 w-12 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
                   />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-2.5">
-                      <span className="text-[14px] text-[#9BA8A8] tabular-nums">#{idx + 2}</span>
-                      <span className="text-[18px] font-semibold text-[#E9EEEC]">{rec.champName}</span>
-                      <span className="text-[14px] text-[#9BA8A8] tabular-nums">
+                      <span className="text-[13px] font-bold text-[#22D3EE] tabular-nums">#{idx + 2}</span>
+                      <span className="text-[18px] font-bold text-[#F0F6FC]">{rec.champName}</span>
+                      <span className="text-[13px] font-semibold text-[#E9B949] tabular-nums">
                         encaje {rec.score}/100
                       </span>
-                      {rec.coverage !== 'curated' && (
-                        <span className="text-[13px] text-[#9BA8A8]">
-                          {rec.coverage === 'base' ? 'Guía base' : 'Estimado'}
+                      {rec.counterVs && (
+                        <span className="rounded-[2px] border border-[#34D399]/60 bg-[#34D399]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#34D399]">
+                          Counter vs {rec.counterVs.enemyName}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[15px] text-[#E9EEEC]">{rec.rationale}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#9BA8A8]">
+                    <p className="mt-1 text-[14px] text-[#F0F6FC]">{rec.rationale}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#94ADC7]">
                       <span>
                         {rec.runePage.keystoneName} · {rec.runePage.secondaryName}
                       </span>
@@ -451,10 +576,10 @@ export function DraftView({
                             key={v.id}
                             type="button"
                             onClick={() => onSelectVariant(rec.champId, v.id)}
-                            className={`min-h-[36px] rounded-[4px] border px-3 text-[13px] font-semibold transition ${
+                            className={`min-h-[32px] rounded-[2px] border px-2.5 text-[12px] font-semibold transition ${
                               rec.variantId === v.id
-                                ? 'border-[#E9EEEC] bg-[#181D1F] text-[#E9EEEC]'
-                                : 'border-[#2C3437] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                                ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]'
+                                : 'border-[#1E3048] text-[#8BA0B8] hover:text-[#F0F6FC]'
                             }`}
                           >
                             {v.label}
@@ -469,7 +594,7 @@ export function DraftView({
                   type="button"
                   onClick={() => onImportRunes(rec.runePage)}
                   disabled={busy}
-                  className="min-h-[38px] shrink-0 rounded-[4px] border border-[#2C3437] bg-[#181D1F] px-4 text-[14px] font-semibold text-[#E9EEEC] transition hover:border-[#9BA8A8] disabled:opacity-50"
+                  className="hex-btn-ghost min-h-[38px] shrink-0 rounded-[2px] px-4 text-[13px] font-semibold disabled:opacity-50"
                 >
                   Importar runas
                 </button>
@@ -479,7 +604,7 @@ export function DraftView({
         </section>
       )}
 
-      {/* Campeones disponibles para tu rol (sin baneados ni elegidos) */}
+      {/* Campeones disponibles para tu rol */}
       {draftAnalysis.availableForRole && draftAnalysis.availableForRole.length > 0 && (() => {
         const activeRole = preview?.role || champSelect.playerRole;
         const filteredAvailable = draftAnalysis.availableForRole.filter((rec) => {
@@ -493,19 +618,19 @@ export function DraftView({
         return (
           <section
             aria-label={`Campeones disponibles para ${ROLE_LABEL[activeRole]}`}
-            className="border-t border-[#2C3437] pt-5"
+            className="border-t border-[#1B2A3E] pt-5"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <h3 className="text-[18px] font-semibold text-[#E9EEEC]">
+                <h3 className="text-[16px] font-bold uppercase tracking-[0.06em] text-[#F0F6FC]">
                   Campeones disponibles para {ROLE_LABEL[activeRole]}
                 </h3>
-                <span className="text-[12px] text-[#9BA8A8] tabular-nums">
+                <span className="text-[12px] text-[#8BA0B8] tabular-nums">
                   {filteredAvailable.length} disponibles · sin baneados ni elegidos
                 </span>
               </div>
               <div
-                className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437] bg-[#101314]"
+                className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]"
                 role="group"
                 aria-label="Filtrar campeones disponibles"
               >
@@ -520,10 +645,10 @@ export function DraftView({
                     type="button"
                     aria-pressed={roleFilter === key}
                     onClick={() => setRoleFilter(key)}
-                    className={`min-h-[30px] px-2.5 text-[12px] font-semibold transition ${
+                    className={`min-h-[30px] px-2.5 text-[12px] font-bold transition ${
                       roleFilter === key
-                        ? 'bg-[#E9EEEC] text-[#101314]'
-                        : 'text-[#9BA8A8] hover:text-[#E9EEEC]'
+                        ? 'bg-[#22D3EE] text-[#050910]'
+                        : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
                     }`}
                   >
                     {label}
@@ -537,31 +662,36 @@ export function DraftView({
                 {filteredAvailable.map((rec) => (
                   <div
                     key={rec.champName}
-                    className="flex items-center justify-between gap-2.5 border border-[#2C3437] bg-[#181D1F] p-2.5"
+                    className="hex-panel-interactive flex items-center justify-between gap-2.5 rounded-[2px] p-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <img
                         src={rec.iconUrl}
                         alt={rec.champName}
-                        className="h-10 w-10 shrink-0 rounded-[4px] border border-[#2C3437] object-cover"
+                        className="h-10 w-10 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
                       />
                       <div className="min-w-0 leading-tight">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[14px] font-semibold text-[#E9EEEC]">
+                          <span className="truncate text-[14px] font-bold text-[#F0F6FC]">
                             {rec.champName}
                           </span>
                           <span className="shrink-0 text-[11px] font-bold text-[#E9B949] tabular-nums">
                             {rec.score}
                           </span>
+                          {rec.counterVs && (
+                            <span className="rounded-[2px] bg-[#34D399]/15 px-1 py-0 text-[9px] font-bold uppercase text-[#34D399]">
+                              Counter
+                            </span>
+                          )}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#9BA8A8]">
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8BA0B8]">
                           {rec.damageType && (
                             <span
                               className={
                                 rec.damageType === 'AP'
-                                  ? 'font-semibold text-[#6AA8F7]'
+                                  ? 'font-bold text-[#38BDF8]'
                                   : rec.damageType === 'AD'
-                                    ? 'font-semibold text-[#F0803C]'
+                                    ? 'font-bold text-[#F97316]'
                                     : ''
                               }
                             >
@@ -569,7 +699,7 @@ export function DraftView({
                             </span>
                           )}
                           {rec.inUserPool && (
-                            <span className="rounded-[2px] bg-[#58BD90]/15 px-1 py-0 text-[10px] font-semibold text-[#58BD90]">
+                            <span className="rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/12 px-1 py-0 text-[10px] font-bold text-[#34D399]">
                               Tu pool
                             </span>
                           )}
@@ -581,7 +711,7 @@ export function DraftView({
                       type="button"
                       onClick={() => onImportRunes(rec.runePage)}
                       disabled={busy}
-                      className="min-h-[30px] shrink-0 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 text-[12px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8] disabled:opacity-50"
+                      className="hex-btn-ghost min-h-[30px] shrink-0 rounded-[2px] px-2.5 text-[12px] font-semibold disabled:opacity-50"
                     >
                       Runas
                     </button>
@@ -589,7 +719,7 @@ export function DraftView({
                 ))}
               </div>
             ) : (
-              <p className="border border-[#2C3437] bg-[#181D1F] p-3 text-[13px] text-[#9BA8A8]">
+              <p className="hex-panel rounded-[2px] p-3 text-[13px] text-[#8BA0B8]">
                 No hay campeones en este filtro para {ROLE_LABEL[activeRole]}.
               </p>
             )}
@@ -597,28 +727,52 @@ export function DraftView({
         );
       })()}
 
-      {/* Franja de composición */}
-      <section className="space-y-4 border-t border-[#2C3437] pt-5" aria-label="Composición del equipo">
-        <div className="grid gap-6 md:grid-cols-4">
+      {/* Franja dual de daño: Tu Equipo vs Equipo Rival */}
+      <section className="hex-panel space-y-4 rounded-[2px] p-4" aria-label="Composición del equipo">
+        <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <div className="mb-1.5 flex justify-between text-[13px] font-semibold tabular-nums">
-              <span className="text-[#F0803C]">AD {compAnalysis.adPct}%</span>
-              <span className="text-[#6AA8F7]">AP {compAnalysis.apPct}%</span>
+            <div className="mb-1.5 flex items-center justify-between text-[12px] font-bold tabular-nums">
+              <span className="uppercase tracking-[0.08em] text-[#22D3EE]">Daño de tu equipo</span>
+              <span>
+                <span className="text-[#F97316]">AD {compAnalysis.adPct}%</span>
+                <span className="mx-1.5 text-[#8BA0B8]">/</span>
+                <span className="text-[#38BDF8]">AP {compAnalysis.apPct}%</span>
+              </span>
             </div>
-            <div className="flex h-2 overflow-hidden bg-[#181D1F]">
-              <div className="bg-[#F0803C]" style={{ width: `${compAnalysis.adPct}%` }} />
-              <div className="bg-[#6AA8F7]" style={{ width: `${compAnalysis.apPct}%` }} />
+            <div className="flex h-2.5 overflow-hidden rounded-[1px] bg-[#06090F]">
+              <div className="bg-[#F97316]" style={{ width: `${compAnalysis.adPct}%` }} />
+              <div className="bg-[#38BDF8]" style={{ width: `${compAnalysis.apPct}%` }} />
             </div>
           </div>
+
+          {enemyCompAnalysis && (
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[12px] font-bold tabular-nums">
+                <span className="uppercase tracking-[0.08em] text-[#FB7185]">Daño del equipo rival</span>
+                <span>
+                  <span className="text-[#F97316]">AD {enemyCompAnalysis.adPct}%</span>
+                  <span className="mx-1.5 text-[#8BA0B8]">/</span>
+                  <span className="text-[#38BDF8]">AP {enemyCompAnalysis.apPct}%</span>
+                </span>
+              </div>
+              <div className="flex h-2.5 overflow-hidden rounded-[1px] bg-[#06090F]">
+                <div className="bg-[#F97316]" style={{ width: `${enemyCompAnalysis.adPct}%` }} />
+                <div className="bg-[#38BDF8]" style={{ width: `${enemyCompAnalysis.apPct}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid gap-4 border-t border-[#1B2A3E] pt-3 sm:grid-cols-3">
           <StatLine label="Frontline" value={`${compAnalysis.frontlineScore}/100`} />
           <StatLine label="Control (CC)" value={`${compAnalysis.ccScore}/100`} />
           <StatLine label="Escalado" value={`${compAnalysis.scalingScore}/100`} />
         </div>
 
         {compAnalysis.warnings.length > 0 && (
-          <ul className="space-y-1.5 text-[14px] text-[#E9EEEC]">
+          <ul className="space-y-1.5 text-[13px] text-[#F0F6FC]">
             {compAnalysis.warnings.map((w, i) => (
-              <li key={i} className="border-l-2 border-[#F0803C] pl-3">
+              <li key={i} className="border-l-2 border-[#F97316] pl-3">
                 {w}
               </li>
             ))}
@@ -631,9 +785,9 @@ export function DraftView({
 
 function StatLine({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between border-b border-[#2C3437] pb-1.5">
-      <span className="text-[13px] text-[#9BA8A8]">{label}</span>
-      <span className="text-[15px] font-semibold text-[#E9EEEC] tabular-nums">{value}</span>
+    <div className="flex items-baseline justify-between border-b border-[#1B2A3E] pb-1.5">
+      <span className="text-[12px] uppercase tracking-[0.06em] text-[#8BA0B8]">{label}</span>
+      <span className="text-[15px] font-bold text-[#22D3EE] tabular-nums">{value}</span>
     </div>
   );
 }

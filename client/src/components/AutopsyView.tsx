@@ -60,9 +60,9 @@ export function AutopsyView({
   if (loading) {
     return (
       <div className="space-y-6" aria-label="Cargando Autopsia">
-        <div className="h-[220px] w-full bg-[#181D1F]" />
-        <div className="h-[110px] w-full bg-[#E9EEEC]/20" />
-        <div className="h-[220px] w-full bg-[#181D1F]" />
+        <div className="h-[220px] w-full bg-[#0D1624]" />
+        <div className="h-[110px] w-full bg-[#101927]" />
+        <div className="h-[220px] w-full bg-[#0D1624]" />
       </div>
     );
   }
@@ -71,12 +71,12 @@ export function AutopsyView({
     return (
       <PrioritySlab label="No se pudo abrir la partida">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-[15px] text-[#4A5658]">{error}</p>
+          <p className="text-[15px] text-[#94ADC7]">{error}</p>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="min-h-[38px] rounded-[4px] bg-[#101314] px-4 text-[14px] font-semibold text-[#E9EEEC]"
+              className="hex-btn-primary min-h-[38px] rounded-[2px] px-4 text-[14px]"
             >
               Reintentar
             </button>
@@ -92,10 +92,10 @@ export function AutopsyView({
       <PrioritySlab label="Autopsia">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-[36px] font-bold leading-none sm:text-[40px]">
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[42px]">
               Elige una partida en Perfil
             </h2>
-            <p className="mt-2 text-[15px] text-[#4A5658]">
+            <p className="mt-2 text-[15px] text-[#94ADC7]">
               O actualiza para abrir la Autopsia de tu partida más reciente.
             </p>
           </div>
@@ -103,7 +103,7 @@ export function AutopsyView({
             type="button"
             onClick={canFetch ? onAnalyzeLatest : onOpenSettings}
             disabled={busy}
-            className="min-h-[40px] rounded-[4px] bg-[#101314] px-4 text-[14px] font-semibold text-[#E9EEEC] disabled:opacity-50"
+            className="hex-btn-primary min-h-[40px] rounded-[2px] px-5 text-[14px] disabled:opacity-50"
           >
             {canFetch ? 'Abrir última partida' : 'Configurar Riot API Key'}
           </button>
@@ -118,10 +118,10 @@ export function AutopsyView({
     autopsy.result === 'WIN' ? 'Victoria' : autopsy.result === 'LOSS' ? 'Derrota' : 'Remake';
   const resultColor =
     autopsy.result === 'WIN'
-      ? 'text-[#58BD90]'
+      ? 'text-[#34D399]'
       : autopsy.result === 'LOSS'
-        ? 'text-[#F0646A]'
-        : 'text-[#9BA8A8]';
+        ? 'text-[#FB7185]'
+        : 'text-[#8BA0B8]';
 
   const cleanGameId = autopsy.matchId.replace(/\D/g, '') || autopsy.matchId;
   const isCurrentMission = activeMissionGameId === cleanGameId;
@@ -131,7 +131,6 @@ export function AutopsyView({
       ? `Rival (${autopsy.referenceChampion})`
       : 'Referencia estimada';
 
-  // Gráfico SVG a todo ancho
   const width = 920;
   const height = 220;
   const padL = 44;
@@ -150,6 +149,10 @@ export function AutopsyView({
   const playerPath = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xByMin(p.minute).toFixed(1)} ${yByGold(p.playerGold).toFixed(1)}`)
     .join(' ');
+  const playerArea =
+    points.length > 1
+      ? `${playerPath} L ${xByMin(points[points.length - 1].minute).toFixed(1)} ${(height - padB).toFixed(1)} L ${xByMin(points[0].minute).toFixed(1)} ${(height - padB).toFixed(1)} Z`
+      : '';
   const refPath = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xByMin(p.minute).toFixed(1)} ${yByGold(p.referenceGold).toFixed(1)}`)
     .join(' ');
@@ -165,18 +168,18 @@ export function AutopsyView({
       <ChampionSplash championKey={autopsy.championKey} heightClass="h-[200px] sm:h-[240px]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[13px] text-[#9BA8A8] tabular-nums">
-              <span className={`font-bold ${resultColor}`}>
+            <p className="text-[13px] text-[#94ADC7] tabular-nums">
+              <span className={`font-bold uppercase ${resultColor}`}>
                 {resultLabel} · {resultWord}
               </span>{' '}
               · {formatDuration(autopsy.durationSec)}
               {autopsy.source === 'simulator' && ' · Demo'}
             </p>
-            <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[54px]">
+            <h2 className="font-display text-[44px] font-bold leading-none text-[#F0F6FC] sm:text-[54px]">
               {autopsy.championName}
-              <span className="ml-3 text-[#9BA8A8] tabular-nums">{autopsy.kda}</span>
+              <span className="ml-3 text-[#E9B949] tabular-nums">{autopsy.kda}</span>
             </h2>
-            <p className="mt-1 text-[14px] text-[#9BA8A8] tabular-nums">
+            <p className="mt-1 text-[14px] text-[#94ADC7] tabular-nums">
               {autopsy.cs} CS ({autopsy.csPerMin}/min)
               {autopsy.role ? ` · ${autopsy.role}` : ''}
             </p>
@@ -188,7 +191,7 @@ export function AutopsyView({
                 type="button"
                 onClick={onPrev}
                 disabled={!canPrev}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[4px] border border-[#2C3437] bg-[#101314]/90 px-3 text-[13px] font-semibold text-[#E9EEEC] disabled:opacity-40"
+                className="hex-btn-ghost inline-flex min-h-[36px] items-center gap-1 rounded-[2px] px-3 text-[13px] font-semibold disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Anterior
@@ -199,7 +202,7 @@ export function AutopsyView({
                 type="button"
                 onClick={onNext}
                 disabled={!canNext}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[4px] border border-[#2C3437] bg-[#101314]/90 px-3 text-[13px] font-semibold text-[#E9EEEC] disabled:opacity-40"
+                className="hex-btn-ghost inline-flex min-h-[36px] items-center gap-1 rounded-[2px] px-3 text-[13px] font-semibold disabled:opacity-40"
               >
                 Siguiente
                 <ChevronRight className="h-4 w-4" />
@@ -213,39 +216,39 @@ export function AutopsyView({
       <PrioritySlab label="Misión sugerida">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[40px]">
+            <h3 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[42px]">
               {autopsy.nextMission.title}
             </h3>
-            <p className="mt-2 text-[15px] text-[#4A5658]">{autopsy.nextMission.why}</p>
+            <p className="mt-2 text-[14px] text-[#94ADC7]">{autopsy.nextMission.why}</p>
           </div>
           <button
             type="button"
             onClick={() => onUseMission(cleanGameId)}
             disabled={busy || isCurrentMission}
-            className="min-h-[40px] shrink-0 rounded-[4px] bg-[#101314] px-4 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+            className="hex-btn-primary min-h-[40px] shrink-0 rounded-[2px] px-5 text-[14px] disabled:opacity-50"
           >
             {isCurrentMission ? 'Misión activa' : 'Usar como mi misión'}
           </button>
         </div>
       </PrioritySlab>
 
-      {/* LP Guard breve */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2C3437] pb-4 text-[14px]">
-        <p className="text-[#E9EEEC]">
+      {/* LP Guard */}
+      <div className="hex-panel flex flex-wrap items-center justify-between gap-4 rounded-[2px] border-l-2 border-l-[#E9B949] px-4 py-3 text-[14px]">
+        <p className="text-[#F0F6FC]">
           <span
-            className={`mr-2 font-semibold ${
+            className={`mr-2 font-bold uppercase tracking-[0.06em] ${
               tilt.status === 'tilt_risk'
-                ? 'text-[#F0646A]'
+                ? 'text-[#FB7185]'
                 : tilt.status === 'caution'
                   ? 'text-[#E9B949]'
-                  : 'text-[#58BD90]'
+                  : 'text-[#34D399]'
             }`}
           >
             LP Guard:
           </span>
           {tilt.lpGuardMessage}
         </p>
-        <span className="text-[13px] text-[#9BA8A8] tabular-nums">
+        <span className="text-[12px] text-[#94ADC7] tabular-nums">
           {tilt.winrateAfterLoss !== null
             ? `Tras derrota: ${tilt.winrateAfterLoss}% (${tilt.gamesAfterLoss} p.)`
             : 'Aún faltan partidas'}
@@ -255,33 +258,39 @@ export function AutopsyView({
         </span>
       </div>
 
-      {/* Sin timeline */}
       {!autopsy.hasTimeline || points.length === 0 ? (
-        <section className="border-t border-[#2C3437] pt-4">
-          <h3 className="text-[18px] font-semibold text-[#E9EEEC]">
+        <section className="hex-panel rounded-[2px] p-5">
+          <h3 className="text-[16px] font-bold uppercase tracking-[0.06em] text-[#F0F6FC]">
             Minuto a minuto
           </h3>
-          <p className="mt-2 text-[15px] text-[#9BA8A8]">
+          <p className="mt-2 text-[14px] text-[#8BA0B8]">
             LoL no guardó el minuto a minuto de esta partida.
           </p>
         </section>
       ) : (
         <>
-          {/* Gráfico de oro a todo ancho con muertes y turning points */}
+          {/* Gráfico de oro a todo ancho */}
           <section aria-label="Oro en el tiempo">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[18px] font-semibold text-[#E9EEEC]">
+              <h3 className="text-[16px] font-bold uppercase tracking-[0.06em] text-[#F0F6FC]">
                 Oro contra {refLabel}
               </h3>
-              <div className="flex flex-wrap items-center gap-4 text-[13px] tabular-nums">
-                <span className="text-[#E9B949]">— Tú</span>
-                <span className="text-[#9BA8A8]">- - {refLabel}</span>
-                <span className="text-[#F0646A]">● Muerte</span>
+              <div className="flex flex-wrap items-center gap-4 text-[12px] font-semibold tabular-nums">
+                <span className="text-[#22D3EE]">— Tú</span>
+                <span className="text-[#E9B949]">- - {refLabel}</span>
+                <span className="text-[#FB7185]">● Muerte</span>
               </div>
             </div>
 
-            <div className="w-full overflow-hidden bg-[#181D1F] p-3">
+            <div className="hex-panel w-full overflow-hidden rounded-[2px] p-3">
               <svg viewBox={`0 0 ${width} ${height}`} className="w-full">
+                <defs>
+                  <linearGradient id="autopsyCyanGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.26" />
+                    <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+
                 {[0.25, 0.5, 0.75, 1].map((f) => {
                   const y = yByGold(maxGold * f);
                   return (
@@ -291,10 +300,10 @@ export function AutopsyView({
                         y1={y}
                         x2={width - padR}
                         y2={y}
-                        stroke="#2C3437"
+                        stroke="#1B2A3E"
                         strokeDasharray="3 3"
                       />
-                      <text x={6} y={y + 4} fontSize="13" fill="#9BA8A8">
+                      <text x={6} y={y + 4} fontSize="12" fill="#8BA0B8">
                         {Math.round((maxGold * f) / 1000)}k
                       </text>
                     </g>
@@ -308,8 +317,8 @@ export function AutopsyView({
                       key={f}
                       x={xByMin(m)}
                       y={height - 6}
-                      fontSize="13"
-                      fill="#9BA8A8"
+                      fontSize="12"
+                      fill="#8BA0B8"
                       textAnchor="middle"
                     >
                       {m}m
@@ -317,16 +326,16 @@ export function AutopsyView({
                   );
                 })}
 
+                {playerArea && <path d={playerArea} fill="url(#autopsyCyanGrad)" />}
                 <path
                   d={refPath}
                   fill="none"
-                  stroke="#9BA8A8"
+                  stroke="#E9B949"
                   strokeWidth="2"
                   strokeDasharray="5 5"
                 />
-                <path d={playerPath} fill="none" stroke="#E9B949" strokeWidth="2.5" />
+                <path d={playerPath} fill="none" stroke="#22D3EE" strokeWidth="2.8" />
 
-                {/* Puntos de quiebre sobre la línea de tiempo */}
                 {autopsy.turningPoints.map((tp, idx) => {
                   const x = xByMin(tp.timestampSec / 60);
                   return (
@@ -336,14 +345,13 @@ export function AutopsyView({
                       y1={padT}
                       x2={x}
                       y2={height - padB}
-                      stroke={tp.impact === 'positive' ? '#58BD90' : '#F0646A'}
+                      stroke={tp.impact === 'positive' ? '#34D399' : '#FB7185'}
                       strokeWidth="1.5"
                       strokeDasharray="3 3"
                     />
                   );
                 })}
 
-                {/* Marcadores de muerte sincronizados con el mapa */}
                 {autopsy.deaths.map((d, idx) => {
                   const cx = xByMin(d.timestampSec / 60);
                   const cy = height - padB;
@@ -363,8 +371,8 @@ export function AutopsyView({
                         cx={cx}
                         cy={cy}
                         r={active ? 7 : 5}
-                        fill="#F0646A"
-                        stroke="#101314"
+                        fill={active ? '#F0F6FC' : '#FB7185'}
+                        stroke="#06090F"
                         strokeWidth="2"
                       />
                     </g>
@@ -375,25 +383,30 @@ export function AutopsyView({
           </section>
 
           {/* Puntos de quiebre + Mapa map11.png */}
-          <div className="grid gap-10 lg:grid-cols-12">
+          <div className="grid gap-6 lg:grid-cols-12">
             <section className="space-y-4 lg:col-span-7" aria-label="Puntos de quiebre">
-              <h3 className="border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+              <h3 className="border-b border-[#1B2A3E] pb-2 text-[15px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
                 Puntos de quiebre
               </h3>
               {autopsy.turningPoints.length === 0 ? (
-                <p className="text-[15px] text-[#9BA8A8]">No hubo cambios bruscos registrados.</p>
+                <p className="text-[14px] text-[#8BA0B8]">No hubo cambios bruscos registrados.</p>
               ) : (
-                <ul className="divide-y divide-[#2C3437]">
+                <ul className="space-y-2.5">
                   {autopsy.turningPoints.map((tp, idx) => (
-                    <li key={idx} className="py-3">
+                    <li
+                      key={idx}
+                      className={`hex-panel rounded-[2px] border-l-2 p-3.5 ${
+                        tp.impact === 'positive' ? 'border-l-[#34D399]' : 'border-l-[#FB7185]'
+                      }`}
+                    >
                       <div className="flex items-baseline justify-between gap-3 tabular-nums">
-                        <span className="text-[15px] font-semibold text-[#E9EEEC]">
+                        <span className="text-[15px] font-bold text-[#F0F6FC]">
                           {tp.timeFormatted} · {tp.title}
                         </span>
                         {tp.goldSwing !== null && (
                           <span
-                            className={`text-[14px] font-semibold ${
-                              tp.goldSwing >= 0 ? 'text-[#58BD90]' : 'text-[#F0646A]'
+                            className={`text-[13px] font-bold ${
+                              tp.goldSwing >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
                             }`}
                           >
                             {tp.goldSwing > 0 ? '+' : ''}
@@ -401,7 +414,7 @@ export function AutopsyView({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[14px] text-[#9BA8A8]">{tp.detail}</p>
+                      <p className="mt-1 text-[13px] text-[#94ADC7]">{tp.detail}</p>
                     </li>
                   ))}
                 </ul>
@@ -409,10 +422,10 @@ export function AutopsyView({
 
               {autopsy.deaths.length > 0 && (
                 <div>
-                  <h4 className="mb-2 mt-6 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+                  <h4 className="mb-2 mt-5 border-b border-[#1B2A3E] pb-2 text-[15px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
                     Muertes ({autopsy.deaths.length})
                   </h4>
-                  <ul className="divide-y divide-[#2C3437]">
+                  <ul className="space-y-1.5">
                     {autopsy.deaths.map((d, idx) => (
                       <li key={idx}>
                         <button
@@ -420,14 +433,16 @@ export function AutopsyView({
                           onMouseEnter={() => setSelectedDeathIdx(idx)}
                           onFocus={() => setSelectedDeathIdx(idx)}
                           onClick={() => setSelectedDeathIdx(idx)}
-                          className={`flex min-h-[42px] w-full items-center justify-between gap-3 px-2 py-2 text-left text-[14px] transition ${
-                            selectedDeathIdx === idx ? 'bg-[#181D1F]' : 'hover:bg-[#181D1F]/70'
+                          className={`hex-panel flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[2px] px-3 py-2 text-left text-[13px] transition ${
+                            selectedDeathIdx === idx
+                              ? 'border-[#22D3EE]/70 bg-[#22D3EE]/10'
+                              : 'hover:border-[#1E3048]'
                           }`}
                         >
-                          <span className="tabular-nums text-[#E9EEEC]">
-                            <strong>{d.timeFormatted}</strong> · {d.reason}
+                          <span className="tabular-nums text-[#F0F6FC]">
+                            <strong className="text-[#FB7185]">{d.timeFormatted}</strong> · {d.reason}
                           </span>
-                          <span className="shrink-0 text-[13px] text-[#9BA8A8]">
+                          <span className="shrink-0 text-[12px] text-[#94ADC7]">
                             {DEATH_KIND_LABEL[d.kind]}
                           </span>
                         </button>
@@ -439,56 +454,58 @@ export function AutopsyView({
             </section>
 
             <section className="lg:col-span-5" aria-label="Mapa de muertes">
-              <h3 className="mb-3 border-b border-[#2C3437] pb-2 text-[18px] font-semibold text-[#E9EEEC]">
+              <h3 className="mb-3 border-b border-[#1B2A3E] pb-2 text-[15px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
                 Mapa de la Grieta
               </h3>
-              <div className="relative mx-auto aspect-square w-full max-w-[300px] overflow-hidden bg-[#181D1F]">
-                {!mapFailed && (
-                  <img
-                    src={mapUrl}
-                    alt="Mapa de la Grieta del Invocador"
-                    onError={() => setMapFailed(true)}
-                    className="h-full w-full object-cover opacity-70"
-                  />
-                )}
-                <svg
-                  viewBox="0 0 100 100"
-                  className="absolute inset-0 h-full w-full"
-                  aria-label="Posición de muertes"
-                >
-                  {mapFailed && (
-                    <>
-                      <path d="M 10 90 L 10 10 L 90 10" fill="none" stroke="#2C3437" strokeWidth="2.5" />
-                      <path d="M 10 90 L 90 90 L 90 10" fill="none" stroke="#2C3437" strokeWidth="2.5" />
-                      <path d="M 10 90 L 90 10" fill="none" stroke="#2C3437" strokeWidth="2.5" />
-                    </>
+              <div className="hex-panel relative mx-auto aspect-square w-full max-w-[300px] overflow-hidden rounded-[2px] p-1">
+                <div className="relative h-full w-full overflow-hidden">
+                  {!mapFailed && (
+                    <img
+                      src={mapUrl}
+                      alt="Mapa de la Grieta del Invocador"
+                      onError={() => setMapFailed(true)}
+                      className="h-full w-full object-cover opacity-75"
+                    />
                   )}
-                  {autopsy.deaths.map((d, idx) => {
-                    const cx = (d.x / 14870) * 100;
-                    const cy = 100 - (d.y / 14870) * 100;
-                    const active = selectedDeathIdx === idx;
-                    return (
-                      <circle
-                        key={`death-map-${idx}`}
-                        cx={cx}
-                        cy={cy}
-                        r={active ? 5 : 3.4}
-                        fill={active ? '#E9EEEC' : '#F0646A'}
-                        stroke="#101314"
-                        strokeWidth="1.2"
-                        tabIndex={0}
-                        role="button"
-                        aria-label={`Muerte ${d.timeFormatted}`}
-                        onMouseEnter={() => setSelectedDeathIdx(idx)}
-                        onFocus={() => setSelectedDeathIdx(idx)}
-                        onClick={() => setSelectedDeathIdx(idx)}
-                        className="cursor-pointer"
-                      />
-                    );
-                  })}
-                </svg>
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="absolute inset-0 h-full w-full"
+                    aria-label="Posición de muertes"
+                  >
+                    {mapFailed && (
+                      <>
+                        <path d="M 10 90 L 10 10 L 90 10" fill="none" stroke="#1B2A3E" strokeWidth="2.5" />
+                        <path d="M 10 90 L 90 90 L 90 10" fill="none" stroke="#1B2A3E" strokeWidth="2.5" />
+                        <path d="M 10 90 L 90 10" fill="none" stroke="#1B2A3E" strokeWidth="2.5" />
+                      </>
+                    )}
+                    {autopsy.deaths.map((d, idx) => {
+                      const cx = (d.x / 14870) * 100;
+                      const cy = 100 - (d.y / 14870) * 100;
+                      const active = selectedDeathIdx === idx;
+                      return (
+                        <circle
+                          key={`death-map-${idx}`}
+                          cx={cx}
+                          cy={cy}
+                          r={active ? 5.2 : 3.6}
+                          fill={active ? '#22D3EE' : '#FB7185'}
+                          stroke="#06090F"
+                          strokeWidth="1.2"
+                          tabIndex={0}
+                          role="button"
+                          aria-label={`Muerte ${d.timeFormatted}`}
+                          onMouseEnter={() => setSelectedDeathIdx(idx)}
+                          onFocus={() => setSelectedDeathIdx(idx)}
+                          onClick={() => setSelectedDeathIdx(idx)}
+                          className="cursor-pointer"
+                        />
+                      );
+                    })}
+                  </svg>
+                </div>
               </div>
-              <p className="mt-3 text-[13px] text-[#9BA8A8]">
+              <p className="mt-3 text-[13px] text-[#94ADC7]">
                 {activeDeath
                   ? `${activeDeath.timeFormatted} · ${activeDeath.reason}`
                   : 'Pasa el cursor o usa Tab sobre una muerte para ubicarla en el mapa.'}

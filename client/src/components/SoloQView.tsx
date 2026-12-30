@@ -79,7 +79,6 @@ export function SoloQView({
   const wins = sample.filter((m) => m.result === 'WIN').length;
   const winratePct = sample.length > 0 ? Math.round((wins / sample.length) * 100) : null;
 
-  // Racha reciente (positiva = victorias, negativa = derrotas)
   let streak = 0;
   if (sample.length > 0) {
     const firstResult = sample[0].result;
@@ -159,10 +158,10 @@ export function SoloQView({
       <PrioritySlab label={usingRankedSolo ? 'Solo Q · Clasificatoria' : 'Solo Q · Guía 1v9'}>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="min-w-0">
-            <h2 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[42px]">
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#F0F6FC] sm:text-[44px]">
               {lpGuardHeadline}
             </h2>
-            <p className="mt-2 text-[14px] text-[#4A5658]">
+            <p className="mt-2 text-[14px] text-[#94ADC7]">
               {sample.length > 0
                 ? `${usingRankedSolo ? 'Clasificatoria Solo' : `Basado en tus últimas ${sample.length} partidas`} · ${wins}V–${sample.length - wins}D${winratePct !== null ? ` (${winratePct}%)` : ''}`
                 : mode === 'simulator'
@@ -173,7 +172,7 @@ export function SoloQView({
 
           <div className="flex flex-col items-start gap-2.5 sm:items-end">
             <div
-              className="inline-flex overflow-hidden rounded-[4px] border border-[#101314]/30"
+              className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]"
               role="group"
               aria-label="Modo del panel Tab"
             >
@@ -186,26 +185,28 @@ export function SoloQView({
                   type="button"
                   aria-pressed={tabHudMode === m}
                   onClick={() => onChangeTabHudMode(m)}
-                  className={`min-h-[34px] px-3 text-[13px] font-bold transition ${
+                  className={`min-h-[34px] px-3 text-[12px] font-bold uppercase tracking-[0.04em] transition ${
                     tabHudMode === m
-                      ? 'bg-[#101314] text-[#E9EEEC]'
-                      : 'bg-transparent text-[#101314] hover:bg-[#101314]/10'
+                      ? m === 'soloq'
+                        ? 'bg-[#E9B949] text-[#06090F]'
+                        : 'bg-[#22D3EE] text-[#050910]'
+                      : 'bg-transparent text-[#8BA0B8] hover:text-[#F0F6FC]'
                   }`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#101314]">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#F0F6FC]">
               <input
                 type="checkbox"
                 checked={tabHudEnabled}
                 onChange={onToggleTabHud}
-                className="h-4 w-4 accent-[#101314]"
+                className="h-4 w-4 accent-[#22D3EE]"
               />
               Panel táctico al mantener Tab
             </label>
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#4A5658]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#94ADC7]">
               <span className="font-semibold">Tamaño Tab:</span>
               {([
                 [0.85, '85%'],
@@ -217,10 +218,10 @@ export function SoloQView({
                   key={label}
                   type="button"
                   onClick={() => onChangeTabHudScale(val)}
-                  className={`rounded-[3px] border px-1.5 py-0.5 text-[11px] font-bold transition ${
+                  className={`rounded-[2px] border px-1.5 py-0.5 text-[11px] font-bold transition ${
                     Math.abs(tabHudScale - val) < 0.03
-                      ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
-                      : 'border-[#101314]/30 text-[#101314] hover:bg-[#101314]/10'
+                      ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                      : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:border-[#22D3EE]/50 hover:text-[#F0F6FC]'
                   }`}
                 >
                   {label}
@@ -230,7 +231,7 @@ export function SoloQView({
                 <button
                   type="button"
                   onClick={() => void window.prioDesktop?.previewTabHud?.()}
-                  className="ml-1 rounded-[3px] border border-[#101314]/40 bg-transparent px-2 py-0.5 text-[11px] font-bold text-[#101314] hover:bg-[#101314] hover:text-[#E9EEEC]"
+                  className="hex-btn-ghost ml-1 rounded-[2px] px-2 py-0.5 text-[11px] font-bold text-[#22D3EE]"
                 >
                   Probar 5 s
                 </button>
@@ -242,42 +243,47 @@ export function SoloQView({
 
       {/* Pool óptimo para subir */}
       <section aria-label="Tu pool óptimo para subir">
-        <div className="mb-3 flex items-baseline justify-between border-b border-[#2C3437] pb-2">
-          <h3 className="text-[18px] font-semibold text-[#E9EEEC]">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1B2A3E] pb-2">
+          <h3 className="text-[16px] font-bold uppercase tracking-[0.06em] text-[#F0F6FC]">
             Tu pool óptimo para subir (Top 3)
           </h3>
-          <span className="text-[13px] text-[#9BA8A8]">
+          <span className="text-[13px] text-[#8BA0B8]">
             Prioriza campeones estables para escalar en Solo Q
           </span>
         </div>
 
         {climbPool.length > 0 ? (
           <div className="grid gap-3 md:grid-cols-3">
-            {climbPool.map((ch) => (
+            {climbPool.map((ch, idx) => (
               <div
                 key={`${ch.championId}-${ch.role ?? 'all'}`}
-                className="flex items-center gap-3 border border-[#2C3437] bg-[#181D1F] p-3.5"
+                className="hex-panel-interactive flex items-center gap-3 rounded-[2px] border-l-2 border-l-[#22D3EE] p-3.5"
               >
-                <img
-                  src={ch.championIconUrl}
-                  alt={ch.championName}
-                  className="h-12 w-12 shrink-0 rounded-[4px] border border-[#2C3437] object-cover"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={ch.championIconUrl}
+                    alt={ch.championName}
+                    className="h-12 w-12 rounded-[2px] border border-[#22D3EE]/40 object-cover"
+                  />
+                  <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#E9B949] text-[10px] font-bold text-[#06090F]">
+                    #{idx + 1}
+                  </span>
+                </div>
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <p className="truncate text-[16px] font-bold text-[#E9EEEC]">
+                    <p className="truncate text-[16px] font-bold text-[#F0F6FC]">
                       {ch.championName}
                     </p>
                     {ch.winrate !== null && (
-                      <span className="text-[13px] font-bold text-[#58BD90] tabular-nums">
+                      <span className="text-[13px] font-bold text-[#34D399] tabular-nums">
                         {Math.round(ch.winrate * 100)}%
                       </span>
                     )}
                   </div>
-                  <p className="text-[13px] text-[#9BA8A8] tabular-nums">
+                  <p className="text-[13px] text-[#94ADC7] tabular-nums">
                     {ch.wins}–{ch.losses} · {ch.kda.toFixed(1)} KDA · {ch.csPerMin.toFixed(1)} CS/m
                   </p>
-                  <p className="text-[12px] text-[#9BA8A8]">
+                  <p className="text-[11px] uppercase tracking-[0.06em] text-[#8BA0B8]">
                     {ch.sample === 'ok' ? 'Muestra sólida' : 'Muestra corta'}
                   </p>
                 </div>
@@ -285,14 +291,14 @@ export function SoloQView({
             ))}
           </div>
         ) : (
-          <p className="border border-[#2C3437] bg-[#181D1F] p-4 text-[14px] text-[#9BA8A8]">
+          <p className="hex-panel rounded-[2px] p-4 text-[14px] text-[#8BA0B8]">
             Aún no hay campeones registrados para armar tu pool recomendado.
           </p>
         )}
 
         {coldChamps.length > 0 && (
-          <div className="mt-3 border-l-2 border-[#E9B949] bg-[#181D1F] px-4 py-2.5 text-[13px] text-[#E9EEEC]">
-            <strong>Evita forzar en ranked:</strong>{' '}
+          <div className="hex-panel mt-3 rounded-[2px] border-l-2 border-l-[#E9B949] px-4 py-2.5 text-[13px] text-[#F0F6FC]">
+            <strong className="text-[#E9B949]">Evita forzar en ranked:</strong>{' '}
             {coldChamps
               .slice(0, 3)
               .map(
@@ -307,34 +313,34 @@ export function SoloQView({
 
       {/* Fuga principal de LP + Plan Solo Q por rol */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="border border-[#2C3437] bg-[#181D1F] p-4">
-          <p className="text-[12px] font-bold uppercase tracking-wider text-[#E9B949]">
+        <section className="hex-panel rounded-[2px] border-t-2 border-t-[#E9B949] p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E9B949]">
             Tu mayor fuga de LP
           </p>
-          <h3 className="mt-1 font-display text-[28px] font-bold leading-tight text-[#E9EEEC]">
+          <h3 className="mt-1 font-display text-[30px] font-bold leading-tight text-[#F0F6FC]">
             {leakDiagnosis.title}
           </h3>
-          <p className="mt-2 text-[14px] text-[#C9D2D1]">{leakDiagnosis.detail}</p>
+          <p className="mt-2 text-[14px] text-[#94ADC7]">{leakDiagnosis.detail}</p>
 
           {sample.length > 0 && (
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#2C3437] pt-3 text-center tabular-nums">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#1B2A3E] pt-3 text-center tabular-nums">
               <div>
-                <p className="text-[18px] font-bold text-[#E9EEEC]">
+                <p className="text-[20px] font-bold text-[#F0F6FC]">
                   {avgDeaths?.toFixed(1) ?? '–'}
                 </p>
-                <p className="text-[12px] text-[#9BA8A8]">Muertes / partida</p>
+                <p className="text-[11px] uppercase tracking-[0.06em] text-[#8BA0B8]">Muertes / p.</p>
               </div>
               <div>
-                <p className="text-[18px] font-bold text-[#E9EEEC]">
+                <p className="text-[20px] font-bold text-[#22D3EE]">
                   {avgCsMin?.toFixed(1) ?? '–'}
                 </p>
-                <p className="text-[12px] text-[#9BA8A8]">CS / min</p>
+                <p className="text-[11px] uppercase tracking-[0.06em] text-[#8BA0B8]">CS / min</p>
               </div>
               <div>
-                <p className="text-[18px] font-bold text-[#E9EEEC]">
+                <p className="text-[20px] font-bold text-[#34D399]">
                   {avgVision?.toFixed(0) ?? '–'}
                 </p>
-                <p className="text-[12px] text-[#9BA8A8]">Visión media</p>
+                <p className="text-[11px] uppercase tracking-[0.06em] text-[#8BA0B8]">Visión</p>
               </div>
             </div>
           )}
@@ -343,35 +349,35 @@ export function SoloQView({
             <button
               type="button"
               onClick={() => onOpenMatchAutopsy(sample[0].gameId)}
-              className="mt-4 min-h-[36px] rounded-[4px] border border-[#2C3437] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+              className="hex-btn-ghost mt-4 min-h-[36px] rounded-[2px] px-3.5 text-[13px] font-semibold"
             >
               Revisar última partida en Autopsia
             </button>
           )}
         </section>
 
-        <section className="border border-[#2C3437] bg-[#181D1F] p-4">
-          <p className="text-[12px] font-bold uppercase tracking-wider text-[#58BD90]">
+        <section className="hex-panel rounded-[2px] border-t-2 border-t-[#22D3EE] p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22D3EE]">
             Plan 1v9 · Rol {ROLE_LABELS[primaryRole]}
           </p>
-          <h3 className="mt-1 font-display text-[28px] font-bold leading-tight text-[#E9EEEC]">
+          <h3 className="mt-1 font-display text-[30px] font-bold leading-tight text-[#F0F6FC]">
             Reglas de oro para remontar solo
           </h3>
           <ul className="mt-3 space-y-2.5 text-[14px]">
-            <li className="border-l-2 border-[#E9EEEC] pl-3 text-[#E9EEEC]">
-              <strong className="block text-[12px] uppercase tracking-wider text-[#9BA8A8]">
+            <li className="border-l-2 border-[#22D3EE] pl-3 text-[#F0F6FC]">
+              <strong className="block text-[11px] uppercase tracking-[0.1em] text-[#22D3EE]">
                 Fase de líneas
               </strong>
               {guide.lane}
             </li>
-            <li className="border-l-2 border-[#58BD90] pl-3 text-[#E9EEEC]">
-              <strong className="block text-[12px] uppercase tracking-wider text-[#58BD90]">
+            <li className="border-l-2 border-[#34D399] pl-3 text-[#F0F6FC]">
+              <strong className="block text-[11px] uppercase tracking-[0.1em] text-[#34D399]">
                 Cómo cerrar solo
               </strong>
               {guide.close}
             </li>
-            <li className="border-l-2 border-[#F0646A] pl-3 text-[#E9EEEC]">
-              <strong className="block text-[12px] uppercase tracking-wider text-[#F0646A]">
+            <li className="border-l-2 border-[#FB7185] pl-3 text-[#F0F6FC]">
+              <strong className="block text-[11px] uppercase tracking-[0.1em] text-[#FB7185]">
                 Cómo remontar 1v9
               </strong>
               {guide.comeback}
