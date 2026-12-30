@@ -200,6 +200,8 @@ export interface DraftRecommendation {
   winConditionTag: string;
   runePage: RunePagePayload;
   iconUrl: string;
+  personal: ChampionPersonalStats | null;
+  personalBonus: number;
   variantId?: string;
   variants: { id: string; label: string; runePage: RunePagePayload }[];
 }

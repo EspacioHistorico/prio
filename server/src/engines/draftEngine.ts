@@ -1,4 +1,5 @@
 import type {
+  ChampionPersonalStats,
   ChampSelectState,
   CompAnalysis,
   DraftAnalysisResult,
@@ -13,6 +14,12 @@ import {
   selectChampionVariant,
   type ChampionMeta,
 } from './championMeta.js';
+
+export function computePersonalBonus(stats: ChampionPersonalStats | null): number {
+  if (!stats || stats.games < 5) return 0;
+  const raw = Math.round((stats.adjustedWinrate - 0.5) * 40);
+  return Math.max(-6, Math.min(6, raw));
+}
 
 function analyzeTeamComp(allyMetas: ChampionMeta[]): CompAnalysis {
   let adScore = 0;
@@ -73,7 +80,10 @@ function scoreCandidate(
   inUserPool: boolean,
   playerRole: Role,
   comp: CompAnalysis,
-  enemies: ChampionMeta[]
+  enemies: ChampionMeta[],
+  personalBonus: number,
+  personal: ChampionPersonalStats | null,
+  zenMode: boolean
 ): { score: number; teamNeedFilled: string; rationale: string; winConditionTag: string } {
   let score = 58;
   const reasons: string[] = [];
@@ -134,12 +144,23 @@ function scoreCandidate(
     winConditionTag = 'Escalado Mid/Late';
   }
 
+  // Bono personal acotado a ±6 (el historial desempata, no manda sobre la composición)
+  score += personalBonus;
+
   const finalScore = Math.max(40, Math.min(99, Math.round(score)));
   const poolLabel = inUserPool ? 'De tu pool.' : 'Sugerencia extra.';
+  let personalNote = '';
+  if (personal && personal.games >= 5) {
+    const isNegativeRecord = personal.losses > personal.wins;
+    if (!(zenMode && isNegativeRecord)) {
+      personalNote = ` Tu récord: ${personal.wins}–${personal.losses}.`;
+    }
+  }
+
   const rationale =
     reasons.length > 0
-      ? `${poolLabel} ${reasons[0].charAt(0).toUpperCase() + reasons[0].slice(1)}${reasons[1] ? ` y ${reasons[1]}` : ''}.`
-      : `${poolLabel} Encaja bien en ${playerRole} con tu composición.`;
+      ? `${poolLabel} ${reasons[0].charAt(0).toUpperCase() + reasons[0].slice(1)}${reasons[1] ? ` y ${reasons[1]}` : ''}.${personalNote}`
+      : `${poolLabel} Encaja bien en ${playerRole} con tu composición.${personalNote}`;
 
   return { score: finalScore, teamNeedFilled, rationale, winConditionTag };
 }
@@ -147,9 +168,26 @@ function scoreCandidate(
 export function analyzeDraft(
   champSelect: ChampSelectState,
   config: UserConfig,
+  stats: ChampionPersonalStats[] = [],
   manualVariants?: Record<number, string>
 ): DraftAnalysisResult {
   const playerRole = champSelect.playerRole || config.primaryRole || 'MIDDLE';
+
+  // Indexar stats prefiriendo las del rol actual sobre las generales (role === null)
+  const roleStatsById = new Map<number, ChampionPersonalStats>();
+  const anyStatsById = new Map<number, ChampionPersonalStats>();
+  for (const s of stats) {
+    if (s.role === playerRole) {
+      roleStatsById.set(s.championId, s);
+    } else if (s.role === null) {
+      anyStatsById.set(s.championId, s);
+    } else if (!anyStatsById.has(s.championId)) {
+      anyStatsById.set(s.championId, s);
+    }
+  }
+
+  const getPersonalStat = (champId: number): ChampionPersonalStats | null =>
+    roleStatsById.get(champId) || anyStatsById.get(champId) || null;
 
   const allyMetas = champSelect.allies
     .filter((a) => !a.isPlayer && (a.championId || a.championName))
@@ -183,32 +221,63 @@ export function analyzeDraft(
   const isUnavailable = (m: ChampionMeta): boolean =>
     (m.key > 0 && unavailableIds.has(m.key)) || unavailableKeys.has(m.id.toLowerCase());
 
-  for (const ref of config.championPool) {
-    const meta = resolveChampion(ref, { warn: false });
-    if (!meta) continue;
+  const addCandidate = (meta: ChampionMeta | null, inUserPool: boolean) => {
+    if (!meta) return;
     const key = meta.id.toLowerCase();
-    if (seenKeys.has(key) || isUnavailable(meta)) continue;
+    if (seenKeys.has(key) || isUnavailable(meta)) return;
     seenKeys.add(key);
-    candidates.push({ meta, inUserPool: true });
+    candidates.push({ meta, inUserPool });
+  };
+
+  // 1º Pool configurado por el usuario
+  for (const ref of config.championPool) {
+    addCandidate(resolveChampion(ref, { warn: false }), true);
   }
 
+  // 2º Rellenar con campeones jugados por el usuario en este rol (ordenados por partidas)
+  if (candidates.length < 3) {
+    const playedInRole = stats
+      .filter((s) => s.role === playerRole && s.games > 0)
+      .slice()
+      .sort((a, b) => b.games - a.games);
+    for (const s of playedInRole) {
+      addCandidate(resolveChampion(s.championId || s.championKey, { warn: false }), false);
+      if (candidates.length >= 6) break;
+    }
+  }
+
+  // 3º Rellenar con catálogo curado del rol si aún faltan para llegar a 3
   if (candidates.length < 3) {
     for (const meta of getAllCuratedChampions()) {
-      const key = meta.id.toLowerCase();
       if (!meta.roles.includes(playerRole)) continue;
-      if (seenKeys.has(key) || isUnavailable(meta)) continue;
-      seenKeys.add(key);
-      candidates.push({ meta, inUserPool: false });
+      addCandidate(meta, false);
       if (candidates.length >= 6) break;
     }
   }
 
   const recommendations: DraftRecommendation[] = candidates
     .map(({ meta: rawMeta, inUserPool }) => {
+      const roleStat = roleStatsById.get(rawMeta.key) || null;
+      const personal = getPersonalStat(rawMeta.key);
+      const personalBonus = computePersonalBonus(personal);
+
       const { meta, variantId } = selectChampionVariant(rawMeta, playerRole, {
         manualVariantId: manualVariants?.[rawMeta.key],
+        gamesInRole: roleStat?.games,
+        magicShare: roleStat?.magicShare,
       });
-      const scored = scoreCandidate(meta, inUserPool, playerRole, compAnalysis, enemyMetas);
+
+      const scored = scoreCandidate(
+        meta,
+        inUserPool,
+        playerRole,
+        compAnalysis,
+        enemyMetas,
+        personalBonus,
+        personal,
+        config.zenMode
+      );
+
       const variants = (rawMeta.variants || []).map((v) => ({
         id: v.id,
         label: v.label,
@@ -239,6 +308,8 @@ export function analyzeDraft(
         winConditionTag: scored.winConditionTag,
         runePage,
         iconUrl: getChampionIconUrl(rawMeta.id),
+        personal,
+        personalBonus,
         variantId,
         variants,
       };

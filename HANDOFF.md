@@ -2,41 +2,41 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **F0, F1 y F2 completadas** sobre `SPRINT_1_SPEC.md`
+## Estado actual: **F0, F1, F2 y F3 completadas** sobre `SPRINT_1_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
   - `node --check scripts/dev.mjs` → OK
   - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **34/34 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 7 engines)
+  - `npm.cmd test` → **39/39 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines)
   - `npm.cmd run build` → OK (`client/dist/` y `server/dist/` compilados)
 - **Parche DataDragon activo:** `16.24.1` (`championFull.json` en `es_MX`, **173 campeones**: `55 curated / 118 base / 0 auto`)
 
-## Qué se completó en F2 (Historial multi-jugador, Perfil real, Stats y Autopsia honesta)
-1. **Persistencia multi-jugador (`server/src/store/matchStore.ts`)**
-   - Un archivo por cuenta en `data/profiles/<sha256_16>.json` (máx 300 partidas, escritura atómica `.tmp` → `rename`).
-   - Unificación de `gameId` (`LA2_123` / `LOL_123` / `123` → `'123'`), fusión sin duplicados conservando `roleConfidence: 'high'`.
-   - Archivos corruptos se renombra a `.corrupt` sin tumbar el servidor. Cero nombres/PUUID de otros jugadores guardados.
-2. **Motor de estadísticas puras (`server/src/engines/statsEngine.ts`)**
-   - Clasificación de colas (`ranked_solo`, `ranked_flex`, `normal`, `aram`, `arena`, `other`), detección de remakes.
-   - Deducción de roles (`inferRoleFromList` y `resolveTeamRoles`): `JUNGLE` sin Castigo nunca es jungla.
-   - `KDA`, `CS/min` sobre totales, `winrate`, `adjustedWinrate`, `magicShare`, calidad de muestra (`insufficient` / `low` / `ok`).
-3. **Autopsia honesta y misión temprana (`timelineEngine.ts`, `liveClient.ts`, `adaptiveBuildEngine.ts`)**
-   - Comparación de oro contra el **rival de línea real** (`lane_opponent`) cuando existe en timeline; si no, `estimate` (nunca "Curva Esmeralda").
-   - Muertes con `kind` (`execution`, `solo_kill`, `gank`, `teamfight`); `avoidable` solo antes del minuto 5.
-   - Objetivos ampliados (`DRAGON` + subtipos, `BARON_NASHOR`, `RIFTHERALD`, `HORDE`) omitiendo si se desconoce equipo y con `goldSwing: null`.
-   - Misiones por rol: `UTILITY` nunca recibe CS; `JUNGLE` solo si `< 5.0` (máx `6.0`).
-   - Misión temprana evaluada con `deathTimes` reales del puerto `:2999` (`untilSec: 360`).
-   - LP Guard solo en SoloQ/Flex sin remakes, corte de racha tras >24 h y `null` con `< 5` muestras.
-4. **Servicio de historial y endpoints F2 (`historyService.ts`, `lcu.ts`, `riotApi.ts`, `index.ts`)**
-   - Caché de 60 s en LCU para rango y maestrías; sync deduplicado y fusión LCU + Riot API (máx 4 concurrentes + `Retry-After` en 429).
-   - Endpoints: `GET /api/profile`, `GET /api/matches`, `POST /api/matches/sync`, `GET /api/matches/:gameId/autopsy` (solo lectura, caché LRU de 20), `POST /api/mission`, `GET /api/champions/stats`.
-   - Reintentos de sync post-partida a los 5, 15 y 40 s y emisión WS solo cuando cambia el snapshot (sin `lastUpdated`).
-   - `AutopsyView.tsx` adaptado a `referenceGold`, `referenceKind`, `goldSwing: null`, `winrateAfterLoss: null` y `hasTimeline: false`.
+## Qué se completó en F3 (Draft Engine con estadísticas personales y variantes)
+1. **Contrato `DraftRecommendation` (`shared/types.ts`)**
+   - Añadidos `personal: ChampionPersonalStats | null` y `personalBonus: number`.
+2. **Motor de Draft (`server/src/engines/draftEngine.ts`)**
+   - Exportado `computePersonalBonus(stats)`: `0` con `< 5` partidas; `clamp(round((adjustedWinrate - 0.5) * 40), -6, +6)` (`6–2 → +4`, `2–6 → -4`, `3–0 → 0`, `20–0 → +6`).
+   - Firma actualizada: `analyzeDraft(champSelect, config, stats = [], manualVariants?)`.
+   - Prioriza estadísticas del rol actual y luego generales (`role: null`).
+   - Relleno del Top 3 en orden: `championPool` → campeones jugados por el usuario en ese rol → catálogo curado.
+   - Integración de `gamesInRole` y `magicShare` con `selectChampionVariant` (variantes automáticas de Shaco AD/AP + override manual).
+   - Con `zenMode: true`, el bono se aplica internamente pero no se muestra un récord negativo.
+   - Etiqueta siempre `"encaje X/100"`, nunca probabilidad de victoria.
+3. **Integración y UI (`historyService.ts`, `index.ts`, `DraftView.tsx`)**
+   - Añadido `getDraftPersonalStats(mode, config, role)` (solo SoloQ, Flex y Normal en mapa 11 sin remakes).
+   - `DraftView.tsx` muestra `"encaje /100"` y el récord personal honesto (sin `%` si `< 5` partidas y respetando `zenMode`).
+4. **Tests (`server/src/engines/__tests__/f3.test.ts`)**
+   - 5 tests nuevos verificando bono `±6`, orden sin stats, bans con nombres locales (`Maestro Yi`/`Wukong`/`Bardo`), variantes de Shaco y relleno con campeones jugados en el rol.
 
-## Próximas fases de `SPRINT_1_SPEC.md`
-- **F3:** Draft Engine con estadísticas personales (`±6` máx), filtro por rol/ranked+normal y variantes de Shaco usando `magicShare`.
-- **F4:** Interfaz **"Prioridad Uno"** (Losa clara única por pantalla, Sofia Sans + Extra Condensed local, Splash Art dinámico, Perfil como pantalla inicial, tabla de partidas clicable y estados obligatorios de 2.8).
+## Próxima fase de `SPRINT_1_SPEC.md`
+- **F4:** **Rediseño visual completo "Prioridad Uno"** (sección 2):
+  - Paleta `#101314` / `#181D1F` / `#2C3437`, **Losa única `#E9EEEC` con texto oscuro `#101314`**, color semántico puro (`AD #F0803C`, `AP #6AA8F7`, `oro #E9B949`, `bien #58BD90`, `peligro #F0646A`).
+  - Tipografía **Sofia Sans** + **Sofia Sans Extra Condensed** servida en local (`@fontsource-variable/*`, sin Google Fonts).
+  - **Splash Art dinámico** (`centered/{id}_0.jpg` con excepción `FiddleSticks_0.jpg` y fallback `splash/`) en Perfil, Draft, Plan y Autopsia; sin splash en En Vivo.
+  - 5 pestañas: **Perfil (inicial) · Draft · Plan · En Vivo · Autopsia**.
+  - Tabla clicable de partidas en Perfil (abre Autopsia de cualquiera con 1 clic), filtros por cola/campeón, gráfico de oro a todo ancho con marcadores de muerte/turning points sobre `map11.png` y estados obligatorios de 2.8.
+  - Responsive sin scroll horizontal a 1280, 900 y 420 px.
 
 ## Próximo paso inmediato
-Continuar con la **Fase 3 (F3 — Draft Engine con estadísticas y variantes)**.
+Continuar con la **Fase 4 (F4 — Interfaz completa "Prioridad Uno")**.

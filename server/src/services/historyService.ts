@@ -177,6 +177,26 @@ export class HistoryService {
     };
   }
 
+  public getDraftPersonalStats(
+    mode: AppMode,
+    config: UserConfig,
+    role: Role
+  ): ChampionPersonalStats[] {
+    const sourceList = mode === 'simulator' ? buildSimulatedHistory(config) : this.currentMatches;
+    // Ranked y normales en la Grieta (mapa 11), sin remakes
+    const riftMatches = sourceList.filter(
+      (m) =>
+        m.mapId === 11 &&
+        m.result !== 'REMAKE' &&
+        (m.queueGroup === 'ranked_solo' ||
+          m.queueGroup === 'ranked_flex' ||
+          m.queueGroup === 'normal')
+    );
+    const byRole = computeChampionStats(riftMatches, { queue: 'all', role });
+    const overall = computeChampionStats(riftMatches, { queue: 'all', role: null });
+    return [...byRole, ...overall];
+  }
+
   public async syncNow(params: {
     config: UserConfig;
     lcuConnected: boolean;

@@ -113,7 +113,12 @@ function buildSnapshot(): AppSnapshot {
       connection,
       config: toPublicConfig(config),
       champSelect: simCs,
-      draftAnalysis: analyzeDraft(simCs, config, manualDraftVariants),
+      draftAnalysis: analyzeDraft(
+        simCs,
+        config,
+        historyService.getDraftPersonalStats('simulator', config, simCs.playerRole),
+        manualDraftVariants
+      ),
       gameplan: generateGameplan30s(buildSimulatedGameplanLobby(config), config),
       liveGame: simLive,
       adaptiveBuild: computeAdaptiveBuild(simLive, activeMission),
@@ -127,7 +132,14 @@ function buildSnapshot(): AppSnapshot {
   }
 
   const champSelect = cachedLiveChampSelect;
-  const draftAnalysis = champSelect ? analyzeDraft(champSelect, config, manualDraftVariants) : null;
+  const draftAnalysis = champSelect
+    ? analyzeDraft(
+        champSelect,
+        config,
+        historyService.getDraftPersonalStats('live', config, champSelect.playerRole),
+        manualDraftVariants
+      )
+    : null;
   const gameplan = champSelect ? generateGameplan30s(champSelect, config) : null;
   const liveGame = cachedLiveGame;
   const adaptiveBuild = liveGame ? computeAdaptiveBuild(liveGame, activeMission) : null;

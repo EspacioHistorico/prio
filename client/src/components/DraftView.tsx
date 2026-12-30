@@ -238,9 +238,18 @@ export function DraftView({
                   </div>
                   <div className="text-right">
                     <div className="text-xl font-black text-[#0AC8B9] tabular-nums">{rec.score}</div>
-                    <div className="text-[10px] font-semibold text-slate-500">/100</div>
+                    <div className="text-[10px] font-semibold text-slate-500">encaje /100</div>
                   </div>
                 </div>
+
+                {rec.personal && !(zenMode && rec.personal.losses > rec.personal.wins) && (
+                  <p className="mt-2 text-[11px] font-semibold text-slate-300 tabular-nums">
+                    Tu récord: {rec.personal.wins}–{rec.personal.losses}
+                    {rec.personal.games >= 5 && rec.personal.winrate !== null
+                      ? ` (${Math.round(rec.personal.winrate * 100)}%)`
+                      : ''}
+                  </p>
+                )}
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <span className="rounded bg-[#0AC8B9]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0AC8B9]">
