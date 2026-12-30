@@ -82,51 +82,50 @@ export function OverlayView() {
       ? Math.max(0, Math.min(100, Math.round((live.currentGold / live.nextTarget.payNow) * 100)))
       : 0;
 
+  const level1Items = [
+    ...(plan?.coreItems || []),
+    ...(plan?.bootsItem ? [plan.bootsItem] : []),
+    ...(plan?.situationalItem ? [plan.situationalItem] : []),
+  ].slice(0, 5);
+
   return (
     <div
-      className={`h-[228px] w-[360px] overflow-hidden rounded-none border border-[#2C3437] transition-opacity duration-150 motion-reduce:transition-none ${
+      className={`h-[126px] w-[276px] overflow-hidden rounded-none border border-[#2C3437] transition-opacity duration-150 motion-reduce:transition-none ${
         isPositioning ? 'overlay-drag cursor-move border-[#E9EEEC]/70' : ''
       }`}
       style={{ opacity }}
     >
-      {/* Header Losa clara #E9EEEC */}
-      <div className="flex h-[46px] items-center justify-between gap-2 bg-[#E9EEEC] px-3 text-[#101314]">
+      {/* Top Strip (28px) */}
+      <div className="flex h-[28px] items-center justify-between gap-1.5 bg-[#E9EEEC] px-2.5 text-[#101314]">
         {isPositioning ? (
           <>
-            <span className="font-display text-[22px] font-bold leading-none">
-              Colocar overlay
+            <span className="font-display text-[17px] font-bold leading-none">
+              Mover panel
             </span>
             <button
               type="button"
               onClick={() => void window.prioDesktop?.stopOverlayPositioning()}
-              className="overlay-no-drag min-h-[28px] bg-[#101314] px-2.5 text-[12px] font-semibold text-[#E9EEEC]"
+              className="overlay-no-drag flex h-[20px] items-center bg-[#101314] px-2 text-[11px] font-semibold text-[#E9EEEC]"
             >
               Guardar
             </button>
           </>
         ) : (
           <>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
               {plan?.championIconUrl && (
                 <img
                   src={plan.championIconUrl}
                   alt={plan.championName}
-                  className="h-7 w-7 shrink-0 rounded-none border border-[#101314]/25 object-cover"
+                  className="h-[18px] w-[18px] shrink-0 rounded-none border border-[#101314]/25 object-cover"
                 />
               )}
               {showLive && live ? (
-                <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
-                  <span className="font-display text-[22px] font-bold leading-none text-[#101314]">
-                    {live.currentGold.toLocaleString('es-ES')} oro
-                  </span>
-                  {plan?.championName && (
-                    <span className="truncate text-[11px] font-semibold text-[#4A5658]">
-                      {plan.championName}
-                    </span>
-                  )}
-                </div>
+                <span className="truncate font-display text-[17px] font-bold leading-none text-[#101314] tabular-nums">
+                  {live.currentGold.toLocaleString('es-ES')} oro
+                </span>
               ) : (
-                <span className="truncate font-display text-[22px] font-bold leading-none text-[#101314]">
+                <span className="truncate font-display text-[17px] font-bold leading-none text-[#101314]">
                   {plan
                     ? `${plan.championName}${plan.confirmedEnemy ? ` vs ${plan.confirmedEnemy}` : ''}`
                     : 'Prio'}
@@ -134,19 +133,19 @@ export function OverlayView() {
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {showLive && live && (
-                <span className="bg-[#101314] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E9B949] tabular-nums">
+                <span className="bg-[#101314] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-[#E9B949] tabular-nums">
                   {live.buildComplete
-                    ? 'Build completa'
+                    ? '6/6'
                     : live.options.length > 0
                       ? 'Back listo'
                       : live.nextTarget
-                        ? `Faltan ${missingForTarget}g`
-                        : 'En línea'}
+                        ? `-${missingForTarget}g`
+                        : 'Línea'}
                 </span>
               )}
-              <span className="border border-[#101314]/25 px-1 py-0.5 text-[10px] font-semibold text-[#4A5658]">
+              <span className="text-[10px] font-semibold leading-none text-[#4A5658]">
                 {hotkeyLabel}
               </span>
             </div>
@@ -154,168 +153,132 @@ export function OverlayView() {
         )}
       </div>
 
-      {/* Ruta de build con iconos reales */}
-      <div className="flex h-[64px] flex-col justify-between border-b border-[#2C3437] bg-[#101314]/[0.90] px-3 py-1.5 text-[#E9EEEC]">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-semibold uppercase tracking-wider text-[#9BA8A8]">Tu build</span>
-          <span className="truncate font-semibold text-[#E9B949]">
-            {showLive && live
-              ? live.buildComplete
-                ? 'Completa'
-                : nextTrackItem
-                  ? `Siguiente: ${nextTrackItem.name}`
-                  : 'En progreso'
-              : 'Núcleo + Botas'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {showLive && live && live.buildTrack.length > 0 ? (
-            live.buildTrack.map((item, idx) => (
-              <div key={item.itemId} className="flex items-center gap-1">
-                {idx > 0 && <span className="text-[11px] font-bold text-[#4A5658]">›</span>}
-                <div
-                  title={item.name}
-                  className={`relative h-[34px] w-[34px] shrink-0 overflow-hidden bg-[#181D1F] ${
-                    item.status === 'next'
-                      ? 'ring-2 ring-[#E9B949]'
-                      : 'border border-[#2C3437]'
-                  }`}
-                >
-                  <img
-                    src={item.iconUrl}
-                    alt={item.name}
-                    className={`h-full w-full object-cover ${
-                      item.status === 'owned' ? 'opacity-45' : ''
+      {/* Build Path Strip (40px) */}
+      <div className="flex h-[40px] items-center justify-between gap-2 border-b border-[#2C3437]/90 bg-[#101314]/[0.94] px-2.5 text-[#E9EEEC]">
+        <div className="flex shrink-0 items-center gap-0.5">
+          {showLive && live && live.buildTrack.length > 0
+            ? live.buildTrack.slice(0, 5).map((item, idx) => (
+                <div key={item.itemId} className="flex items-center gap-0.5">
+                  {idx > 0 && <span className="text-[10px] font-bold text-[#4A5658]">›</span>}
+                  <div
+                    title={item.name}
+                    className={`relative h-[28px] w-[28px] shrink-0 overflow-hidden bg-[#181D1F] ${
+                      item.status === 'next'
+                        ? 'ring-2 ring-[#E9B949]'
+                        : 'border border-[#2C3437]'
                     }`}
-                  />
-                  {item.status === 'owned' && (
-                    <span className="absolute bottom-0 right-0 flex h-[14px] w-[14px] items-center justify-center bg-[#101314] text-[10px] font-bold leading-none text-[#58BD90]">
-                      ✓
-                    </span>
-                  )}
+                  >
+                    <img
+                      src={item.iconUrl}
+                      alt={item.name}
+                      className={`h-full w-full object-cover ${
+                        item.status === 'owned' ? 'opacity-45' : ''
+                      }`}
+                    />
+                    {item.status === 'owned' && (
+                      <span className="absolute bottom-0 right-0 flex h-[12px] w-[12px] items-center justify-center bg-[#101314] text-[9px] font-bold leading-none text-[#58BD90]">
+                        ✓
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
-          ) : (
-            <>
-              {(plan?.coreItems || []).map((it, idx) => (
-                <div key={it.itemId} className="flex items-center gap-1">
-                  {idx > 0 && <span className="text-[11px] font-bold text-[#4A5658]">›</span>}
+              ))
+            : level1Items.map((it, idx) => (
+                <div key={it.itemId} className="flex items-center gap-0.5">
+                  {idx > 0 && <span className="text-[10px] font-bold text-[#4A5658]">›</span>}
                   <img
                     src={it.iconUrl}
                     alt={it.name}
                     title={it.name}
-                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
+                    className="h-[28px] w-[28px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
                   />
                 </div>
               ))}
-              {plan?.bootsItem && (
-                <div className="flex items-center gap-1">
-                  <span className="text-[11px] font-bold text-[#4A5658]">›</span>
-                  <img
-                    src={plan.bootsItem.iconUrl}
-                    alt={plan.bootsItem.name}
-                    title={plan.bootsItem.name}
-                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
-                  />
-                </div>
-              )}
-              {plan?.situationalItem && (
-                <div className="ml-1 border-l border-[#2C3437] pl-2">
-                  <img
-                    src={plan.situationalItem.iconUrl}
-                    alt={plan.situationalItem.name}
-                    title={plan.situationalItem.name}
-                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
-                  />
-                </div>
-              )}
-            </>
-          )}
         </div>
+
+        <span className="min-w-0 truncate text-right text-[11px] font-semibold text-[#E9B949]">
+          {showLive && live
+            ? live.buildComplete
+              ? 'Completa'
+              : nextTrackItem
+                ? nextTrackItem.name
+                : 'Build'
+            : 'Build'}
+        </span>
       </div>
 
-      {/* Cuerpo principal: opciones de próximo back o próxima compra */}
-      <div className="flex h-[118px] flex-col justify-center bg-[#101314]/[0.86] px-3 py-2 text-[#E9EEEC]">
+      {/* Buy / Progress Strip (58px) */}
+      <div className="flex h-[58px] flex-col justify-center bg-[#101314]/[0.93] px-2.5 py-1.5 text-[#E9EEEC]">
         {showLive && live ? (
           live.options.length > 0 ? (
-            <div className="space-y-1.5">
-              {live.options.map((opt) => {
+            <div className="space-y-1">
+              {live.options.slice(0, 2).map((opt) => {
                 const totalDiscount = opt.buys.reduce((sum, b) => sum + (b.discount || 0), 0);
                 return (
                   <div
                     key={opt.id}
-                    className="flex items-center justify-between gap-2 border border-[#2C3437]/80 bg-[#181D1F]/80 px-2 py-1.5"
+                    className={`flex items-center justify-between gap-1.5 ${
+                      live.options.length === 1 ? 'h-[28px]' : 'h-[21px]'
+                    }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <div className="flex shrink-0 items-center gap-0.5">
                         {opt.buys.map((b, i) => (
-                          <div key={`${opt.id}-${b.itemId}-${i}`} className="flex items-center gap-0.5">
-                            {i > 0 && <span className="text-[10px] font-bold text-[#9BA8A8]">+</span>}
-                            <img
-                              src={b.iconUrl}
-                              alt={b.name}
-                              title={b.name}
-                              className="h-[30px] w-[30px] border border-[#2C3437] bg-[#101314] object-cover"
-                            />
-                          </div>
+                          <img
+                            key={`${opt.id}-${b.itemId}-${i}`}
+                            src={b.iconUrl}
+                            alt={b.name}
+                            title={b.name}
+                            className="h-[20px] w-[20px] border border-[#2C3437] bg-[#181D1F] object-cover"
+                          />
                         ))}
                       </div>
-                      <div className="min-w-0 leading-tight">
-                        <p className="truncate text-[11px] text-[#9BA8A8]">{opt.label}</p>
-                        <p className="truncate text-[13px] font-semibold text-[#E9EEEC]">
-                          {opt.buys.map((b) => b.name).join(' + ')}
-                        </p>
-                      </div>
+                      <span className="truncate text-[12px] font-semibold leading-none text-[#E9EEEC]">
+                        {opt.buys.map((b) => b.name).join(' + ')}
+                      </span>
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-end tabular-nums leading-tight">
-                      <span className="text-[14px] font-bold text-[#E9B949]">
-                        {opt.totalSpend.toLocaleString('es-ES')}g
-                      </span>
+                    <div className="flex shrink-0 items-center gap-1 tabular-nums leading-none">
                       {totalDiscount > 0 && (
                         <span className="text-[10px] font-semibold text-[#58BD90]">
                           -{totalDiscount}g
                         </span>
                       )}
+                      <span className="text-[12px] font-bold text-[#E9B949]">
+                        {opt.totalSpend.toLocaleString('es-ES')}g
+                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : live.buildComplete ? (
-            <p className="text-center text-[13px] font-medium text-[#9BA8A8]">
-              Tus 6 espacios están completos.
+            <p className="text-center text-[12px] font-medium text-[#9BA8A8]">
+              Build completa (6/6)
             </p>
           ) : live.nextTarget ? (
-            <div className="space-y-2.5">
+            <div>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <img
                     src={live.nextTarget.iconUrl}
                     alt={live.nextTarget.name}
-                    className="h-[34px] w-[34px] shrink-0 border border-[#E9B949]/60 bg-[#181D1F] object-cover"
+                    className="h-[24px] w-[24px] shrink-0 border border-[#E9B949]/60 bg-[#181D1F] object-cover"
                   />
-                  <div className="min-w-0 leading-tight">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9BA8A8]">
-                      Próxima compra
-                    </p>
-                    <p className="truncate text-[13px] font-semibold text-[#E9EEEC]">
-                      {live.nextTarget.name}
-                    </p>
-                  </div>
+                  <span className="truncate text-[12px] font-semibold leading-tight text-[#E9EEEC]">
+                    {live.nextTarget.name}
+                  </span>
                 </div>
                 <div className="shrink-0 text-right tabular-nums leading-tight">
-                  <p className="text-[14px] font-bold text-[#E9B949]">
+                  <p className="text-[12px] font-bold text-[#E9B949]">
                     {live.nextTarget.payNow.toLocaleString('es-ES')}g
                   </p>
-                  <p className="text-[11px] text-[#9BA8A8]">
-                    Faltan {missingForTarget.toLocaleString('es-ES')}g
+                  <p className="text-[10px] text-[#9BA8A8]">
+                    faltan {missingForTarget.toLocaleString('es-ES')}g
                   </p>
                 </div>
               </div>
-              <div className="h-[3px] w-full overflow-hidden bg-[#2C3437]">
+              <div className="mt-1.5 h-[3px] w-full overflow-hidden bg-[#2C3437]">
                 <div
                   className="h-full bg-[#E9B949] transition-all duration-150 motion-reduce:transition-none"
                   style={{ width: `${progressPct}%` }}
@@ -323,14 +286,14 @@ export function OverlayView() {
               </div>
             </div>
           ) : (
-            <p className="text-[13px] text-[#9BA8A8]">Sigue farmeando para tu próximo back.</p>
+            <p className="truncate text-[12px] text-[#9BA8A8]">Sigue farmeando.</p>
           )
         ) : (
-          <div className="flex h-full flex-col justify-between py-1">
-            <p className="line-clamp-2 text-[13px] leading-snug text-[#E9EEEC]">
+          <div className="flex flex-col justify-center gap-1">
+            <p className="truncate text-[12px] font-medium text-[#E9EEEC]">
               {plan?.laneRule || 'Plan de línea en espera'}
             </p>
-            <p className="truncate border-t border-[#2C3437] pt-1.5 text-[12px] text-[#9BA8A8]">
+            <p className="truncate text-[11px] text-[#9BA8A8]">
               {plan?.missionTitle || 'Sin misión activa'}
             </p>
           </div>

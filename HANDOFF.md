@@ -14,7 +14,7 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
-## Resumen de mejora post-S2-F5 (Mini-Overlay Pro `360×228` + Tienda Riot 1-clic)
+## Resumen de mejora post-S2-F5 (Mini-Overlay Pro compacto `276×126` + Tienda Riot 1-clic)
 - **`shared/types.ts` y `shared/overlayPolicy.ts`:**
   - Nuevos campos `OverlayConfig.stayVisible` (por defecto `false`) y `OverlayConfig.anchor` (`'left-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'custom'`, por defecto `'bottom-left'`).
   - `computeOverlayVisibility` soporta `stayVisible: true` para mantener el overlay visible en partida más allá del minuto `1:30` (el atajo global y el fin de partida siguen mandando).
@@ -23,7 +23,8 @@
   - Si Prio se reinicia a mitad de partida sin `gameplan`, resuelve `playerMeta` desde `liveGame.activePlayer.championName` para que el overlay siempre muestre datos.
   - Incluye `championIconUrl`, `bootsItem`, `buildTrack` (ruta propia de hasta 5 ítems con estado `'owned' | 'next' | 'planned'`, cero datos enemigos) y `nextTarget` (próximo componente/ítem con `payNow` y barra de progreso cuando aún no alcanza para comprar).
 - **`desktop/src/overlay.ts` y `client/src/components/OverlayView.tsx`:**
-  - Rediseño a `360×228`: cabecera Losa `#E9EEEC` con icono de campeón, oro, pill de estado (`Back listo` / `Faltan Xg` / `Build completa`) y etiqueta del atajo; franja `TU BUILD` con iconos `34×34` (`✓` en comprados, borde dorado en siguiente); filas de próximo back con iconos reales, descuento exacto (`-Xg`) o tarjeta de `Próxima compra` con barra de progreso.
+  - Rediseño ultracompacto a `276×126` (~58% menos superficie en pantalla) con fondo `#101314/[0.94]` de alto contraste: cabecera Losa `#E9EEEC` (`28px`), franja `TU BUILD` (`40px`) con iconos `28×28` (`✓` en comprados, borde dorado en siguiente) y bloque de compra/progreso (`58px`) con iconos `20×20` / barra de `3px`.
+  - Refuerzo de capa superior Z-order en Windows 11 (`alwaysOnTop: true`, `setAlwaysOnTop(true, 'screen-saver', 1)`, `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` y `moveTop()` sin robar foco).
 - **`client/src/components/SettingsModal.tsx` y `DraftView.tsx`:**
   - Ajustes añade **"Mantener siempre visible en partida"** y selector rápido de esquina (**Abajo izq.**, **Abajo der.**, **Izquierda**, **Arriba izq.**).
   - Draft añade el toggle **`Auto al fijar (Runas · Hechizos · Tienda)`** junto al selector de Destello (`D`/`F`) y muestra el resumen de los 8 bloques que se escriben en la tienda oficial de Riot.

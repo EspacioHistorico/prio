@@ -8,8 +8,8 @@ import {
 import type { ClientPhase, OverlayConfig } from '../../shared/types.js';
 import { PRIO_URL } from './serverHost.js';
 
-export const OVERLAY_WIDTH = 360;
-export const OVERLAY_HEIGHT = 228;
+export const OVERLAY_WIDTH = 276;
+export const OVERLAY_HEIGHT = 126;
 
 interface OverlaySnapshotBrief {
   phase: ClientPhase;
@@ -116,6 +116,7 @@ export class OverlayController {
       resizable: false,
       movable: positioning,
       focusable: positioning,
+      alwaysOnTop: true,
       skipTaskbar: true,
       show: false,
       hasShadow: false,
@@ -128,7 +129,8 @@ export class OverlayController {
       },
     });
 
-    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setAlwaysOnTop(true, 'screen-saver', 1);
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     if (positioning) {
       win.setIgnoreMouseEvents(false);
     } else {
@@ -255,6 +257,8 @@ export class OverlayController {
         if (!this.win.isVisible()) {
           this.win.showInactive();
         }
+        this.win.setAlwaysOnTop(true, 'screen-saver', 1);
+        this.win.moveTop();
       }
     } else if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
       this.win.hide();
