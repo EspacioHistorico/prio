@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, ensureDataDir } from './config.js';
+import { ensureDataDir, getDataDir, migrateLegacyDataIfNeeded } from './config.js';
 
 export interface DDragonItemInfo {
   id: number;
@@ -24,7 +24,9 @@ interface DDragonCache {
   items: Record<number, DDragonItemInfo>;
 }
 
-const CACHE_PATH = path.join(DATA_DIR, 'ddragon-cache.json');
+function getCachePath(): string {
+  return path.join(getDataDir(), 'ddragon-cache.json');
+}
 const DEFAULT_PATCH = '15.24.1';
 
 const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
@@ -79,6 +81,7 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3157: { id: 3157, name: 'Reloj de Arena de Zhonya', cost: 3250, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 50 } },
   3158: { id: 3158, name: 'Botas Jonias de la Lucidez', cost: 900, tags: ['Boots'], stats: {} },
   3165: { id: 3165, name: 'Morellonomicón', cost: 2950, tags: ['SpellDamage'], stats: {} },
+  3179: { id: 3179, name: 'Guja Sombría', cost: 2600, tags: ['Damage'], stats: {} },
   3190: { id: 3190, name: 'Medallón de los Solari de Hierro', cost: 2200, tags: ['Armor', 'SpellBlock'], stats: { FlatArmorMod: 25, FlatSpellBlockMod: 25 } },
   2420: { id: 2420, name: 'Guardabrazo del Buscador', cost: 1600, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 25 } },
   3222: { id: 3222, name: 'Bendición de Mikael', cost: 2300, tags: ['Support'], stats: {} },
@@ -110,7 +113,6 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   6697: { id: 6697, name: 'Hibris', cost: 3000, tags: ['Damage'], stats: {} },
   6698: { id: 6698, name: 'Hidra Profana', cost: 3200, tags: ['Damage'], stats: {} },
   6699: { id: 6699, name: 'Espada Voltaica de Ciclos', cost: 2900, tags: ['Damage'], stats: {} },
-  6701: { id: 6701, name: 'Oportunidad', cost: 2700, tags: ['Damage'], stats: {} },
   2502: { id: 2502, name: 'Desesperanza Eterna', cost: 2800, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 35, FlatSpellBlockMod: 35 } },
   2503: { id: 2503, name: 'Antorcha de Fuego Oscuro', cost: 2800, tags: ['SpellDamage', 'Mana'], stats: {} },
   2504: { id: 2504, name: 'Rookern Kaénico', cost: 2900, tags: ['SpellBlock', 'Health'], stats: { FlatSpellBlockMod: 80 } },
@@ -125,10 +127,12 @@ let cache: DDragonCache = {
 };
 
 export function initDDragonFromDisk(): void {
+  migrateLegacyDataIfNeeded();
   ensureDataDir();
+  const cachePath = getCachePath();
   try {
-    if (fs.existsSync(CACHE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8')) as DDragonCache;
+    if (fs.existsSync(cachePath)) {
+      const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as DDragonCache;
       if (parsed && parsed.patch) {
         cache = {
           ...parsed,
@@ -212,7 +216,7 @@ export async function refreshDDragonCache(): Promise<string> {
         items,
       };
       ensureDataDir();
-      fs.writeFileSync(CACHE_PATH, JSON.stringify(cache), 'utf8');
+      fs.writeFileSync(getCachePath(), JSON.stringify(cache), 'utf8');
       console.log(`[ddragon] Caché actualizada al parche ${latest} (${Object.keys(championsByKey).length} campeones).`);
     }
   } catch {

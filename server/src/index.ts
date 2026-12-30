@@ -1,4 +1,3 @@
-import cors from 'cors';
 import express from 'express';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -23,6 +22,12 @@ import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
+import {
+  isAllowedWsUpgrade,
+  sanitizeConfigUpdate,
+  securityMiddleware,
+  toPublicConfig,
+} from './security.js';
 import {
   buildSimulatedAutopsy,
   buildSimulatedChampSelect,
@@ -100,7 +105,7 @@ function buildSnapshot(): AppSnapshot {
       simulatorScenario,
       phase: phaseMap[simulatorScenario],
       connection,
-      config,
+      config: toPublicConfig(config),
       champSelect: simCs,
       draftAnalysis: analyzeDraft(simCs, config),
       gameplan: generateGameplan30s(buildSimulatedGameplanLobby(config), config),
@@ -125,7 +130,7 @@ function buildSnapshot(): AppSnapshot {
     simulatorScenario,
     phase: liveClientConnected ? 'InProgress' : livePhase,
     connection,
-    config,
+    config: toPublicConfig(config),
     champSelect,
     draftAnalysis,
     gameplan,
@@ -139,11 +144,23 @@ function buildSnapshot(): AppSnapshot {
 }
 
 const app = express();
-app.use(cors());
+app.use(securityMiddleware);
 app.use(express.json());
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (req, socket, head) => {
+  const pathname = (req.url || '').split('?')[0];
+  if (pathname !== '/ws' || !isAllowedWsUpgrade(req)) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit('connection', ws, req);
+  });
+});
 
 function broadcast(): void {
   const snap = buildSnapshot();
@@ -206,8 +223,7 @@ app.post('/api/simulator/gold', (req, res) => {
 });
 
 app.post('/api/config', (req, res) => {
-  const next = req.body as Partial<UserConfig>;
-  config = saveConfig({ ...config, ...next });
+  config = saveConfig(sanitizeConfigUpdate(req.body, config));
   pushToast('success', 'Ajustes de Prio guardados.');
   broadcast();
   res.json(buildSnapshot());
@@ -241,7 +257,8 @@ app.post('/api/runes/import', async (req, res) => {
   const result = await importRunePageToLcu(config.lolInstallPath, runePage);
   pushToast(result.ok ? 'success' : 'error', result.message);
   broadcast();
-  res.status(result.ok ? 200 : 400).json(result);
+  const status = result.ok ? 200 : result.code === 'NO_SLOT' ? 409 : result.code === 'LCU_OFFLINE' ? 503 : 400;
+  res.status(status).json(result);
 });
 
 app.post('/api/riot/analyze-latest', async (_req, res) => {

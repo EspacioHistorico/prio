@@ -313,12 +313,34 @@ export interface ConnectionStatus {
   topMasteryChampions?: string[];
 }
 
+export type ApiErrorCode =
+  | 'LCU_OFFLINE'
+  | 'NO_PROFILE'
+  | 'MATCH_NOT_FOUND'
+  | 'MATCH_UNAVAILABLE'
+  | 'INVALID_INPUT'
+  | 'NO_SLOT'
+  | 'FORBIDDEN'
+  | 'INTERNAL';
+
+export interface ApiError {
+  ok: false;
+  code: ApiErrorCode;
+  message: string;
+}
+
+export type PublicUserConfig = Omit<UserConfig, 'riotApiKey'> & { riotApiKeySet: boolean };
+
+export interface UpdateConfigRequest extends Partial<UserConfig> {
+  clearRiotApiKey?: boolean;
+}
+
 export interface AppSnapshot {
   mode: AppMode;
   simulatorScenario: SimulatorScenario;
   phase: ClientPhase;
   connection: ConnectionStatus;
-  config: UserConfig;
+  config: PublicUserConfig;
   champSelect: ChampSelectState | null;
   draftAnalysis: DraftAnalysisResult | null;
   gameplan: Gameplan30s | null;

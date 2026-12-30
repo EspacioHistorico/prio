@@ -2,48 +2,45 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: MVP v0.1 funcional y conectado al LoL real
+## Estado actual: **Fase 0 (F0) completada** sobre `SPRINT_1_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
-  - `npm.cmd run typecheck` → OK (0 errores)
-  - `npm.cmd test` → **7/7 tests en verde** (`vitest`)
+  - `node --check scripts/dev.mjs` → OK
+  - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
+  - `npm.cmd test` → **15/15 tests en verde** (`vitest`: 8 de F0 + 7 existentes)
   - `npm.cmd run build` → OK (`client/dist/` y `server/dist/` compilados)
 - **Parche DataDragon activo en caché:** `16.24.1` (173 campeones en `es_MX`)
 
-## Qué ya está construido y verificado en vivo
-1. **Draft Inteligente** (`server/src/engines/draftEngine.ts`)
-   - Evalúa AD/AP, Frontline, CC, Scaling y recomienda Top 3 del pool del usuario.
-   - Botón **Sincronizar mis mains de LoL como Champion Pool** (`POST /api/lcu/sync-pool`) conectado a maestrías reales del LCU.
-   - Importación de runas al cliente (`Prio - <Campeón>`).
-2. **Gameplan de 30s + Modo Zen** (`server/src/engines/gameplanEngine.ts`)
-   - 3 tarjetas tácticas + filtrado anti-tilt de winrates negativos.
-3. **Calculadora de Próximo Back en Vivo** (`server/src/engines/adaptiveBuildEngine.ts`)
-   - Lee `:2999`, detecta amenazas fedeades, Cortacuras, Penetración, orden adaptativo y barra `AD % / AP %` exacto al `100%`.
-   - Icono de *Guardabrazo del Buscador* corregido a ID oficial `2420` (en `16.24.1`, `3191` daba 403).
-   - Controles `+300g` / `+800g` / `1350g` en modo Simulador.
-4. **Autopsia Post-Partida + LP Guard** (`server/src/engines/timelineEngine.ts`)
-   - Los 2 Turning Points (`mm:ss` copiable), gráfico SVG de Fuga de Oro, mapa SVG de muertes, **1 Misión** rastreada en vivo y detector de tilt.
-5. **Conexión real con la cuenta abierta en LoL (sin necesitar API Key)** (`server/src/connectors/lcu.ts`)
-   - Arranca directo en **LIVE LoL** cuando detecta el cliente abierto.
-   - Muestra Riot ID real, rango (`Oro I · 69 LP`), últimas partidas reales y LP Guard real (`source: 'lcu_local'`).
-   - Separación limpia: **LIVE LoL** nunca muestra la demo simulada de Ahri.
+## Qué se completó en F0 (Seguridad y confianza)
+1. **Runas seguras (`server/src/connectors/lcu.ts`)**
+   - Nunca borra páginas de runas del usuario: solo reemplaza páginas cuyo nombre empiece por `Prio - `.
+   - Si no hay página de Prio y no queda espacio, devuelve HTTP `409` con `code: 'NO_SLOT'` y el mensaje en español.
+   - Si falla el `POST` tras borrar una página anterior de Prio, restaura la página previa automáticamente.
+2. **Protección de Riot API Key y orígenes locales (`server/src/security.ts`, `server/src/index.ts`, `SettingsModal.tsx`)**
+   - Eliminada la dependencia `cors` de `server/package.json`.
+   - Middleware REST + verificación de upgrade `/ws`: rechaza con `403` cualquier `Host` fuera de `127.0.0.1`/`localhost` o cualquier `Origin` distinto de `:4747`/`:5173`.
+   - `PublicUserConfig` en `AppSnapshot`: la `riotApiKey` **nunca** se envía al cliente; solo `riotApiKeySet: boolean`.
+   - `sanitizeConfigUpdate`: conserva la clave si llega vacía u omitida y permite borrarla con `clearRiotApiKey: true` (botón **Borrar clave** en Ajustes).
+3. **Carpeta de datos única (`server/src/config.ts`, `server/src/ddragon.ts`)**
+   - `resolveDataDir()` resuelve siempre `<raíz>/data` buscando `package.json` con `"name": "prio"`, con soporte `PRIO_DATA_DIR` para tests.
+   - Migración automática: copia `config.json` y `ddragon-cache.json` desde `server/dist/data` si faltan en `data/`, conservando los originales.
+4. **Runa e ítems vigentes (`server/src/engines/championMeta.ts`, `server/src/ddragon.ts`)**
+   - `RUNES_ELECTROCUTE`: `8138` → `8140` (*Recuerdos Macabros*).
+   - `Zed`: `[3142, 6697, 6694, 3026]`.
+   - `Pyke`: `[3142, 3179, 3026, 3156]`.
+   - `Khazix`: `[3142, 6697, 6694, 3026]` (sin `6701`).
+   - Fallback `getChampionMeta`: `3191` → `2420` (*Guardabrazo del Buscador*).
+   - Añadido `3179` (*Guja Sombría*) y retirado `6701` de `FALLBACK_ITEMS`.
+5. **Arranque de desarrollo y normalización LCU**
+   - Corregido `scripts/dev.mjs` (sin anotaciones TypeScript).
+   - `normalizeLcuGame` exportada: solo atribuye `participants[0]` si `participants.length === 1`; si no encuentra al jugador devuelve `null`. Eliminado el fallback `'Ahri'`.
 
-## Backlog acordado (Sprints 1–4)
-- **Sprint 1 — Diseño Único + Perfil Real + 173 Campeones**
-  - Elegir estilo visual con el usuario (**A** Telemetría F1, **B** Obsidian con Splash-Art vivo, **C** Alto Contraste tipo Valorant, o **A+B** combinado).
-  - Historial clicable de las últimas 20 partidas (abrir Autopsia de cualquiera).
-  - Estadísticas reales por campeón (WR/KDA/CS) conectadas al Draft Engine.
-  - Cobertura inteligente de los 173 campeones (hoy ~50 curados).
-- **Sprint 2 — Motor En Vivo Nivel Pro**
-  - Descuento exacto de componentes ya comprados en inventario (`:2999`).
-  - Reloj de Tempo de Recall (Dragón/Heraldo/Barón).
-  - LCU WebSocket instantáneo (reemplazar polling de 2.5s).
-  - Sets de ítems directo en la tienda de LoL + Auto-Accept opcional.
-- **Sprint 3 — App Nativa Windows + Mini-Overlay**
-  - Empaquetado `.exe` con bandeja del sistema + mini-overlay opcional para 1 monitor.
-- **Sprint 4 — Inteligencia Avanzada & Meta**
-  - Coach IA real bajo demanda por partida/timeline + pipeline de estadísticas de parche si se publica.
+## Próximas fases de `SPRINT_1_SPEC.md`
+- **F1:** Cobertura de los 173 campeones (`championBase.ts`, `championClassifier.ts`, fichas `curated` para Shaco AD/AP, Teemo, Shen, Heimerdinger, Ezreal, Yasuo).
+- **F2:** `matchStore.ts`, `historyService.ts`, `statsEngine.ts`, historial persistente y Autopsia por partida.
+- **F3:** Draft Engine con estadísticas personales y variantes de Shaco.
+- **F4:** Interfaz **"Prioridad Uno"** (Losa, Sofia Sans, Splash Art dinámico, Perfil inicial).
 
 ## Próximo paso inmediato
-Esperar que el usuario elija el estilo visual (**A / B / C / A+B**) para arrancar el **Sprint 1**.
+Continuar con la **Fase 1 (F1 — 173 campeones)** de `SPRINT_1_SPEC.md`.

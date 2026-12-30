@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-function run(prefix: string, script: string, label: string) {
+function run(prefix, script, label) {
   const child = spawn(npmCmd, ['--prefix', path.join(rootDir, prefix), 'run', script], {
     stdio: 'inherit',
     shell: process.platform === 'win32',

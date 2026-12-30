@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 import type {
+  ApiErrorCode,
   ChampSelectState,
   ClientPhase,
   Role,
@@ -345,7 +346,7 @@ function inferRole(lane?: string, role?: string): string {
   return 'MIDDLE';
 }
 
-function normalizeLcuGame(
+export function normalizeLcuGame(
   raw: RawLcuGame,
   puuid: string,
   summonerId?: number
@@ -364,7 +365,7 @@ function normalizeLcuGame(
       (Boolean(summonerId) && playerInfo?.summonerId === summonerId);
     return {
       puuid: isMe ? puuid : playerInfo?.puuid || `lcu-${p.participantId}`,
-      championName: championNameFromId(p.championId) || 'Ahri',
+      championName: championNameFromId(p.championId),
       teamPosition: inferRole(p.timeline?.lane, p.timeline?.role),
       win: Boolean(p.stats?.win),
       kills: p.stats?.kills ?? 0,
@@ -377,8 +378,12 @@ function normalizeLcuGame(
     };
   });
 
-  if (!participants.some((p) => p.puuid === puuid) && participants.length > 0) {
-    participants[0].puuid = puuid;
+  if (!participants.some((p) => p.puuid === puuid)) {
+    if (participants.length === 1) {
+      participants[0].puuid = puuid;
+    } else {
+      return null;
+    }
   }
 
   return {
@@ -470,36 +475,96 @@ export async function fetchLcuRecentAutopsy(
   }
 }
 
+export interface RawLcuPerkPage {
+  id: number;
+  name: string;
+  isEditable: boolean;
+  current: boolean;
+  primaryStyleId?: number;
+  subStyleId?: number;
+  selectedPerkIds?: number[];
+}
+
+export interface ImportRunePageResult {
+  ok: boolean;
+  code?: ApiErrorCode;
+  message: string;
+}
+
+export interface ImportRunePageDeps {
+  creds?: LcuCredentials | null;
+  requestFn?: <T = unknown>(
+    creds: LcuCredentials,
+    method: string,
+    endpoint: string,
+    body?: unknown
+  ) => Promise<T>;
+}
+
 export async function importRunePageToLcu(
   lolInstallPath: string,
-  runePage: RunePagePayload
-): Promise<{ ok: boolean; message: string }> {
-  const creds = readLockfile(lolInstallPath);
+  runePage: RunePagePayload,
+  deps?: ImportRunePageDeps
+): Promise<ImportRunePageResult> {
+  const creds = deps && 'creds' in deps ? deps.creds : readLockfile(lolInstallPath);
   if (!creds) {
-    return { ok: false, message: 'Cliente de LoL no detectado. Ábrelo primero para importar runas.' };
+    return {
+      ok: false,
+      code: 'LCU_OFFLINE',
+      message: 'Cliente de LoL no detectado. Ábrelo primero para importar runas.',
+    };
+  }
+
+  const req = deps?.requestFn ?? lcuRequest;
+
+  let pages: RawLcuPerkPage[];
+  try {
+    pages = await req<RawLcuPerkPage[]>(creds, 'GET', '/lol-perks/v1/pages');
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'INTERNAL',
+      message: err instanceof Error ? err.message : 'No se pudieron leer tus páginas de runas.',
+    };
+  }
+
+  const existingPrio = pages.find((p) => p.isEditable && p.name.startsWith('Prio - '));
+  let backup: {
+    name: string;
+    primaryStyleId: number;
+    subStyleId: number;
+    selectedPerkIds: number[];
+    current: boolean;
+  } | null = null;
+
+  if (existingPrio) {
+    if (
+      typeof existingPrio.primaryStyleId === 'number' &&
+      typeof existingPrio.subStyleId === 'number' &&
+      Array.isArray(existingPrio.selectedPerkIds)
+    ) {
+      backup = {
+        name: existingPrio.name,
+        primaryStyleId: existingPrio.primaryStyleId,
+        subStyleId: existingPrio.subStyleId,
+        selectedPerkIds: existingPrio.selectedPerkIds,
+        current: existingPrio.current,
+      };
+    }
+
+    try {
+      await req(creds, 'DELETE', `/lol-perks/v1/pages/${existingPrio.id}`);
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'INTERNAL',
+        message: err instanceof Error ? err.message : 'No se pudo reemplazar la página anterior de Prio.',
+      };
+    }
   }
 
   try {
-    const pages = await lcuRequest<{ id: number; name: string; isEditable: boolean; current: boolean }[]>(
-      creds,
-      'GET',
-      '/lol-perks/v1/pages'
-    );
-
-    const existing = pages.find((p) => p.isEditable && p.name.startsWith('Prio -'));
-    if (existing) {
-      await lcuRequest(creds, 'DELETE', `/lol-perks/v1/pages/${existing.id}`);
-    } else {
-      const editableCount = pages.filter((p) => p.isEditable).length;
-      if (editableCount >= 2) {
-        const lastEditable = pages.find((p) => p.isEditable);
-        if (lastEditable) {
-          await lcuRequest(creds, 'DELETE', `/lol-perks/v1/pages/${lastEditable.id}`);
-        }
-      }
-    }
-
-    await lcuRequest(creds, 'POST', '/lol-perks/v1/pages', {
+    await req(creds, 'POST', '/lol-perks/v1/pages', {
       name: runePage.name,
       primaryStyleId: runePage.primaryStyleId,
       subStyleId: runePage.subStyleId,
@@ -509,9 +574,26 @@ export async function importRunePageToLcu(
 
     return { ok: true, message: `Página "${runePage.name}" importada al cliente de LoL.` };
   } catch (err) {
+    if (backup) {
+      try {
+        await req(creds, 'POST', '/lol-perks/v1/pages', backup);
+      } catch {
+        // Si falla restaurar, reportar el error original
+      }
+      return {
+        ok: false,
+        code: 'INTERNAL',
+        message:
+          err instanceof Error
+            ? `${err.message} (Se restauró tu página anterior de Prio.)`
+            : 'No se pudo crear la nueva página. Se restauró la anterior de Prio.',
+      };
+    }
+
     return {
       ok: false,
-      message: err instanceof Error ? err.message : 'Error importando runas en el LCU.',
+      code: 'NO_SLOT',
+      message: 'No tienes espacio para otra página. Borra una en LoL y vuelve a intentarlo.',
     };
   }
 }

@@ -4,7 +4,7 @@ import type {
   AppSnapshot,
   RunePagePayload,
   SimulatorScenario,
-  UserConfig,
+  UpdateConfigRequest,
 } from '../../../shared/types';
 
 export function usePrio() {
@@ -88,7 +88,7 @@ export function usePrio() {
     }
   }, []);
 
-  const updateConfig = useCallback(async (partial: Partial<UserConfig>) => {
+  const updateConfig = useCallback(async (partial: UpdateConfigRequest) => {
     const res = await fetch('/api/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

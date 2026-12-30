@@ -1,10 +1,10 @@
 import { Plus, Save, X } from 'lucide-react';
 import { useState } from 'react';
-import type { RiotRegion, Role, UserConfig } from '../../../shared/types';
+import type { PublicUserConfig, RiotRegion, Role, UpdateConfigRequest } from '../../../shared/types';
 
 interface SettingsModalProps {
-  config: UserConfig;
-  onSave: (partial: Partial<UserConfig>) => Promise<void>;
+  config: PublicUserConfig;
+  onSave: (partial: UpdateConfigRequest) => Promise<void>;
   onClose: () => void;
 }
 
@@ -20,7 +20,8 @@ const ELOS = ['Plata', 'Oro', 'Platino', 'Esmeralda', 'Diamante', 'Master'];
 
 export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
   const [lolInstallPath, setLolInstallPath] = useState(config.lolInstallPath);
-  const [riotApiKey, setRiotApiKey] = useState(config.riotApiKey);
+  const [riotApiKey, setRiotApiKey] = useState('');
+  const [clearKey, setClearKey] = useState(false);
   const [region, setRegion] = useState<RiotRegion>(config.region);
   const [summonerName, setSummonerName] = useState(config.summonerName);
   const [primaryRole, setPrimaryRole] = useState<Role>(config.primaryRole);
@@ -43,15 +44,20 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await onSave({
+      const payload: UpdateConfigRequest = {
         lolInstallPath,
-        riotApiKey,
         region,
         summonerName,
         primaryRole,
         targetElo,
         championPool: pool,
-      });
+      };
+      if (clearKey) {
+        payload.clearRiotApiKey = true;
+      } else if (riotApiKey.trim()) {
+        payload.riotApiKey = riotApiKey.trim();
+      }
+      await onSave(payload);
       onClose();
     } finally {
       setSaving(false);
@@ -129,21 +135,47 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
             </label>
           </div>
 
-          <label className="block">
-            <span className="mb-1 block font-semibold text-slate-300">
-              Riot API Key (Opcional — solo para Autopsia post-partida real)
-            </span>
+          <div className="block">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="font-semibold text-slate-300">
+                Riot API Key (Opcional — solo para Autopsia post-partida real)
+              </span>
+              {config.riotApiKeySet && !clearKey && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClearKey(true);
+                    setRiotApiKey('');
+                  }}
+                  className="text-[11px] font-semibold text-red-400 hover:text-red-300"
+                >
+                  Borrar clave
+                </button>
+              )}
+            </div>
             <input
               type="password"
               value={riotApiKey}
-              onChange={(e) => setRiotApiKey(e.target.value)}
-              placeholder="RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              onChange={(e) => {
+                setRiotApiKey(e.target.value);
+                if (clearKey && e.target.value.trim()) setClearKey(false);
+              }}
+              placeholder={
+                config.riotApiKeySet && !clearKey
+                  ? 'Clave guardada (deja vacío para conservar)'
+                  : 'RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+              }
               className="w-full rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-white outline-none focus:border-[#0AC8B9]"
             />
+            {clearKey && (
+              <span className="mt-1 block text-[11px] text-amber-300">
+                Se borrará tu clave al guardar ajustes.
+              </span>
+            )}
             <span className="mt-1 block text-[11px] text-slate-400">
               Gratis en <span className="text-[#C8AA6E]">developer.riotgames.com</span>. Las keys de desarrollo duran 24h y nunca salen de tu PC.
             </span>
-          </label>
+          </div>
 
           <label className="block">
             <span className="mb-1 block font-semibold text-slate-300">Carpeta de instalación de LoL</span>
