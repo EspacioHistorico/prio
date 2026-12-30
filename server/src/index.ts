@@ -10,6 +10,8 @@ import type {
   AppSnapshot,
   ClientPhase,
   LcuTransport,
+  LoadoutExecutionState,
+  LoadoutPart,
   MissionCard,
   Role,
   RunePagePayload,
@@ -19,6 +21,7 @@ import type {
 } from '../../shared/types.js';
 import { loadConfig, saveConfig } from './config.js';
 import {
+  fetchGameflowMapId,
   importRunePageToLcu,
   normalizeChampSelect,
   normalizeClientPhase,
@@ -33,6 +36,13 @@ import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
+import { itemSetContentHash } from './engines/itemSetBuilder.js';
+import { ItemSetService } from './services/itemSetService.js';
+import {
+  buildLoadoutPreview,
+  executeLoadoutImport,
+  LoadoutSessionTracker,
+} from './services/loadoutService.js';
 import {
   applyChampSelectDelete,
   createBroadcastCoalescer,
@@ -57,6 +67,8 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4747);
 const historyService = new HistoryService();
+const itemSetService = new ItemSetService();
+const loadoutTracker = new LoadoutSessionTracker();
 
 // Estado global en memoria
 let config: UserConfig = loadConfig();
@@ -68,6 +80,7 @@ let livePhase: ClientPhase = 'Disconnected';
 let lcuConnected = false;
 let lcuTransport: LcuTransport = 'offline';
 let liveClientConnected = false;
+let summonerId: number | undefined;
 let summonerDisplay: string | undefined;
 let summonerLevel: number | undefined;
 let rankedSummary: string | undefined;
@@ -82,7 +95,9 @@ let lcuRestTimer: ReturnType<typeof setTimeout> | null = null;
 let liveClientTimer: ReturnType<typeof setTimeout> | null = null;
 let lastLiveClientIntervalMs: number | null | undefined = undefined;
 let retrySyncTimers: ReturnType<typeof setTimeout>[] = [];
+let itemSetDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let hasSyncedCurrentLcuSession = false;
+let lastLoadoutState: LoadoutExecutionState | null = null;
 
 let liveSession: LiveSessionCache = {
   champSelect: null,
@@ -167,6 +182,7 @@ function buildSnapshot(): AppSnapshot {
       autopsy: simAutopsy,
       activeMission,
       profile: historyService.getProfile('simulator', config),
+      loadout: null,
       historyRevision: historyService.getRevision(),
       lastUpdated: new Date().toISOString(),
       lastToast,
@@ -219,6 +235,7 @@ function buildSnapshot(): AppSnapshot {
     autopsy: cachedLiveAutopsy,
     activeMission,
     profile: historyService.getProfile('live', config),
+    loadout: lastLoadoutState,
     historyRevision: historyService.getRevision(),
     lastUpdated: new Date().toISOString(),
     lastToast,
@@ -466,10 +483,10 @@ app.post('/api/runes/import', async (req, res) => {
     return;
   }
 
-  if (mode === 'simulator' && !lcuConnected) {
-    pushToast('info', `[Simulador] Runas "${runePage.name}" (${runePage.keystoneName}) listas para importar al abrir LoL.`);
+  if (mode === 'simulator') {
+    pushToast('info', `[Demo] Runas "${runePage.name}" (${runePage.keystoneName}) listas para importar al abrir LoL.`);
     broadcast();
-    res.json({ ok: true, simulated: true, message: `Runas "${runePage.name}" simuladas correctamente.` });
+    res.json({ ok: true, simulated: true, message: `[Demo] En modo Demo no se escribe nada en tu cliente de LoL.` });
     return;
   }
 
@@ -478,6 +495,116 @@ app.post('/api/runes/import', async (req, res) => {
   broadcast();
   const status = result.ok ? 200 : result.code === 'NO_SLOT' ? 409 : result.code === 'LCU_OFFLINE' ? 503 : 400;
   res.status(status).json(result);
+});
+
+app.get('/api/loadout/preview', async (_req, res) => {
+  const cs = mode === 'simulator' ? buildSimulatedGameplanLobby(config) : liveSession.champSelect;
+  if (!cs) {
+    res.status(404).json({
+      ok: false,
+      code: 'NOT_IN_CHAMP_SELECT',
+      message: 'Entra a Champ Select para ver la vista previa.',
+    });
+    return;
+  }
+  const role = cs.playerRole || config.primaryRole;
+  const stats = historyService.getDraftPersonalStats(mode, config, role);
+  const mapId = mode === 'simulator' ? 11 : await fetchGameflowMapId(config.lolInstallPath);
+  const prioUid = mode === 'simulator' ? 'sim-prio-uid' : historyService.getOrCreatePrioItemSetUid();
+  const built = buildLoadoutPreview({
+    champSelect: cs,
+    config,
+    prioUid,
+    mapId,
+    manualVariants: liveSession.manualDraftVariants,
+    personalStats: stats,
+  });
+  if (!built) {
+    res.status(404).json({
+      ok: false,
+      code: 'NOT_IN_CHAMP_SELECT',
+      message: 'Aún no hay un campeón seleccionado.',
+    });
+    return;
+  }
+  res.json({ ok: true, preview: built.preview });
+});
+
+app.post('/api/loadout/import', async (req, res) => {
+  const rawParts = req.body?.parts;
+  const parts: LoadoutPart[] | undefined = Array.isArray(rawParts)
+    ? rawParts.filter((p): p is LoadoutPart => p === 'runes' || p === 'spells' || p === 'itemSet')
+    : undefined;
+
+  const cs = mode === 'simulator' ? buildSimulatedGameplanLobby(config) : liveSession.champSelect;
+  const role = cs?.playerRole || config.primaryRole;
+  const stats = historyService.getDraftPersonalStats(mode, config, role);
+  const prioUid = mode === 'simulator' ? 'sim-prio-uid' : historyService.getOrCreatePrioItemSetUid();
+
+  const execRes = await executeLoadoutImport({
+    mode,
+    lcuConnected,
+    champSelect: cs,
+    config,
+    parts,
+    auto: false,
+    summonerId,
+    summonerLevel,
+    prioUid,
+    manualVariants: liveSession.manualDraftVariants,
+    personalStats: stats,
+    itemSetService,
+    tracker: loadoutTracker,
+  });
+
+  lastLoadoutState = {
+    sessionKey: execRes.sessionKey,
+    championId: execRes.championId,
+    results: execRes.results,
+    auto: false,
+  };
+  const summaryMsg = execRes.results.map((r) => r.message).join(' · ');
+  pushToast(execRes.ok ? 'success' : 'error', summaryMsg || 'Preparación completada.');
+  broadcast();
+  res.json({ ok: execRes.ok, results: execRes.results });
+});
+
+app.post('/api/item-sets/restore', async (_req, res) => {
+  if (!summonerId) {
+    res.status(503).json({
+      ok: false,
+      code: 'LCU_OFFLINE',
+      message: 'Abre LoL para restaurar tus sets de ítems.',
+    });
+    return;
+  }
+  const restoreRes = await itemSetService.restoreLatestBackup({
+    lolInstallPath: config.lolInstallPath,
+    summonerId,
+  });
+  pushToast(restoreRes.ok ? 'success' : 'error', restoreRes.message);
+  broadcast();
+  res.status(restoreRes.ok ? 200 : 400).json(restoreRes);
+});
+
+app.delete('/api/item-sets/prio', async (_req, res) => {
+  if (!summonerId) {
+    res.status(503).json({
+      ok: false,
+      code: 'LCU_OFFLINE',
+      message: 'Abre LoL para quitar el set de Prio.',
+    });
+    return;
+  }
+  const prioUid = historyService.getOrCreatePrioItemSetUid();
+  const rmRes = await itemSetService.removePrioSet({
+    lolInstallPath: config.lolInstallPath,
+    summonerId,
+    prioUid,
+  });
+  pushToast(rmRes.ok ? 'success' : 'error', rmRes.message);
+  broadcast();
+  res.status(rmRes.ok ? 200 : 400).json(rmRes);
 });
 
 app.post('/api/riot/analyze-latest', async (_req, res) => {
@@ -679,6 +806,7 @@ lcuSocket.on('phase', (phase: ClientPhase) => {
 
 lcuSocket.on('summoner', (sum: RawSummoner) => {
   if (!sum) return;
+  summonerId = sum.summonerId ?? summonerId;
   summonerDisplay =
     sum.gameName && sum.tagLine
       ? `${sum.gameName}#${sum.tagLine}`
@@ -701,6 +829,12 @@ lcuSocket.on('summoner', (sum: RawSummoner) => {
 
 lcuSocket.on('champSelect', (payload: ChampSelectEventPayload) => {
   if (payload.eventType === 'Delete' || !payload.data) {
+    if (itemSetDebounceTimer) {
+      clearTimeout(itemSetDebounceTimer);
+      itemSetDebounceTimer = null;
+    }
+    loadoutTracker.resetSession();
+    lastLoadoutState = null;
     liveSession = applyChampSelectDelete(liveSession);
     broadcastCoalescer.schedule();
     return;
@@ -723,6 +857,71 @@ lcuSocket.on('champSelect', (payload: ChampSelectEventPayload) => {
     isLiveMode: mode === 'live',
   });
   livePhase = 'ChampSelect';
+
+  // Seguimiento de fijado automático (apagado por defecto) y actualización de tienda
+  if (mode === 'live') {
+    const decision = loadoutTracker.onChampSelectUpdate(normalized, config);
+    if (decision.shouldAutoImport) {
+      const stats = historyService.getDraftPersonalStats('live', config, normalized.playerRole);
+      const prioUid = historyService.getOrCreatePrioItemSetUid();
+      void executeLoadoutImport({
+        mode: 'live',
+        lcuConnected,
+        champSelect: normalized,
+        config,
+        auto: true,
+        summonerId,
+        summonerLevel,
+        prioUid,
+        manualVariants: liveSession.manualDraftVariants,
+        personalStats: stats,
+        itemSetService,
+        tracker: loadoutTracker,
+      }).then((execRes) => {
+        lastLoadoutState = {
+          sessionKey: execRes.sessionKey,
+          championId: execRes.championId,
+          results: execRes.results,
+          auto: true,
+        };
+        broadcastCoalescer.schedule();
+      });
+    } else if (decision.shouldUpdateItemSet && summonerId) {
+      if (itemSetDebounceTimer) clearTimeout(itemSetDebounceTimer);
+      itemSetDebounceTimer = setTimeout(() => {
+        itemSetDebounceTimer = null;
+        if (livePhase !== 'ChampSelect' || !liveSession.champSelect || !summonerId) return;
+        const currentCs = liveSession.champSelect;
+        const stats = historyService.getDraftPersonalStats('live', config, currentCs.playerRole);
+        const prioUid = historyService.getOrCreatePrioItemSetUid();
+        void fetchGameflowMapId(config.lolInstallPath).then((mapId) => {
+          const built = buildLoadoutPreview({
+            champSelect: currentCs,
+            config,
+            prioUid,
+            mapId,
+            manualVariants: liveSession.manualDraftVariants,
+            personalStats: stats,
+          });
+          if (!built) return;
+          const nextHash = itemSetContentHash(built.itemSetRaw);
+          if (!loadoutTracker.shouldRewriteItemSet(nextHash)) return;
+          void itemSetService
+            .applyPrioItemSet({
+              lolInstallPath: config.lolInstallPath,
+              summonerId: summonerId!,
+              prioUid,
+              prioSet: built.itemSetRaw,
+              mapId,
+            })
+            .then((res) => {
+              if (res.status === 'applied') loadoutTracker.recordItemSetApplied(nextHash);
+            });
+        });
+      }, 1000);
+    }
+  }
+
   rearmLiveClientPoll();
   broadcastCoalescer.schedule();
 });
@@ -742,6 +941,7 @@ async function runLcuRestPollOnce(isReconciliation = false): Promise<void> {
     if (lcuRes.connected) {
       lcuConnected = true;
       lcuTransport = wsLive ? 'ws' : 'rest';
+      summonerId = lcuRes.summonerId ?? summonerId;
       summonerDisplay = lcuRes.summonerDisplay ?? summonerDisplay;
       summonerLevel = lcuRes.summonerLevel ?? summonerLevel;
       rankedSummary = lcuRes.rankedSummary ?? rankedSummary;

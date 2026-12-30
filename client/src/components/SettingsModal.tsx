@@ -1,10 +1,20 @@
-import { Plus, Save, X } from 'lucide-react';
+import { Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import type { PublicUserConfig, RiotRegion, Role, UpdateConfigRequest } from '../../../shared/types';
+import type {
+  FlashKey,
+  ImportPartsConfig,
+  PublicUserConfig,
+  RiotRegion,
+  Role,
+  UpdateConfigRequest,
+} from '../../../shared/types';
 
 interface SettingsModalProps {
   config: PublicUserConfig;
+  patchVersion: string;
   onSave: (partial: UpdateConfigRequest) => Promise<void>;
+  onRestoreItemSets: () => Promise<{ ok: boolean; message: string }>;
+  onRemovePrioItemSet: () => Promise<{ ok: boolean; message: string }>;
   onClose: () => void;
 }
 
@@ -18,7 +28,26 @@ const ROLES: { value: Role; label: string }[] = [
 ];
 const ELOS = ['Plata', 'Oro', 'Platino', 'Esmeralda', 'Diamante', 'Master'];
 
-export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
+const CLASSIC_SPELL_OPTIONS = [
+  { id: 4, name: 'Destello' },
+  { id: 12, name: 'Teleportación' },
+  { id: 14, name: 'Ignición' },
+  { id: 11, name: 'Castigo' },
+  { id: 21, name: 'Barrera' },
+  { id: 7, name: 'Curación' },
+  { id: 3, name: 'Extenuación' },
+  { id: 6, name: 'Fantasma' },
+  { id: 1, name: 'Purificación' },
+];
+
+export function SettingsModal({
+  config,
+  patchVersion,
+  onSave,
+  onRestoreItemSets,
+  onRemovePrioItemSet,
+  onClose,
+}: SettingsModalProps) {
   const [lolInstallPath, setLolInstallPath] = useState(config.lolInstallPath);
   const [riotApiKey, setRiotApiKey] = useState('');
   const [clearKey, setClearKey] = useState(false);
@@ -27,6 +56,13 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
   const [primaryRole, setPrimaryRole] = useState<Role>(config.primaryRole);
   const [targetElo, setTargetElo] = useState(config.targetElo);
   const [pool, setPool] = useState<string[]>(config.championPool);
+  const [flashKey, setFlashKey] = useState<FlashKey>(config.flashKey ?? null);
+  const [autoImportOnLock, setAutoImportOnLock] = useState<boolean>(Boolean(config.autoImportOnLock));
+  const [importParts, setImportParts] = useState<ImportPartsConfig>(
+    config.importParts ?? { runes: true, spells: true, itemSet: true }
+  );
+  const [spellsByRole, setSpellsByRole] = useState<Record<Role, [number, number]>>(config.spellsByRole);
+  const [itemSetNotice, setItemSetNotice] = useState<string | null>(null);
   const [newChamp, setNewChamp] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -51,6 +87,10 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
         primaryRole,
         targetElo,
         championPool: pool,
+        flashKey,
+        autoImportOnLock,
+        importParts,
+        spellsByRole,
       };
       if (clearKey) payload.clearRiotApiKey = true;
       else if (riotApiKey.trim()) payload.riotApiKey = riotApiKey.trim();
@@ -228,6 +268,143 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                 <Plus className="h-4 w-4" /> Añadir
               </button>
             </div>
+          </div>
+
+          {/* Destello D / F y hechizos iniciales */}
+          <div className="space-y-3 border-t border-[#2C3437] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Hechizos y tecla de Destello</h3>
+            <div className="flex flex-wrap items-center gap-3">
+              <img
+                src={`https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/spell/SummonerFlash.png`}
+                alt="Destello"
+                className="h-9 w-9 rounded-[4px] border border-[#2C3437] object-cover"
+              />
+              <span className="text-[13px] text-[#9BA8A8]">
+                {flashKey ? 'Tu tecla de Destello:' : '¿En qué tecla usas Destello?'}
+              </span>
+              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437]" role="group" aria-label="Tecla de Destello">
+                {(['D', 'F'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={flashKey === k}
+                    onClick={() => setFlashKey(k)}
+                    className={`min-h-[34px] min-w-[40px] px-3 text-[13px] font-bold transition ${
+                      flashKey === k
+                        ? 'bg-[#E9EEEC] text-[#101314]'
+                        : 'bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                    }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ROLES.map((r) => {
+                const pair = spellsByRole[r.value] || [4, 14];
+                return (
+                  <div key={r.value} className="flex items-center justify-between gap-2 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 py-2">
+                    <span className="text-[13px] font-medium text-[#E9EEEC]">{r.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={pair[0]}
+                        onChange={(e) => {
+                          const nextFirst = Number(e.target.value);
+                          if (nextFirst === pair[1]) return;
+                          setSpellsByRole({ ...spellsByRole, [r.value]: [nextFirst, pair[1]] });
+                        }}
+                        className="rounded-[3px] border border-[#2C3437] bg-[#181D1F] px-1.5 py-1 text-[13px] text-[#E9EEEC]"
+                      >
+                        {CLASSIC_SPELL_OPTIONS.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={pair[1]}
+                        onChange={(e) => {
+                          const nextSecond = Number(e.target.value);
+                          if (nextSecond === pair[0]) return;
+                          setSpellsByRole({ ...spellsByRole, [r.value]: [pair[0], nextSecond] });
+                        }}
+                        className="rounded-[3px] border border-[#2C3437] bg-[#181D1F] px-1.5 py-1 text-[13px] text-[#E9EEEC]"
+                      >
+                        {CLASSIC_SPELL_OPTIONS.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[13px] text-[#9BA8A8]">
+              Valores iniciales configurables por rol; puedes cambiarlos cuando quieras.
+            </p>
+          </div>
+
+          {/* Preparación automática */}
+          <div className="space-y-2.5 border-t border-[#2C3437] pt-4">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={autoImportOnLock}
+                onChange={(e) => setAutoImportOnLock(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block text-[14px] font-semibold text-[#E9EEEC]">
+                  Preparación automática al fijar campeón
+                </span>
+                <span className="block text-[13px] text-[#9BA8A8]">
+                  Al fijar tu campeón, Prio prepara runas, hechizos y tienda. Nunca elige ni banea por ti.
+                </span>
+              </span>
+            </label>
+            <div className="flex flex-wrap gap-4 pl-6 text-[13px] text-[#E9EEEC]">
+              {([
+                ['runes', 'Runas'],
+                ['spells', 'Hechizos'],
+                ['itemSet', 'Tienda'],
+              ] as const).map(([part, label]) => (
+                <label key={part} className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={importParts[part]}
+                    onChange={() =>
+                      setImportParts({ ...importParts, [part]: !importParts[part] })
+                    }
+                    className="h-4 w-4 accent-[#E9EEEC]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Tienda de LoL (Sets de ítems) */}
+          <div className="space-y-2 border-t border-[#2C3437] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Tienda de LoL (sets de ítems)</h3>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void onRestoreItemSets().then((r) => setItemSetNotice(r.message))}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restaurar mis sets de ítems
+              </button>
+              <button
+                type="button"
+                onClick={() => void onRemovePrioItemSet().then((r) => setItemSetNotice(r.message))}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#F0646A] hover:border-[#F0646A]"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Quitar el set de Prio
+              </button>
+            </div>
+            {itemSetNotice && (
+              <p className="text-[13px] text-[#E9EEEC]">{itemSetNotice}</p>
+            )}
           </div>
         </div>
 

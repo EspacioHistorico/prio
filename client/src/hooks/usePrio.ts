@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   AppMode,
   AppSnapshot,
+  LoadoutPart,
+  LoadoutPreview,
+  PartResult,
   RunePagePayload,
   SimulatorScenario,
   UpdateConfigRequest,
@@ -144,6 +147,51 @@ export function usePrio() {
     }
   }, []);
 
+  const fetchLoadoutPreview = useCallback(async (): Promise<LoadoutPreview | null> => {
+    try {
+      const res = await fetch('/api/loadout/preview');
+      if (!res.ok) return null;
+      const data = (await res.json()) as { ok?: boolean; preview?: LoadoutPreview };
+      return data.preview ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const importLoadout = useCallback(async (parts?: LoadoutPart[]) => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/loadout/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parts ? { parts } : {}),
+      });
+      return (await res.json()) as { ok: boolean; results: PartResult[] };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const restoreItemSets = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/item-sets/restore', { method: 'POST' });
+      return (await res.json()) as { ok: boolean; message: string };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const removePrioItemSet = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/item-sets/prio', { method: 'DELETE' });
+      return (await res.json()) as { ok: boolean; message: string };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   return {
     snapshot,
     wsConnected,
@@ -155,5 +203,9 @@ export function usePrio() {
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,
+    fetchLoadoutPreview,
+    importLoadout,
+    restoreItemSets,
+    removePrioItemSet,
   };
 }

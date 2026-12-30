@@ -2,14 +2,26 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 · Fases S2-F0, S2-F1 y S2-F2 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 · Fases S2-F0, S2-F1, S2-F2 y S2-F3 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
 - **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat`)
 - **Estado de checks:**
   - `npm.cmd run typecheck` → OK (0 errores en servidor y cliente)
-  - `npm.cmd test` → **74/74 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2)
+  - `npm.cmd test` → **85/85 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3)
   - `npm.cmd run build` → OK (`client/dist/` con fuentes `.woff2` locales y `server/dist/` compilados)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json` con `from`/`into`/`baseCost`/`maxStacks`/`consumed`)
+
+## Resumen de fase S2-F3 (Importación en 1 clic: Runas, Hechizos D/F y Sets de ítems seguros)
+- **`server/src/connectors/lcuWrite.ts`:** Puerta única de escritura al LCU con lista blanca estricta (4 operaciones: `POST/DELETE` páginas `Prio - `, `PATCH my-selection` solo con `spell1Id`/`spell2Id`, `PUT item-sets` validado). Verificado con escaneo estático en `s2-f3.test.ts` (0 escrituras directas fuera de `lcuWrite.ts`).
+- **`server/src/engines/spellsEngine.ts`:** Los 9 hechizos `CLASSIC` del parche `16.24.1`, `chooseSpellPair`, `resolveSpells` (pide `D`/`F` si `flashKey === null`, respeta teclas existentes sin Destello, avisa jungla sin Castigo), validación `mapId === 11` y relectura tras `PATCH`.
+- **`server/src/engines/itemSetBuilder.ts` y `server/src/services/itemSetService.ts`:** 8 bloques ordenados dinámicamente según composición enemiga, 100% ítems comprables en mapa 11. Procedimiento seguro en cola: `GET` → validar (abortar con 0 `PUT` si falla) → respaldo en `data/backups/` (conserva el primero + últimos 5) → fusión respetando sets ajenos (incluido `"Prio - mio"` con otro `uid`) → verificación previa → `PUT` → relectura → restauración automática única si falta algún set ajeno.
+- **`server/src/services/loadoutService.ts` y endpoints REST:** `GET /api/loadout/preview`, `POST /api/loadout/import`, `POST /api/item-sets/restore`, `DELETE /api/item-sets/prio`. `LoadoutSessionTracker` (`autoImportOnLock` apagado por defecto, 1 sola vez por `sessionKey+championId`, respeta cambios manuales y re-prepara al intercambiar). En modo Demo **nunca** se escribe en LoL.
+- **Interfaz (`DraftView.tsx`, `SettingsModal.tsx`):** Selector visual rápido de **Destello (`D` / `F`)** estilo Blitz/iTero con icono real en **Draft** y en **Ajustes**, botón principal **"Preparar partida"** con checkboxes (`Runas`, `Hechizos`, `Tienda`) y resultado por parte, más controles **"Restaurar mis sets de ítems"** y **"Quitar el set de Prio"**.
+
+### Puntos [VERIFICAR] pendientes en LoL real (S2-F3)
+- Confirmar en Herramienta de Práctica que `spell1Id = D` y `spell2Id = F` (8.3 #3).
+- Confirmar que el set `"Prio - ..."` aparece en la tienda y verificar el valor `map` (8.3 #4).
+- Comprobar que los 9 sets anteriores siguen intactos (8.3 #5). Antes de probar, hacer copia manual de `Config\ItemSets.json`.
 
 ## Resumen de fase S2-F2 (Calculadora de Back exacta y tono de opción)
 - **`server/src/ddragon.ts` y `liveClient.ts`:** `DDRAGON_SCHEMA_VERSION = 2` con escritura atómica de caché. `initDDragonFromDisk()` conserva `schemaVersion: 1` de cachés antiguas para forzar re-descarga sin inventar descuentos (`isDiscountDataAvailable()`). `normalizeItems` usa siempre el coste total de DataDragon, nunca `price` de `:2999`.
@@ -69,5 +81,5 @@
   1. `ChampionSplash.tsx`: faltaba `absolute inset-0` en el contenedor de imagen (empujaba el texto fuera del hero); corregido y verificado en Perfil, Draft, Plan y Autopsia.
   2. `historyService.ts`: en modo Demo, `getMatchAutopsy` devolvía siempre Ahri; ahora refleja la partida elegida (`Syndra 8/2/9`, `Orianna 3/6/4`, etc.) y `Anterior`/`Siguiente` funcionan.
 
-## Próximo paso sugerido: **Sprint 2 · Fase S2-F3 (Importación en 1 clic: Runas, Hechizos D/F y Tienda)**
-- Implementar `server/src/connectors/lcuWrite.ts` (puerta única de escritura), selector visual rápido de Destello **`D` / `F`** estilo Blitz/iTero en Draft y en Ajustes (preferencia del usuario: **`F`**), y fusión segura de sets de ítems con respaldo automático según la sección 5 de `SPRINT_2_SPEC.md`.
+## Próximo paso sugerido: **Sprint 2 · Fase S2-F4 (App de escritorio con Electron)**
+- Crear `desktop/` (`main.ts`, `serverHost.ts`, `preload.cts`, `electron-builder.yml`), separar `createPrioServer` en `server/src/index.ts`, añadir `desktop:dev` / `desktop:build` y actualizar `start-prio.bat` según la sección 6 de `SPRINT_2_SPEC.md`.

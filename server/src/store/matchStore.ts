@@ -10,6 +10,7 @@ export interface ProfileStoreData {
   accountKey?: string;
   riotApiPuuid?: string;
   riotApiKeyHash?: string;
+  prioItemSetUid?: string;
   profile: PlayerProfile | null;
   matches: MatchSummary[];
 }
@@ -57,6 +58,7 @@ export function loadProfileStore(accountKey: string): ProfileStoreData {
       accountKey: parsed.accountKey || accountKey,
       riotApiPuuid: parsed.riotApiPuuid,
       riotApiKeyHash: parsed.riotApiKeyHash,
+      prioItemSetUid: parsed.prioItemSetUid,
       profile: parsed.profile || null,
       matches: parsed.matches,
     };
@@ -86,6 +88,7 @@ export function saveProfileStoreAtomic(accountKey: string, data: ProfileStoreDat
     accountKey: data.accountKey || accountKey,
     ...(data.riotApiPuuid ? { riotApiPuuid: data.riotApiPuuid } : {}),
     ...(data.riotApiKeyHash ? { riotApiKeyHash: data.riotApiKeyHash } : {}),
+    ...(data.prioItemSetUid ? { prioItemSetUid: data.prioItemSetUid } : {}),
     profile: data.profile,
     matches: data.matches,
   };

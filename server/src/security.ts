@@ -17,6 +17,20 @@ export const ALLOWED_ORIGINS = new Set<string>([
 
 const VALID_REGIONS = new Set<RiotRegion>(['LA1', 'LA2', 'BR1', 'NA1', 'EUW1', 'KR']);
 const VALID_ROLES = new Set<Role>(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
+const VALID_CLASSIC_SPELLS = new Set<number>([1, 3, 4, 6, 7, 11, 12, 14, 21]);
+const SPELL_CHAMP_KEY_RE = /^\d+:(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$/;
+
+function isValidSpellPair(val: unknown): val is [number, number] {
+  return (
+    Array.isArray(val) &&
+    val.length === 2 &&
+    typeof val[0] === 'number' &&
+    typeof val[1] === 'number' &&
+    val[0] !== val[1] &&
+    VALID_CLASSIC_SPELLS.has(val[0]) &&
+    VALID_CLASSIC_SPELLS.has(val[1])
+  );
+}
 
 export function isAllowedHost(host?: string): boolean {
   if (!host) return false;
@@ -73,6 +87,9 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
   const next: UserConfig = {
     ...current,
     championPool: [...current.championPool],
+    importParts: { ...current.importParts },
+    spellsByRole: { ...current.spellsByRole },
+    spellsByChampion: { ...current.spellsByChampion },
   };
 
   if (typeof input.lolInstallPath === 'string' && input.lolInstallPath.trim()) {
@@ -108,6 +125,36 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     next.riotApiKey = '';
   } else if (typeof input.riotApiKey === 'string' && input.riotApiKey.trim().length > 0) {
     next.riotApiKey = input.riotApiKey.trim();
+  }
+
+  if (input.flashKey === 'D' || input.flashKey === 'F' || input.flashKey === null) {
+    next.flashKey = input.flashKey;
+  }
+  if (typeof input.autoImportOnLock === 'boolean') {
+    next.autoImportOnLock = input.autoImportOnLock;
+  }
+  if (input.importParts && typeof input.importParts === 'object') {
+    const parts = input.importParts as Record<string, unknown>;
+    if (typeof parts.runes === 'boolean') next.importParts.runes = parts.runes;
+    if (typeof parts.spells === 'boolean') next.importParts.spells = parts.spells;
+    if (typeof parts.itemSet === 'boolean') next.importParts.itemSet = parts.itemSet;
+  }
+  if (input.spellsByRole && typeof input.spellsByRole === 'object') {
+    for (const [role, pair] of Object.entries(input.spellsByRole as Record<string, unknown>)) {
+      if (VALID_ROLES.has(role as Role) && isValidSpellPair(pair)) {
+        next.spellsByRole[role as Role] = [pair[0], pair[1]];
+      }
+    }
+  }
+  if (input.spellsByChampion && typeof input.spellsByChampion === 'object') {
+    for (const [key, pair] of Object.entries(input.spellsByChampion as Record<string, unknown>)) {
+      if (!SPELL_CHAMP_KEY_RE.test(key)) continue;
+      if (pair === null) {
+        delete next.spellsByChampion[key];
+      } else if (isValidSpellPair(pair)) {
+        next.spellsByChampion[key] = [pair[0], pair[1]];
+      }
+    }
   }
 
   return next;

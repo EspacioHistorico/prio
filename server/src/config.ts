@@ -5,6 +5,14 @@ import type { UserConfig } from '../../shared/types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+export const DEFAULT_SPELLS_BY_ROLE: Record<UserConfig['primaryRole'], [number, number]> = {
+  TOP: [4, 12],
+  JUNGLE: [4, 11],
+  MIDDLE: [4, 14],
+  BOTTOM: [4, 21],
+  UTILITY: [4, 14],
+};
+
 export const DEFAULT_CONFIG: UserConfig = {
   lolInstallPath: 'C:\\Riot Games\\League of Legends',
   riotApiKey: '',
@@ -14,6 +22,11 @@ export const DEFAULT_CONFIG: UserConfig = {
   championPool: ['Ahri', 'Orianna', 'Syndra', 'Lux', 'Viktor'],
   zenMode: true,
   targetElo: 'Esmeralda',
+  flashKey: null,
+  autoImportOnLock: false,
+  importParts: { runes: true, spells: true, itemSet: true },
+  spellsByRole: { ...DEFAULT_SPELLS_BY_ROLE },
+  spellsByChampion: {},
 };
 
 export function findRepoRoot(startDir: string = __dirname): string {
@@ -103,6 +116,22 @@ export function loadConfig(): UserConfig {
           Array.isArray(parsed.championPool) && parsed.championPool.length > 0
             ? parsed.championPool
             : DEFAULT_CONFIG.championPool,
+        flashKey:
+          parsed.flashKey === 'D' || parsed.flashKey === 'F' ? parsed.flashKey : null,
+        autoImportOnLock: Boolean(parsed.autoImportOnLock),
+        importParts: {
+          runes: parsed.importParts?.runes ?? DEFAULT_CONFIG.importParts.runes,
+          spells: parsed.importParts?.spells ?? DEFAULT_CONFIG.importParts.spells,
+          itemSet: parsed.importParts?.itemSet ?? DEFAULT_CONFIG.importParts.itemSet,
+        },
+        spellsByRole: {
+          ...DEFAULT_SPELLS_BY_ROLE,
+          ...(parsed.spellsByRole || {}),
+        },
+        spellsByChampion:
+          parsed.spellsByChampion && typeof parsed.spellsByChampion === 'object'
+            ? { ...parsed.spellsByChampion }
+            : {},
       };
     }
   } catch (err) {
@@ -135,6 +164,21 @@ export function saveConfig(next: UserConfig): UserConfig {
           .filter(Boolean)
       )
     ),
+    flashKey: next.flashKey === 'D' || next.flashKey === 'F' ? next.flashKey : null,
+    autoImportOnLock: Boolean(next.autoImportOnLock),
+    importParts: {
+      runes: next.importParts?.runes ?? DEFAULT_CONFIG.importParts.runes,
+      spells: next.importParts?.spells ?? DEFAULT_CONFIG.importParts.spells,
+      itemSet: next.importParts?.itemSet ?? DEFAULT_CONFIG.importParts.itemSet,
+    },
+    spellsByRole: {
+      ...DEFAULT_SPELLS_BY_ROLE,
+      ...(next.spellsByRole || {}),
+    },
+    spellsByChampion:
+      next.spellsByChampion && typeof next.spellsByChampion === 'object'
+        ? { ...next.spellsByChampion }
+        : {},
   };
   const tmpPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8');

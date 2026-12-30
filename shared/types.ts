@@ -127,6 +127,61 @@ export interface DamageProfile {
   trueDmg: number;
 }
 
+export type FlashKey = 'D' | 'F' | null;
+export type LoadoutPart = 'runes' | 'spells' | 'itemSet';
+
+export interface ImportPartsConfig {
+  runes: boolean;
+  spells: boolean;
+  itemSet: boolean;
+}
+
+export interface PartResult {
+  part: LoadoutPart;
+  status: 'applied' | 'unchanged' | 'skipped' | 'error';
+  code?: ApiErrorCode;
+  message: string;
+}
+
+export interface LoadoutSpellInfo {
+  id: number;
+  name: string;
+  iconUrl: string;
+  key: 'D' | 'F';
+}
+
+export interface LoadoutPreview {
+  championId: number;
+  championName: string;
+  championKey: string;
+  role: Role;
+  locked: boolean;
+  supportedMap: boolean;
+  flashKey: FlashKey;
+  runePage: RunePagePayload;
+  spells: {
+    d: LoadoutSpellInfo;
+    f: LoadoutSpellInfo;
+    pair: [number, number];
+    alternatives: [number, number][];
+    warning?: string;
+  } | null;
+  itemSet: {
+    title: string;
+    blocks: {
+      title: string;
+      items: { itemId: number; name: string; count: number; iconUrl: string }[];
+    }[];
+  };
+}
+
+export interface LoadoutExecutionState {
+  sessionKey: string;
+  championId: number;
+  results: PartResult[];
+  auto: boolean;
+}
+
 export interface UserConfig {
   lolInstallPath: string;
   riotApiKey: string;
@@ -136,6 +191,11 @@ export interface UserConfig {
   championPool: string[];
   zenMode: boolean;
   targetElo: string;
+  flashKey: FlashKey;
+  autoImportOnLock: boolean;
+  importParts: ImportPartsConfig;
+  spellsByRole: Record<Role, [number, number]>;
+  spellsByChampion: Record<string, [number, number]>;
 }
 
 export interface RunePagePayload {
@@ -487,6 +547,11 @@ export type ApiErrorCode =
   | 'INVALID_INPUT'
   | 'NO_SLOT'
   | 'FORBIDDEN'
+  | 'NOT_IN_CHAMP_SELECT'
+  | 'NOT_LOCKED'
+  | 'UNSUPPORTED_MAP'
+  | 'FLASH_KEY_REQUIRED'
+  | 'ITEM_SETS_UNSAFE'
   | 'INTERNAL';
 
 export interface ApiError {
@@ -515,6 +580,7 @@ export interface AppSnapshot {
   autopsy: TimelineAutopsy | null;
   activeMission: MissionCard | null;
   profile: PlayerProfile | null;
+  loadout: LoadoutExecutionState | null;
   historyRevision: number;
   lastUpdated: string;
   lastToast?: { id: number; type: 'success' | 'info' | 'error'; message: string };

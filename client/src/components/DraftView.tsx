@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import type {
   ChampSelectState,
   DraftAnalysisResult,
+  FlashKey,
+  ImportPartsConfig,
+  LoadoutExecutionState,
+  LoadoutPart,
+  LoadoutPreview,
   RunePagePayload,
 } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
@@ -11,7 +16,15 @@ interface DraftViewProps {
   champSelect: ChampSelectState | null;
   draftAnalysis: DraftAnalysisResult | null;
   zenMode: boolean;
+  flashKey: FlashKey;
+  importParts: ImportPartsConfig;
+  patchVersion: string;
+  loadout: LoadoutExecutionState | null;
   onImportRunes: (runePage: RunePagePayload) => void;
+  onPrepareLoadout: (parts: LoadoutPart[]) => void;
+  onFetchLoadoutPreview: () => Promise<LoadoutPreview | null>;
+  onChangeFlashKey: (key: 'D' | 'F') => void;
+  onToggleImportPart: (part: LoadoutPart) => void;
   onSelectVariant?: (championId: number, variantId: string) => void;
   onSyncPool?: () => void;
   lcuConnected?: boolean;
@@ -25,7 +38,15 @@ export function DraftView({
   champSelect,
   draftAnalysis,
   zenMode,
+  flashKey,
+  importParts,
+  patchVersion,
+  loadout,
   onImportRunes,
+  onPrepareLoadout,
+  onFetchLoadoutPreview,
+  onChangeFlashKey,
+  onToggleImportPart,
   onSelectVariant,
   onSyncPool,
   lcuConnected,
@@ -35,6 +56,7 @@ export function DraftView({
   busy,
 }: DraftViewProps) {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const [preview, setPreview] = useState<LoadoutPreview | null>(null);
 
   useEffect(() => {
     const endsAt = champSelect?.timerEndsAt;
@@ -50,6 +72,27 @@ export function DraftView({
     const id = setInterval(update, 500);
     return () => clearInterval(id);
   }, [champSelect?.timerEndsAt, champSelect?.timerRemainingSec]);
+
+  useEffect(() => {
+    if (!champSelect || !draftAnalysis?.lockedPick) {
+      setPreview(null);
+      return;
+    }
+    let cancelled = false;
+    void onFetchLoadoutPreview().then((p) => {
+      if (!cancelled) setPreview(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    champSelect?.sessionKey,
+    draftAnalysis?.lockedPick?.champId,
+    draftAnalysis?.lockedPick?.variantId,
+    flashKey,
+    champSelect?.enemies.length,
+    onFetchLoadoutPreview,
+  ]);
 
   if (
     !champSelect ||
@@ -183,15 +226,122 @@ export function DraftView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onImportRunes(topPick.runePage)}
-            disabled={busy}
-            className="min-h-[40px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
-          >
-            Importar runas
-          </button>
+          {isLockedSlab ? (
+            <button
+              type="button"
+              onClick={() =>
+                onPrepareLoadout(
+                  (['runes', 'spells', 'itemSet'] as LoadoutPart[]).filter(
+                    (p) => importParts[p]
+                  )
+                )
+              }
+              disabled={busy || (!importParts.runes && !importParts.spells && !importParts.itemSet)}
+              className="min-h-[42px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+            >
+              {busy ? 'Preparando...' : 'Preparar partida'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onImportRunes(topPick.runePage)}
+              disabled={busy}
+              className="min-h-[40px] shrink-0 rounded-[4px] bg-[#101314] px-5 text-[14px] font-semibold text-[#E9EEEC] transition hover:bg-[#2C3437] disabled:opacity-50"
+            >
+              Importar runas
+            </button>
+          )}
         </div>
+
+        {/* Selector visual de Destello (D / F) y vista previa de preparación */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#101314]/15 pt-3.5 text-[13px] text-[#101314]">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <img
+                src={`https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/spell/SummonerFlash.png`}
+                alt="Destello"
+                className="h-8 w-8 rounded-[4px] border border-[#101314]/20 object-cover"
+              />
+              <span className="font-semibold">
+                {flashKey ? 'Destello:' : '¿En qué tecla usas Destello?'}
+              </span>
+              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#101314]/30" role="group" aria-label="Tecla de Destello">
+                {(['D', 'F'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={flashKey === k}
+                    onClick={() => onChangeFlashKey(k)}
+                    className={`min-h-[30px] min-w-[34px] px-2.5 text-[13px] font-bold transition ${
+                      flashKey === k
+                        ? 'bg-[#101314] text-[#E9EEEC]'
+                        : 'bg-transparent text-[#101314] hover:bg-[#101314]/10'
+                    }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {isLockedSlab && preview?.spells && (
+              <div className="flex items-center gap-2 border-l border-[#101314]/20 pl-3">
+                <div className="flex items-center gap-1" title={preview.spells.d.name}>
+                  <img src={preview.spells.d.iconUrl} alt={preview.spells.d.name} className="h-7 w-7 rounded-[3px] object-cover" />
+                  <span className="font-bold">D</span>
+                </div>
+                <div className="flex items-center gap-1" title={preview.spells.f.name}>
+                  <img src={preview.spells.f.iconUrl} alt={preview.spells.f.name} className="h-7 w-7 rounded-[3px] object-cover" />
+                  <span className="font-bold">F</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {isLockedSlab && (
+            <div className="flex flex-wrap items-center gap-3">
+              {([
+                ['runes', 'Runas'],
+                ['spells', 'Hechizos'],
+                ['itemSet', 'Tienda'],
+              ] as const).map(([part, label]) => (
+                <label key={part} className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={importParts[part]}
+                    onChange={() => onToggleImportPart(part)}
+                    className="h-4 w-4 accent-[#101314]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {isLockedSlab && loadout && loadout.championId === topPick.champId && loadout.results.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium">
+            {loadout.results.map((r) => (
+              <li
+                key={r.part}
+                className={
+                  r.status === 'error'
+                    ? 'text-[#B4232A]'
+                    : r.status === 'applied'
+                      ? 'text-[#156C4A]'
+                      : 'text-[#4A5658]'
+                }
+              >
+                {r.part === 'runes' ? 'Runas' : r.part === 'spells' ? 'Hechizos' : 'Tienda'}:{' '}
+                {r.status === 'applied'
+                  ? 'Listo'
+                  : r.status === 'unchanged'
+                    ? 'Sin cambios'
+                    : r.message}
+              </li>
+            ))}
+          </ul>
+        )}
       </PrioritySlab>
 
       {/* Otras 2 alternativas con el mismo nivel de detalle */}

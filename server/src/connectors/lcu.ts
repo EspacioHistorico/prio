@@ -27,6 +27,7 @@ import {
   type RiotTimelineFrame,
 } from '../engines/timelineEngine.js';
 import { canonicalGameId } from '../store/matchStore.js';
+import { lcuWrite } from './lcuWrite.js';
 
 export interface LcuCredentials {
   port: number;
@@ -791,6 +792,28 @@ export interface ImportRunePageDeps {
   ) => Promise<T>;
 }
 
+export async function fetchGameflowMapId(
+  lolInstallPath: string,
+  deps?: { creds?: LcuCredentials | null; requestFn?: typeof lcuRequest }
+): Promise<number | null> {
+  const creds = deps && 'creds' in deps ? deps.creds : readLockfile(lolInstallPath);
+  if (!creds) return null;
+  const req = deps?.requestFn ?? lcuRequest;
+  try {
+    const session = await req<{
+      gameData?: { queue?: { mapId?: number } };
+      map?: { id?: number };
+    }>(creds, 'GET', '/lol-gameflow/v1/session');
+    const fromMap = session?.map?.id;
+    if (typeof fromMap === 'number' && fromMap > 0) return fromMap;
+    const fromQueue = session?.gameData?.queue?.mapId;
+    if (typeof fromQueue === 'number' && fromQueue > 0) return fromQueue;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function isNoSlotLcuError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
   return (
@@ -857,7 +880,11 @@ export async function importRunePageToLcu(
     }
 
     try {
-      await req(creds, 'DELETE', `/lol-perks/v1/pages/${existingPrio.id}`);
+      await lcuWrite(creds, 'DELETE', `/lol-perks/v1/pages/${existingPrio.id}`, undefined, {
+        requestFn: req,
+        verifiedPrioPageId: existingPrio.id,
+        verifiedPrioPageName: existingPrio.name,
+      });
     } catch (err) {
       return {
         ok: false,
@@ -868,19 +895,25 @@ export async function importRunePageToLcu(
   }
 
   try {
-    await req(creds, 'POST', '/lol-perks/v1/pages', {
-      name: runePage.name,
-      primaryStyleId: runePage.primaryStyleId,
-      subStyleId: runePage.subStyleId,
-      selectedPerkIds: runePage.selectedPerkIds,
-      current: true,
-    });
+    await lcuWrite(
+      creds,
+      'POST',
+      '/lol-perks/v1/pages',
+      {
+        name: runePage.name,
+        primaryStyleId: runePage.primaryStyleId,
+        subStyleId: runePage.subStyleId,
+        selectedPerkIds: runePage.selectedPerkIds,
+        current: true,
+      },
+      { requestFn: req }
+    );
 
     return { ok: true, message: `Página "${runePage.name}" importada al cliente de LoL.` };
   } catch (err) {
     if (backup) {
       try {
-        await req(creds, 'POST', '/lol-perks/v1/pages', backup);
+        await lcuWrite(creds, 'POST', '/lol-perks/v1/pages', backup, { requestFn: req });
       } catch {
         // Reportar error original
       }

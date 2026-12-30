@@ -32,6 +32,10 @@ export default function App() {
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,
+    fetchLoadoutPreview,
+    importLoadout,
+    restoreItemSets,
+    removePrioItemSet,
   } = usePrio();
 
   const matchData = useMatches(snapshot?.mode, snapshot?.historyRevision);
@@ -199,7 +203,22 @@ export default function App() {
             champSelect={snapshot.champSelect}
             draftAnalysis={snapshot.draftAnalysis}
             zenMode={snapshot.config.zenMode}
+            flashKey={snapshot.config.flashKey}
+            importParts={snapshot.config.importParts}
+            patchVersion={snapshot.connection.patchVersion}
+            loadout={snapshot.loadout}
             onImportRunes={(rp) => void handleImportRunes(rp)}
+            onPrepareLoadout={(parts) => void importLoadout(parts)}
+            onFetchLoadoutPreview={fetchLoadoutPreview}
+            onChangeFlashKey={(key) => void updateConfig({ flashKey: key })}
+            onToggleImportPart={(part) =>
+              void updateConfig({
+                importParts: {
+                  ...snapshot.config.importParts,
+                  [part]: !snapshot.config.importParts[part],
+                },
+              })
+            }
             onSelectVariant={(cid, vid) => void setDraftVariant(cid, vid)}
             onSyncPool={() => void syncPoolFromLcu()}
             lcuConnected={snapshot.connection.lcuConnected}
@@ -256,7 +275,10 @@ export default function App() {
       {settingsOpen && (
         <SettingsModal
           config={snapshot.config}
+          patchVersion={snapshot.connection.patchVersion}
           onSave={updateConfig}
+          onRestoreItemSets={restoreItemSets}
+          onRemovePrioItemSet={removePrioItemSet}
           onClose={() => setSettingsOpen(false)}
         />
       )}

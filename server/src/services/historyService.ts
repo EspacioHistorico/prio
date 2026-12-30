@@ -72,6 +72,7 @@ export class HistoryService {
   private currentAccountKey: string | null = null;
   private currentRiotApiPuuid: string | null = null;
   private currentRiotApiKeyHash: string | null = null;
+  private currentPrioItemSetUid: string | null = null;
   private currentProfile: PlayerProfile | null = null;
   private currentMatches: MatchSummary[] = [];
   private historyRevision = 1;
@@ -99,6 +100,7 @@ export class HistoryService {
       this.currentAccountKey = latest.data.accountKey ?? null;
       this.currentRiotApiPuuid = latest.data.riotApiPuuid ?? null;
       this.currentRiotApiKeyHash = latest.data.riotApiKeyHash ?? null;
+      this.currentPrioItemSetUid = latest.data.prioItemSetUid ?? null;
       this.currentProfile = latest.data.profile;
       this.currentMatches = latest.data.matches;
       this.historyRevision += 1;
@@ -144,6 +146,7 @@ export class HistoryService {
       const stored = loadProfileStore(info.puuid);
       this.currentRiotApiPuuid = stored.riotApiPuuid ?? null;
       this.currentRiotApiKeyHash = stored.riotApiKeyHash ?? null;
+      this.currentPrioItemSetUid = stored.prioItemSetUid ?? null;
       this.currentMatches = stored.matches;
       this.currentProfile = stored.profile;
       this.historyRevision += 1;
@@ -172,6 +175,13 @@ export class HistoryService {
     return switched;
   }
 
+  public getOrCreatePrioItemSetUid(): string {
+    if (this.currentPrioItemSetUid) return this.currentPrioItemSetUid;
+    this.currentPrioItemSetUid = crypto.randomUUID();
+    this.persist();
+    return this.currentPrioItemSetUid;
+  }
+
   private persist(): void {
     if (!this.currentAccountKey) return;
     saveProfileStoreAtomic(this.currentAccountKey, {
@@ -180,6 +190,7 @@ export class HistoryService {
       accountKey: this.currentAccountKey,
       riotApiPuuid: this.currentRiotApiPuuid ?? undefined,
       riotApiKeyHash: this.currentRiotApiKeyHash ?? undefined,
+      prioItemSetUid: this.currentPrioItemSetUid ?? undefined,
       profile: this.currentProfile,
       matches: this.currentMatches,
     });
