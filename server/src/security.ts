@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import type { Request, Response, NextFunction } from 'express';
+import { validateOverlayHotkey } from '../../shared/overlayPolicy.js';
 import type {
   ApiError,
   PublicUserConfig,
@@ -90,6 +91,10 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     importParts: { ...current.importParts },
     spellsByRole: { ...current.spellsByRole },
     spellsByChampion: { ...current.spellsByChampion },
+    overlay: {
+      ...current.overlay,
+      positions: { ...(current.overlay?.positions || {}) },
+    },
   };
 
   if (typeof input.lolInstallPath === 'string' && input.lolInstallPath.trim()) {
@@ -153,6 +158,34 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
         delete next.spellsByChampion[key];
       } else if (isValidSpellPair(pair)) {
         next.spellsByChampion[key] = [pair[0], pair[1]];
+      }
+    }
+  }
+
+  if (input.overlay && typeof input.overlay === 'object') {
+    const ov = input.overlay as Record<string, unknown>;
+    if (typeof ov.enabled === 'boolean') next.overlay.enabled = ov.enabled;
+    if (typeof ov.liveBack === 'boolean') next.overlay.liveBack = ov.liveBack;
+    if (typeof ov.hotkey === 'string') {
+      const checked = validateOverlayHotkey(ov.hotkey);
+      if (checked.ok) next.overlay.hotkey = checked.normalized;
+    }
+    if (typeof ov.opacity === 'number' && Number.isFinite(ov.opacity)) {
+      next.overlay.opacity = Math.max(0.6, Math.min(1, ov.opacity));
+    }
+    if (ov.positions && typeof ov.positions === 'object') {
+      for (const [displayId, pos] of Object.entries(ov.positions as Record<string, unknown>)) {
+        if (!/^[a-zA-Z0-9_-]{1,40}$/.test(displayId)) continue;
+        if (!pos || typeof pos !== 'object') continue;
+        const p = pos as Record<string, unknown>;
+        if (
+          typeof p.x === 'number' &&
+          Number.isFinite(p.x) &&
+          typeof p.y === 'number' &&
+          Number.isFinite(p.y)
+        ) {
+          next.overlay.positions[displayId] = { x: Math.round(p.x), y: Math.round(p.y) };
+        }
       }
     }
   }

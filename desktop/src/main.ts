@@ -13,6 +13,7 @@ import {
 } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { OverlayController } from './overlay.js';
 import { PRIO_URL, PRIO_VERSION, ServerHost } from './serverHost.js';
 import {
   ensureOnScreen,
@@ -29,6 +30,7 @@ if (!hasSingleInstance) {
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let serverHost: ServerHost | null = null;
+let overlayController: OverlayController | null = null;
 let isQuitting = false;
 let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
 
@@ -148,6 +150,33 @@ function registerIpcHandlers(): void {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     return importPreviousDataInteractive();
   });
+
+  ipcMain.handle('prio:overlay-status', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return overlayController?.getStatus() ?? {
+      visible: false,
+      positioning: false,
+      hotkey: 'Alt+P',
+      hotkeyError: null,
+      phase: 'Disconnected',
+    };
+  });
+
+  ipcMain.handle('prio:overlay-toggle', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    overlayController?.toggleManual();
+    return overlayController?.getStatus();
+  });
+
+  ipcMain.handle('prio:overlay-position-start', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return overlayController?.startPositioning() ?? { ok: false, message: 'Overlay no disponible.' };
+  });
+
+  ipcMain.handle('prio:overlay-position-stop', async (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return overlayController?.stopPositioning() ?? { ok: true, message: 'Listo.' };
+  });
 }
 
 function showMainWindow(): void {
@@ -168,11 +197,7 @@ function updateTrayMenu(): void {
     {
       label: 'Mostrar overlay',
       click: () => {
-        dialog.showMessageBox({
-          type: 'info',
-          title: 'Prio — Overlay',
-          message: 'El Mini-Overlay se incorpora en la fase S2-F5.',
-        });
+        overlayController?.toggleManual();
       },
     },
     { type: 'separator' },
@@ -291,6 +316,8 @@ app.on('second-instance', () => {
 });
 
 app.on('before-quit', (event) => {
+  overlayController?.stop();
+  overlayController = null;
   if (!serverHost || isQuitting) {
     if (serverHost) {
       void serverHost.stop();
@@ -365,6 +392,9 @@ void app.whenReady().then(async () => {
     app.quit();
     return;
   }
+
+  overlayController = new OverlayController(path.join(__dirname, 'preload.cjs'));
+  overlayController.start();
 
   createTray();
   createMainWindow();

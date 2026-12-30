@@ -2,17 +2,34 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 · Fases S2-F0 a S2-F4 implementadas (pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 COMPLETO (S2-F0 a S2-F5 implementadas · pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
-- **Instalador Windows:** `desktop\release\Prio Setup 0.1.0.exe` (**116.39 MB**, NSIS x64 por usuario, sin firma de código en pruebas)
+- **Instalador Windows final (Sprint 2):** `desktop\release\Prio Setup 0.1.0.exe` (**116.40 MB**, NSIS x64 por usuario, sin firma de código en pruebas)
 - **App portable:** `desktop\release\win-unpacked\Prio.exe`
-- **Servidor local:** `http://127.0.0.1:4747` (iniciable con doble clic en `start-prio.bat` o `Prio.exe`)
+- **Documento para Riot Games:** `docs\RIOT_COMPLIANCE.md`
 - **Estado de checks:**
   - `npm.cmd run typecheck` + `npm.cmd run desktop:typecheck` → OK (0 errores en servidor, cliente y escritorio)
-  - `npm.cmd test` → **88/88 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3 + 3 S2-F4)
+  - `npm.cmd test` → **92/92 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3 + 3 S2-F4 + 4 S2-F5)
   - `npm.cmd run build` → OK (`client/dist/` + `server/dist/`)
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
+
+## Resumen de fase S2-F5 (Mini-Overlay sobre LoL y `docs/RIOT_COMPLIANCE.md`)
+- **`shared/overlayPolicy.ts`:** `OVERLAY_LIVE_ALLOWED = true` (interruptor único para retirar Nivel 2 en la versión pública), `validateOverlayHotkey` (exige modificador y rechaza `Alt+Q/W/E/R/D/F/V` y `Alt+1..7`), y `computeOverlayVisibility` (visible en carga hasta `1:30`, oculto después, `manualOverride` hasta fin de partida).
+- **`server/src/connectors/gameCfg.ts`:** Lectura estricta (solo lectura) de `Config/game.cfg` → avisa si `WindowMode !== 2` (*Sin bordes*).
+- **`server/src/engines/overlayBuilder.ts` y `server/src/index.ts`:** Endpoint `GET /api/overlay/state` y feed dedicado `/ws?view=overlay` que envía **únicamente** `OverlaySnapshot` (Nivel 1: plan previo + 3 ítems núcleo + 1 situacional + título de misión; Nivel 2 apagado por defecto: solo oro propio + hasta 2 opciones con `payNow`; **cero** amenazas, KDA enemigo, ítems enemigos, temporizadores, winrates ni ganks).
+- **`desktop/src/overlay.ts` y `main.ts`:** Ventana `320×148` transparente, `setIgnoreMouseEvents(true)`, `focusable: false`, `showInactive()`, `alwaysOnTop('screen-saver')`. Se crea solo en partida y se destruye al salir. Atajo global configurable (`Alt+P` por defecto; registra solo en partida y avisa si hay conflicto). Modo **"Colocar overlay"** bloqueado durante `InProgress`, posición guardada por monitor.
+- **`client/src/components/OverlayView.tsx` y `SettingsModal.tsx`:** Una sola Losa `#E9EEEC` ≤ 56 px, telemetría `#101314/82%`, radio `0`, `>= 13px`, límite de actualización de `2 s`. Controles completos en Ajustes (activar, Nivel 2 con aviso Riot, atajo, opacidad 60–100%, colocar overlay, aviso de *Sin bordes*).
+- **`docs/RIOT_COMPLIANCE.md`:** Lista completa de endpoints leídos/escritos, garantías de `lcuWrite.ts` y las 3 preguntas para enviar en el Developer Portal de Riot.
+
+### Checklist de prueba real en LoL (pendiente de ejecución por el usuario, sección 8.3)
+1. Instalar o abrir `Prio.exe` → en Ajustes elegir Destello (`F` o `D`).
+2. En LoL: Ajustes → Video → Modo de ventana → **Sin bordes**.
+3. Hacer copia manual de `Config\ItemSets.json` antes de probar la tienda.
+4. En **Herramienta de Práctica**, fijar campeón, pulsar **Preparar partida** y comprobar runas, hechizos y set `"Prio - ..."`.
+5. Comprar un componente y comprobar que `payNow` coincide con la tienda.
+6. Activar el Mini-Overlay, pulsar **`Alt+P`** varias veces y confirmar que alterna **sin abrir la tienda** (`P`). Si abre la tienda, cambiar el atajo a **`Alt+Z`**.
+7. Adjuntar captura real del overlay como `docs/overlay-preview.png` y enviar `docs/RIOT_COMPLIANCE.md` a Riot.
 
 ## Resumen de fase S2-F4 (App de escritorio con Electron)
 - **`server/src/index.ts` y `start.ts`:** Refactorizado a `createPrioServer(options)` (`start()`/`stop()` limpio, sin abrir el puerto al importar). `/api/health` añade `version: "0.1.0"`. `config.ts` compatible con bundle CJS (`esbuild`).
@@ -100,5 +117,7 @@
   1. `ChampionSplash.tsx`: faltaba `absolute inset-0` en el contenedor de imagen (empujaba el texto fuera del hero); corregido y verificado en Perfil, Draft, Plan y Autopsia.
   2. `historyService.ts`: en modo Demo, `getMatchAutopsy` devolvía siempre Ahri; ahora refleja la partida elegida (`Syndra 8/2/9`, `Orianna 3/6/4`, etc.) y `Anterior`/`Siguiente` funcionan.
 
-## Próximo paso sugerido: **Sprint 2 · Fase S2-F5 (Mini-Overlay sobre LoL y `docs/RIOT_COMPLIANCE.md`)**
-- Implementar `desktop/src/overlay.ts`, `OverlayView`, atajo global configurable (`Alt+P` / alternativa `Alt+Z` si abre la tienda), detección de modo `Sin bordes` y `docs/RIOT_COMPLIANCE.md` según la sección 7 y 2.3 de `SPRINT_2_SPEC.md`.
+## Próximo paso sugerido: **Prueba real en LoL y preparación de lanzamiento público**
+- Completar la checklist de la sección 8.3 en Herramienta de Práctica y 1 partida normal.
+- Enviar `docs/RIOT_COMPLIANCE.md` al Riot Developer Portal para aprobación y Production API Key.
+- Luego Sprint 3 (backend ligero en la nube, firma de código Windows, auto-actualizador y página de descarga).

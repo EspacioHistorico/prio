@@ -276,6 +276,8 @@ export default function App() {
         <SettingsModal
           config={snapshot.config}
           patchVersion={snapshot.connection.patchVersion}
+          overlayHint={snapshot.overlayHint}
+          clientPhase={snapshot.phase}
           onSave={updateConfig}
           onRestoreItemSets={restoreItemSets}
           onRemovePrioItemSet={removePrioItemSet}

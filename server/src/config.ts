@@ -16,6 +16,14 @@ export const DEFAULT_SPELLS_BY_ROLE: Record<UserConfig['primaryRole'], [number, 
   UTILITY: [4, 14],
 };
 
+export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
+  enabled: false,
+  liveBack: false,
+  hotkey: 'Alt+P',
+  opacity: 0.92,
+  positions: {},
+};
+
 export const DEFAULT_CONFIG: UserConfig = {
   lolInstallPath: 'C:\\Riot Games\\League of Legends',
   riotApiKey: '',
@@ -30,6 +38,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   importParts: { runes: true, spells: true, itemSet: true },
   spellsByRole: { ...DEFAULT_SPELLS_BY_ROLE },
   spellsByChampion: {},
+  overlay: { ...DEFAULT_OVERLAY_CONFIG, positions: {} },
 };
 
 export function findRepoRoot(startDir: string = moduleDir): string {
@@ -135,6 +144,22 @@ export function loadConfig(): UserConfig {
           parsed.spellsByChampion && typeof parsed.spellsByChampion === 'object'
             ? { ...parsed.spellsByChampion }
             : {},
+        overlay: {
+          enabled: Boolean(parsed.overlay?.enabled),
+          liveBack: Boolean(parsed.overlay?.liveBack),
+          hotkey:
+            typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
+              ? parsed.overlay.hotkey.trim()
+              : DEFAULT_OVERLAY_CONFIG.hotkey,
+          opacity:
+            typeof parsed.overlay?.opacity === 'number' && Number.isFinite(parsed.overlay.opacity)
+              ? Math.max(0.6, Math.min(1, parsed.overlay.opacity))
+              : DEFAULT_OVERLAY_CONFIG.opacity,
+          positions:
+            parsed.overlay?.positions && typeof parsed.overlay.positions === 'object'
+              ? { ...parsed.overlay.positions }
+              : {},
+        },
       };
     }
   } catch (err) {
@@ -182,6 +207,22 @@ export function saveConfig(next: UserConfig): UserConfig {
       next.spellsByChampion && typeof next.spellsByChampion === 'object'
         ? { ...next.spellsByChampion }
         : {},
+    overlay: {
+      enabled: Boolean(next.overlay?.enabled),
+      liveBack: Boolean(next.overlay?.liveBack),
+      hotkey:
+        typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()
+          ? next.overlay.hotkey.trim()
+          : DEFAULT_OVERLAY_CONFIG.hotkey,
+      opacity:
+        typeof next.overlay?.opacity === 'number' && Number.isFinite(next.overlay.opacity)
+          ? Math.max(0.6, Math.min(1, next.overlay.opacity))
+          : DEFAULT_OVERLAY_CONFIG.opacity,
+      positions:
+        next.overlay?.positions && typeof next.overlay.positions === 'object'
+          ? { ...next.overlay.positions }
+          : {},
+    },
   };
   const tmpPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8');

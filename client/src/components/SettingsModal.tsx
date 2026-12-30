@@ -1,13 +1,17 @@
 import { Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
+  ClientPhase,
   FlashKey,
   ImportPartsConfig,
+  OverlayConfig,
+  OverlayHint,
   PublicUserConfig,
   RiotRegion,
   Role,
   UpdateConfigRequest,
 } from '../../../shared/types';
+import { validateOverlayHotkey } from '../../../shared/overlayPolicy';
 
 declare global {
   interface Window {
@@ -16,6 +20,16 @@ declare global {
       getAutoLaunch: () => Promise<boolean>;
       setAutoLaunch: (enabled: boolean) => Promise<boolean>;
       importPreviousData: () => Promise<{ ok: boolean; message: string }>;
+      getOverlayStatus: () => Promise<{
+        visible: boolean;
+        positioning: boolean;
+        hotkey: string;
+        hotkeyError: string | null;
+        phase: ClientPhase;
+      }>;
+      toggleOverlay: () => Promise<unknown>;
+      startOverlayPositioning: () => Promise<{ ok: boolean; message: string }>;
+      stopOverlayPositioning: () => Promise<{ ok: boolean; message: string }>;
     };
   }
 }
@@ -23,6 +37,8 @@ declare global {
 interface SettingsModalProps {
   config: PublicUserConfig;
   patchVersion: string;
+  overlayHint?: OverlayHint;
+  clientPhase: ClientPhase;
   onSave: (partial: UpdateConfigRequest) => Promise<void>;
   onRestoreItemSets: () => Promise<{ ok: boolean; message: string }>;
   onRemovePrioItemSet: () => Promise<{ ok: boolean; message: string }>;
@@ -54,6 +70,8 @@ const CLASSIC_SPELL_OPTIONS = [
 export function SettingsModal({
   config,
   patchVersion,
+  overlayHint,
+  clientPhase,
   onSave,
   onRestoreItemSets,
   onRemovePrioItemSet,
@@ -76,12 +94,23 @@ export function SettingsModal({
   const [itemSetNotice, setItemSetNotice] = useState<string | null>(null);
   const [autoLaunch, setAutoLaunch] = useState<boolean>(false);
   const [desktopNotice, setDesktopNotice] = useState<string | null>(null);
+  const [overlayCfg, setOverlayCfg] = useState<OverlayConfig>(
+    config.overlay ?? { enabled: false, liveBack: false, hotkey: 'Alt+P', opacity: 0.92, positions: {} }
+  );
+  const [hotkeyInput, setHotkeyInput] = useState(config.overlay?.hotkey || 'Alt+P');
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [newChamp, setNewChamp] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!window.prioDesktop) return;
     void window.prioDesktop.getAutoLaunch().then(setAutoLaunch).catch(() => {});
+    void window.prioDesktop
+      .getOverlayStatus()
+      .then((st) => {
+        if (st.hotkeyError) setHotkeyError(st.hotkeyError);
+      })
+      .catch(() => {});
   }, []);
 
   const addChamp = () => {
@@ -98,6 +127,13 @@ export function SettingsModal({
   const handleSave = async () => {
     setSaving(true);
     try {
+      const checkedHotkey = validateOverlayHotkey(hotkeyInput);
+      if (!checkedHotkey.ok) {
+        setHotkeyError(checkedHotkey.reason);
+        setSaving(false);
+        return;
+      }
+
       const payload: UpdateConfigRequest = {
         lolInstallPath,
         region,
@@ -109,6 +145,10 @@ export function SettingsModal({
         autoImportOnLock,
         importParts,
         spellsByRole,
+        overlay: {
+          ...overlayCfg,
+          hotkey: checkedHotkey.normalized,
+        },
       };
       if (clearKey) payload.clearRiotApiKey = true;
       else if (riotApiKey.trim()) payload.riotApiKey = riotApiKey.trim();
@@ -422,6 +462,95 @@ export function SettingsModal({
             </div>
             {itemSetNotice && (
               <p className="text-[13px] text-[#E9EEEC]">{itemSetNotice}</p>
+            )}
+          </div>
+
+          {/* Mini-Overlay sobre LoL */}
+          <div className="space-y-3 border-t border-[#2C3437] pt-4">
+            <h3 className="text-[15px] font-semibold text-[#E9EEEC]">Mini-Overlay sobre LoL</h3>
+            {overlayHint?.needsBorderless && (
+              <p className="border-l-2 border-[#E9B949] pl-3 text-[13px] text-[#E9EEEC]">
+                Para ver el overlay, en LoL ve a Ajustes → Video → Modo de ventana → Sin bordes.
+              </p>
+            )}
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={overlayCfg.enabled}
+                onChange={(e) => setOverlayCfg({ ...overlayCfg, enabled: e.target.checked })}
+                className="h-4 w-4 accent-[#E9EEEC]"
+              />
+              Activar Mini-Overlay (se oculta solo al minuto 1:30)
+            </label>
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={overlayCfg.liveBack}
+                onChange={(e) => setOverlayCfg({ ...overlayCfg, liveBack: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block font-medium">Nivel 2: Mi próximo back</span>
+                <span className="block text-[#9BA8A8]">
+                  Usa datos de tu partida en vivo. Está pendiente de confirmar con Riot.
+                </span>
+              </span>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[13px] text-[#9BA8A8]">Atajo global</span>
+                <input
+                  value={hotkeyInput}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setHotkeyInput(next);
+                    const v = validateOverlayHotkey(next);
+                    setHotkeyError(v.ok ? null : v.reason);
+                  }}
+                  placeholder="Alt+P"
+                  className="min-h-[36px] w-full rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] text-[#E9EEEC]"
+                />
+                {hotkeyError && (
+                  <p className="mt-1 text-[13px] text-[#F0646A]">{hotkeyError}</p>
+                )}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[13px] text-[#9BA8A8]">
+                  Opacidad ({Math.round(overlayCfg.opacity * 100)}%)
+                </span>
+                <input
+                  type="range"
+                  min={0.6}
+                  max={1}
+                  step={0.02}
+                  value={overlayCfg.opacity}
+                  onChange={(e) =>
+                    setOverlayCfg({ ...overlayCfg, opacity: Number(e.target.value) })
+                  }
+                  className="mt-2 w-full accent-[#E9EEEC]"
+                />
+              </label>
+            </div>
+            {typeof window !== 'undefined' && window.prioDesktop && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={clientPhase === 'InProgress'}
+                  onClick={() =>
+                    void window.prioDesktop
+                      ?.startOverlayPositioning()
+                      .then((r) => setDesktopNotice(r.message))
+                  }
+                  className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8] disabled:opacity-50"
+                >
+                  Colocar overlay
+                </button>
+                {clientPhase === 'InProgress' && (
+                  <span className="text-[13px] text-[#9BA8A8]">
+                    Bloqueado durante la partida.
+                  </span>
+                )}
+              </div>
             )}
           </div>
 

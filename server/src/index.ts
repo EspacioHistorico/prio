@@ -20,6 +20,7 @@ import type {
   UserConfig,
 } from '../../shared/types.js';
 import { loadConfig, saveConfig } from './config.js';
+import { readLolWindowMode } from './connectors/gameCfg.js';
 import {
   fetchGameflowMapId,
   importRunePageToLcu,
@@ -37,6 +38,7 @@ import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
+import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -208,6 +210,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         activeMission,
         profile: historyService.getProfile('simulator', config),
         loadout: null,
+        overlayHint: readLolWindowMode(config.lolInstallPath),
         historyRevision: historyService.getRevision(),
         lastUpdated: new Date().toISOString(),
         lastToast,
@@ -261,6 +264,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       activeMission,
       profile: historyService.getProfile('live', config),
       loadout: lastLoadoutState,
+      overlayHint: readLolWindowMode(config.lolInstallPath),
       historyRevision: historyService.getRevision(),
       lastUpdated: new Date().toISOString(),
       lastToast,
@@ -282,15 +286,18 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
+  const overlayClients = new WeakSet<WebSocket>();
 
   server.on('upgrade', (req, socket, head) => {
-    const pathname = (req.url || '').split('?')[0];
-    if (pathname !== '/ws' || !isAllowedWsUpgrade(req)) {
+    const parsedUrl = new URL(req.url || '/', `http://${targetHost}:${targetPort}`);
+    if (parsedUrl.pathname !== '/ws' || !isAllowedWsUpgrade(req)) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       socket.destroy();
       return;
     }
+    const isOverlay = parsedUrl.searchParams.get('view') === 'overlay';
     wss.handleUpgrade(req, socket, head, (ws) => {
+      if (isOverlay) overlayClients.add(ws);
       wss.emit('connection', ws, req);
     });
   });
@@ -303,16 +310,18 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     if (!force && digest === lastBroadcastDigest) return;
     lastBroadcastDigest = digest;
 
-    const payload = JSON.stringify(snap);
+    const fullPayload = JSON.stringify(snap);
+    const overlayPayload = JSON.stringify(buildOverlaySnapshot(snap));
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(payload);
+        client.send(overlayClients.has(client) ? overlayPayload : fullPayload);
       }
     }
   }
 
   wss.on('connection', (ws) => {
-    ws.send(JSON.stringify(buildSnapshot()));
+    const snap = buildSnapshot();
+    ws.send(JSON.stringify(overlayClients.has(ws) ? buildOverlaySnapshot(snap) : snap));
   });
 
   const broadcastCoalescer = createBroadcastCoalescer(broadcast, 50);
@@ -334,6 +343,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/state', (_req, res) => {
     res.json(buildSnapshot());
+  });
+
+  app.get('/api/overlay/state', (_req, res) => {
+    res.json(buildOverlaySnapshot(buildSnapshot()));
   });
 
   app.get('/api/profile', (_req, res) => {

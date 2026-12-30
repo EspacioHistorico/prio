@@ -182,6 +182,54 @@ export interface LoadoutExecutionState {
   auto: boolean;
 }
 
+export interface OverlayConfig {
+  enabled: boolean;
+  liveBack: boolean;
+  hotkey: string;
+  opacity: number; // 0.6..1
+  positions: Record<string, { x: number; y: number }>;
+}
+
+export interface OverlayHint {
+  windowMode: number | null;
+  needsBorderless: boolean;
+}
+
+export interface OverlaySnapshot {
+  phase: ClientPhase;
+  enabled: boolean;
+  liveBack: boolean;
+  liveAllowed: boolean;
+  opacity: number;
+  gameTimeSec: number;
+  plan: {
+    championName: string;
+    confirmedEnemy: string | null;
+    laneRule: string;
+    coreItems: { itemId: number; name: string; iconUrl: string }[];
+    situationalItem: { itemId: number; name: string; iconUrl: string } | null;
+    missionTitle: string | null;
+  } | null;
+  liveBackData: {
+    currentGold: number;
+    buildComplete: boolean;
+    discountAvailable: boolean;
+    options: {
+      id: 'spike' | 'respuesta' | 'flexible';
+      label: string;
+      buys: {
+        itemId: number;
+        name: string;
+        payNow: number;
+        cost: number;
+        discount: number;
+        iconUrl: string;
+      }[];
+      totalSpend: number;
+    }[];
+  } | null;
+}
+
 export interface UserConfig {
   lolInstallPath: string;
   riotApiKey: string;
@@ -196,6 +244,7 @@ export interface UserConfig {
   importParts: ImportPartsConfig;
   spellsByRole: Record<Role, [number, number]>;
   spellsByChampion: Record<string, [number, number]>;
+  overlay: OverlayConfig;
 }
 
 export interface RunePagePayload {
@@ -581,6 +630,7 @@ export interface AppSnapshot {
   activeMission: MissionCard | null;
   profile: PlayerProfile | null;
   loadout: LoadoutExecutionState | null;
+  overlayHint?: OverlayHint;
   historyRevision: number;
   lastUpdated: string;
   lastToast?: { id: number; type: 'success' | 'info' | 'error'; message: string };
