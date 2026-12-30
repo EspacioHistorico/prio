@@ -109,14 +109,14 @@ export function lcuRequest<T = unknown>(
   });
 }
 
-function mapPosition(pos?: string): Role {
-  const upper = (pos || '').toUpperCase();
+export function mapPosition(pos?: string): Role | null {
+  const upper = (pos || '').trim().toUpperCase();
   if (upper === 'TOP') return 'TOP';
   if (upper === 'JUNGLE') return 'JUNGLE';
   if (upper === 'MIDDLE' || upper === 'MID') return 'MIDDLE';
   if (upper === 'BOTTOM' || upper === 'ADC') return 'BOTTOM';
   if (upper === 'UTILITY' || upper === 'SUPPORT') return 'UTILITY';
-  return 'MIDDLE';
+  return null;
 }
 
 function championNameFromId(id: number): string {
@@ -140,12 +140,53 @@ export interface LcuPollResult {
   error?: string;
 }
 
-interface RawChampSelectSession {
+export interface RawChampSelectSession {
   localPlayerCellId: number;
   myTeam: { cellId: number; championId: number; championPickIntent: number; assignedPosition?: string }[];
   theirTeam: { cellId: number; championId: number; assignedPosition?: string }[];
   bans?: { myTeamBans?: number[]; theirTeamBans?: number[] };
   timer?: { phase?: string; adjustedTimeLeftInPhase?: number };
+}
+
+export function normalizeChampSelectSession(
+  session: RawChampSelectSession,
+  primaryRole: Role = 'MIDDLE'
+): ChampSelectState {
+  const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId);
+  const playerRole = mapPosition(me?.assignedPosition) ?? primaryRole;
+  const allies = session.myTeam.map((m) => {
+    const cid = m.championId || m.championPickIntent || 0;
+    const isPlayer = m.cellId === session.localPlayerCellId;
+    return {
+      championId: cid,
+      championName: championNameFromId(cid),
+      role: isPlayer ? (mapPosition(m.assignedPosition) ?? playerRole) : mapPosition(m.assignedPosition),
+      isPlayer,
+    };
+  });
+  const enemies = session.theirTeam.map((e) => ({
+    championId: e.championId || 0,
+    championName: championNameFromId(e.championId || 0),
+    role: mapPosition(e.assignedPosition),
+  }));
+  const allBans = [
+    ...(session.bans?.myTeamBans || []),
+    ...(session.bans?.theirTeamBans || []),
+  ]
+    .filter((b) => b > 0)
+    .map(championNameFromId)
+    .filter(Boolean);
+
+  return {
+    phase: session.timer?.phase || 'PLANNING',
+    playerRole,
+    allies,
+    enemies,
+    bans: allBans,
+    timerRemainingSec: session.timer?.adjustedTimeLeftInPhase
+      ? Math.max(0, Math.round(session.timer.adjustedTimeLeftInPhase / 1000))
+      : undefined,
+  };
 }
 
 interface RawSummoner {
@@ -218,7 +259,7 @@ let cachedMastery: string[] | undefined;
 
 export async function pollLcu(
   lolInstallPath: string,
-  options?: { forceRefreshSlow?: boolean }
+  options?: { forceRefreshSlow?: boolean; primaryRole?: Role }
 ): Promise<LcuPollResult> {
   const creds = readLockfile(lolInstallPath);
   if (!creds) {
@@ -294,40 +335,7 @@ export async function pollLcu(
           'GET',
           '/lol-champ-select/v1/session'
         );
-        const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId);
-        const playerRole = mapPosition(me?.assignedPosition);
-        const allies = session.myTeam.map((m) => {
-          const cid = m.championId || m.championPickIntent || 0;
-          return {
-            championId: cid,
-            championName: championNameFromId(cid),
-            role: mapPosition(m.assignedPosition),
-            isPlayer: m.cellId === session.localPlayerCellId,
-          };
-        });
-        const enemies = session.theirTeam.map((e) => ({
-          championId: e.championId || 0,
-          championName: championNameFromId(e.championId || 0),
-          role: mapPosition(e.assignedPosition),
-        }));
-        const allBans = [
-          ...(session.bans?.myTeamBans || []),
-          ...(session.bans?.theirTeamBans || []),
-        ]
-          .filter((b) => b > 0)
-          .map(championNameFromId)
-          .filter(Boolean);
-
-        champSelect = {
-          phase: session.timer?.phase || 'PLANNING',
-          playerRole,
-          allies,
-          enemies,
-          bans: allBans,
-          timerRemainingSec: session.timer?.adjustedTimeLeftInPhase
-            ? Math.max(0, Math.round(session.timer.adjustedTimeLeftInPhase / 1000))
-            : undefined,
-        };
+        champSelect = normalizeChampSelectSession(session, options?.primaryRole ?? 'MIDDLE');
       } catch {
         // Sesión transitoria
       }
@@ -676,6 +684,20 @@ export interface ImportRunePageDeps {
   ) => Promise<T>;
 }
 
+function isNoSlotLcuError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return (
+    msg.includes('max pages') ||
+    msg.includes('max_pages') ||
+    msg.includes('maximum number of pages') ||
+    msg.includes('page limit') ||
+    msg.includes('cannot add more pages') ||
+    msg.includes('cant add more pages') ||
+    msg.includes('no slot') ||
+    msg.includes('too many pages')
+  );
+}
+
 export async function importRunePageToLcu(
   lolInstallPath: string,
   runePage: RunePagePayload,
@@ -765,10 +787,21 @@ export async function importRunePageToLcu(
       };
     }
 
+    if (isNoSlotLcuError(err)) {
+      return {
+        ok: false,
+        code: 'NO_SLOT',
+        message: 'No tienes espacio para otra página. Borra una en LoL y vuelve a intentarlo.',
+      };
+    }
+
     return {
       ok: false,
-      code: 'NO_SLOT',
-      message: 'No tienes espacio para otra página. Borra una en LoL y vuelve a intentarlo.',
+      code: 'INTERNAL',
+      message:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo crear la página de runas en el cliente de LoL.',
     };
   }
 }

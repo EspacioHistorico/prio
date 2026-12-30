@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type {
   ApiErrorCode,
   AppMode,
@@ -16,6 +17,7 @@ import {
   fetchLcuMatchList,
 } from '../connectors/lcu.js';
 import {
+  fetchRiotAccountPuuid,
   fetchRiotGameDetailAndTimeline,
   fetchRiotMatchSummaries,
 } from '../connectors/riotApi.js';
@@ -47,26 +49,80 @@ export class ServiceError extends Error {
   }
 }
 
+export interface HistoryServiceDeps {
+  fetchLcuMatchList?: typeof fetchLcuMatchList;
+  fetchLcuGameDetailAndTimeline?: typeof fetchLcuGameDetailAndTimeline;
+  fetchRiotAccountPuuid?: typeof fetchRiotAccountPuuid;
+  fetchRiotMatchSummaries?: typeof fetchRiotMatchSummaries;
+  fetchRiotGameDetailAndTimeline?: typeof fetchRiotGameDetailAndTimeline;
+}
+
+function hashApiKey(key: string): string {
+  return crypto.createHash('sha256').update(key.trim()).digest('hex').slice(0, 16);
+}
+
+function sameRiotId(a?: string | null, b?: string | null): boolean {
+  const normA = (a || '').trim().toLowerCase();
+  const normB = (b || '').trim().toLowerCase();
+  if (!normA.includes('#') || !normB.includes('#')) return false;
+  return normA === normB;
+}
+
 export class HistoryService {
   private currentAccountKey: string | null = null;
+  private currentRiotApiPuuid: string | null = null;
+  private currentRiotApiKeyHash: string | null = null;
   private currentProfile: PlayerProfile | null = null;
   private currentMatches: MatchSummary[] = [];
   private historyRevision = 1;
   private inFlightSync: Promise<{ added: number; totalStored: number; revision: number }> | null = null;
   private autopsyCache = new Map<string, TimelineAutopsy>();
   private readonly MAX_AUTOPSY_CACHE = 20;
+  private readonly deps: Required<HistoryServiceDeps>;
 
-  constructor() {
+  constructor(deps: HistoryServiceDeps = {}) {
+    this.deps = {
+      fetchLcuMatchList: deps.fetchLcuMatchList ?? fetchLcuMatchList,
+      fetchLcuGameDetailAndTimeline:
+        deps.fetchLcuGameDetailAndTimeline ?? fetchLcuGameDetailAndTimeline,
+      fetchRiotAccountPuuid: deps.fetchRiotAccountPuuid ?? fetchRiotAccountPuuid,
+      fetchRiotMatchSummaries: deps.fetchRiotMatchSummaries ?? fetchRiotMatchSummaries,
+      fetchRiotGameDetailAndTimeline:
+        deps.fetchRiotGameDetailAndTimeline ?? fetchRiotGameDetailAndTimeline,
+    };
     this.loadLatestFromDisk();
   }
 
   private loadLatestFromDisk(): void {
     const latest = findLatestStoredProfile();
     if (latest) {
+      this.currentAccountKey = latest.data.accountKey ?? null;
+      this.currentRiotApiPuuid = latest.data.riotApiPuuid ?? null;
+      this.currentRiotApiKeyHash = latest.data.riotApiKeyHash ?? null;
       this.currentProfile = latest.data.profile;
       this.currentMatches = latest.data.matches;
       this.historyRevision += 1;
     }
+  }
+
+  private ensureApiKeyState(apiKey: string): void {
+    const trimmed = apiKey.trim();
+    if (!trimmed) {
+      this.currentRiotApiPuuid = null;
+      this.currentRiotApiKeyHash = null;
+      return;
+    }
+    const nextHash = hashApiKey(trimmed);
+    if (this.currentRiotApiKeyHash !== nextHash) {
+      this.currentRiotApiPuuid = null;
+      this.currentRiotApiKeyHash = null;
+    }
+  }
+
+  public onApiKeyChanged(): void {
+    this.currentRiotApiPuuid = null;
+    this.currentRiotApiKeyHash = null;
+    this.persist();
   }
 
   public getRevision(): number {
@@ -86,6 +142,8 @@ export class HistoryService {
       this.currentAccountKey = info.puuid;
       this.autopsyCache.clear();
       const stored = loadProfileStore(info.puuid);
+      this.currentRiotApiPuuid = stored.riotApiPuuid ?? null;
+      this.currentRiotApiKeyHash = stored.riotApiKeyHash ?? null;
       this.currentMatches = stored.matches;
       this.currentProfile = stored.profile;
       this.historyRevision += 1;
@@ -119,6 +177,9 @@ export class HistoryService {
     saveProfileStoreAtomic(this.currentAccountKey, {
       schemaVersion: 1,
       updatedAt: new Date().toISOString(),
+      accountKey: this.currentAccountKey,
+      riotApiPuuid: this.currentRiotApiPuuid ?? undefined,
+      riotApiKeyHash: this.currentRiotApiKeyHash ?? undefined,
       profile: this.currentProfile,
       matches: this.currentMatches,
     });
@@ -216,9 +277,10 @@ export class HistoryService {
     const { config, lcuConnected } = params;
     let totalAdded = 0;
     const incoming: MatchSummary[] = [];
+    let shouldPersist = false;
 
     if (lcuConnected) {
-      const lcuRes = await fetchLcuMatchList(config.lolInstallPath);
+      const lcuRes = await this.deps.fetchLcuMatchList(config.lolInstallPath);
       if (lcuRes && lcuRes.puuid) {
         if (this.currentAccountKey !== lcuRes.puuid) {
           this.setActiveLcuAccount({ puuid: lcuRes.puuid });
@@ -228,41 +290,97 @@ export class HistoryService {
     }
 
     // Completar hasta 20 con Riot API Key solo si el Riot ID coincide con la cuenta activa (o no hay LCU)
-    if (config.riotApiKey.trim()) {
-      const targetRiotId = this.currentProfile?.riotId || config.summonerName;
-      if (targetRiotId && targetRiotId.includes('#')) {
+    const apiKey = config.riotApiKey.trim();
+    if (apiKey) {
+      this.ensureApiKeyState(apiKey);
+      const keyHash = hashApiKey(apiKey);
+      const configuredId = config.summonerName.trim();
+      const activeId = this.currentProfile?.riotId?.trim() || '';
+
+      if (activeId.includes('#')) {
+        if (configuredId.includes('#') && !sameRiotId(configuredId, activeId)) {
+          // Riot ID distinto: con LCU conectado no mezclamos; sin LCU abrimos el otro perfil aparte
+          if (!lcuConnected) {
+            try {
+              const riotRes = await this.deps.fetchRiotMatchSummaries(config, 20, configuredId);
+              this.currentAccountKey = riotRes.puuid;
+              this.currentRiotApiPuuid = riotRes.puuid;
+              this.currentRiotApiKeyHash = keyHash;
+              this.autopsyCache.clear();
+              const stored = loadProfileStore(riotRes.puuid);
+              this.currentMatches = stored.matches;
+              this.currentProfile = {
+                riotId: configuredId,
+                level: stored.profile?.level ?? null,
+                solo: stored.profile?.solo ?? null,
+                flex: stored.profile?.flex ?? null,
+                splashChampionKey:
+                  riotRes.matches[0]?.championKey || stored.profile?.splashChampionKey || null,
+                storedMatches: stored.matches.length,
+                lastSyncAt: stored.profile?.lastSyncAt ?? null,
+                source: 'riot_api',
+              };
+              incoming.push(...riotRes.matches);
+              shouldPersist = true;
+            } catch (err) {
+              console.warn('[historyService] Sync Riot API omitido:', err instanceof Error ? err.message : err);
+            }
+          }
+        } else {
+          // Mismo Riot ID (o summonerName vacío): unir sin perder las partidas del disco
+          try {
+            const riotRes = await this.deps.fetchRiotMatchSummaries(config, 20, activeId);
+            this.currentRiotApiPuuid = riotRes.puuid;
+            this.currentRiotApiKeyHash = keyHash;
+            shouldPersist = true;
+            if (!this.currentAccountKey) {
+              this.currentAccountKey = riotRes.puuid;
+              const stored = loadProfileStore(riotRes.puuid);
+              if (stored.matches.length > 0) {
+                const combined = mergeMatches(this.currentMatches, stored.matches, 300);
+                this.currentMatches = combined.matches;
+              }
+            }
+            incoming.push(...riotRes.matches);
+            if (this.currentProfile && !lcuConnected) {
+              this.currentProfile = {
+                ...this.currentProfile,
+                source: 'riot_api',
+              };
+            }
+          } catch (err) {
+            console.warn('[historyService] Sync Riot API omitido:', err instanceof Error ? err.message : err);
+          }
+        }
+      } else if (!lcuConnected && configuredId.includes('#')) {
         try {
-          const riotRes = await fetchRiotMatchSummaries(config, 20, targetRiotId);
+          const riotRes = await this.deps.fetchRiotMatchSummaries(config, 20, configuredId);
+          this.currentAccountKey = riotRes.puuid;
+          this.currentRiotApiPuuid = riotRes.puuid;
+          this.currentRiotApiKeyHash = keyHash;
+          this.autopsyCache.clear();
+          const stored = loadProfileStore(riotRes.puuid);
+          this.currentMatches = stored.matches;
+          this.currentProfile = {
+            riotId: configuredId,
+            level: stored.profile?.level ?? null,
+            solo: stored.profile?.solo ?? null,
+            flex: stored.profile?.flex ?? null,
+            splashChampionKey:
+              riotRes.matches[0]?.championKey || stored.profile?.splashChampionKey || null,
+            storedMatches: stored.matches.length,
+            lastSyncAt: stored.profile?.lastSyncAt ?? null,
+            source: 'riot_api',
+          };
           incoming.push(...riotRes.matches);
-          if (!this.currentAccountKey && !lcuConnected) {
-            this.currentAccountKey = riotRes.puuid;
-            const stored = loadProfileStore(riotRes.puuid);
-            this.currentMatches = stored.matches;
-          }
-          if (this.currentProfile) {
-            this.currentProfile = {
-              ...this.currentProfile,
-              source: lcuConnected ? 'lcu_local' : 'riot_api',
-            };
-          } else {
-            this.currentProfile = {
-              riotId: targetRiotId,
-              level: null,
-              solo: null,
-              flex: null,
-              splashChampionKey: riotRes.matches[0]?.championKey || null,
-              storedMatches: 0,
-              lastSyncAt: null,
-              source: 'riot_api',
-            };
-          }
+          shouldPersist = true;
         } catch (err) {
           console.warn('[historyService] Sync Riot API omitido:', err instanceof Error ? err.message : err);
         }
       }
     }
 
-    if (incoming.length > 0 && this.currentAccountKey) {
+    if ((incoming.length > 0 || shouldPersist) && this.currentAccountKey) {
       const merged = mergeMatches(this.currentMatches, incoming, 300);
       this.currentMatches = merged.matches;
       totalAdded = merged.added;
@@ -340,7 +458,10 @@ export class HistoryService {
     let source: DataSource = 'lcu_local';
 
     if (params.lcuConnected) {
-      const lcuData = await fetchLcuGameDetailAndTimeline(params.config.lolInstallPath, cleanId);
+      const lcuData = await this.deps.fetchLcuGameDetailAndTimeline(
+        params.config.lolInstallPath,
+        cleanId
+      );
       if (lcuData) {
         if (lcuData.updatedSummary) {
           const merged = mergeMatches(this.currentMatches, [lcuData.updatedSummary], 300);
@@ -366,29 +487,54 @@ export class HistoryService {
       }
     }
 
-    if (params.config.riotApiKey.trim() && this.currentAccountKey) {
-      const riotData = await fetchRiotGameDetailAndTimeline(
-        params.config,
-        cleanId,
-        this.currentAccountKey
-      );
-      if (riotData) {
-        source = 'riot_api';
-        const autopsy = analyzeTimeline(
-          riotData.detail,
-          riotData.timeline,
-          this.currentAccountKey,
-          params.config.targetElo,
-          [],
-          source,
-          {
-            queueGroup: match.queueGroup,
-            playedAt: match.playedAt,
-            tiltOverride,
+    const apiKey = params.config.riotApiKey.trim();
+    if (apiKey) {
+      this.ensureApiKeyState(apiKey);
+      let apiPuuid = this.currentRiotApiPuuid;
+      if (!apiPuuid) {
+        const lookupRiotId = (this.currentProfile?.riotId || params.config.summonerName || '').trim();
+        if (lookupRiotId.includes('#')) {
+          try {
+            apiPuuid = await this.deps.fetchRiotAccountPuuid(params.config, lookupRiotId);
+            this.currentRiotApiPuuid = apiPuuid;
+            this.currentRiotApiKeyHash = hashApiKey(apiKey);
+            if (!this.currentAccountKey) {
+              this.currentAccountKey = apiPuuid;
+            }
+            this.persist();
+          } catch (err) {
+            console.warn(
+              '[historyService] No se pudo resolver riotApiPuuid:',
+              err instanceof Error ? err.message : err
+            );
           }
+        }
+      }
+
+      if (apiPuuid) {
+        const riotData = await this.deps.fetchRiotGameDetailAndTimeline(
+          params.config,
+          cleanId,
+          apiPuuid
         );
-        this.putAutopsyCache(cacheKey, autopsy);
-        return { match, autopsy };
+        if (riotData) {
+          source = 'riot_api';
+          const autopsy = analyzeTimeline(
+            riotData.detail,
+            riotData.timeline,
+            apiPuuid,
+            params.config.targetElo,
+            [],
+            source,
+            {
+              queueGroup: match.queueGroup,
+              playedAt: match.playedAt,
+              tiltOverride,
+            }
+          );
+          this.putAutopsyCache(cacheKey, autopsy);
+          return { match, autopsy };
+        }
       }
     }
 

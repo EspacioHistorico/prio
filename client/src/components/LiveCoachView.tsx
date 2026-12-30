@@ -56,9 +56,20 @@ export function LiveCoachView({
     <div className="space-y-6">
       {/* === POR ENCIMA DEL PLIEGUE (legible en 2 segundos, SIN splash) === */}
 
-      {/* La Losa (única): Compra o Sigue farmeando */}
-      <PrioritySlab label={primaryBuy ? 'Compra' : 'Siguiente paso'}>
-        {primaryBuy ? (
+      {/* La Losa (única): Compra, Sigue farmeando o Build completa */}
+      <PrioritySlab
+        label={nextBack.buildComplete ? 'Build completa' : primaryBuy ? 'Compra' : 'Siguiente paso'}
+      >
+        {nextBack.buildComplete ? (
+          <div>
+            <h2 className="font-display text-[36px] font-bold leading-none text-[#101314] sm:text-[40px]">
+              Build completa
+            </h2>
+            <p className="mt-1 text-[15px] text-[#4A5658]">
+              Tus 6 espacios están completos.
+            </p>
+          </div>
+        ) : primaryBuy ? (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4">
               {nextBack.recommendedBuys.map((buy) => (
@@ -101,9 +112,11 @@ export function LiveCoachView({
               {nextBack.currentGold.toLocaleString('es-ES')} oro
             </span>
             <span className="text-[15px] text-[#9BA8A8]">
-              {nextBack.goldNeededForSpike > 0
-                ? `faltan ${nextBack.goldNeededForSpike.toLocaleString('es-ES')} para ${nextBack.spikeItemName}`
-                : `te alcanza para ${nextBack.spikeItemName}`}
+              {nextBack.buildComplete
+                ? 'build completa'
+                : nextBack.goldNeededForSpike > 0
+                  ? `faltan ${nextBack.goldNeededForSpike.toLocaleString('es-ES')} para ${nextBack.spikeItemName}`
+                  : `te alcanza para ${nextBack.spikeItemName}`}
             </span>
           </div>
 

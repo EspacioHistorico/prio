@@ -7,6 +7,9 @@ import { getDataDir } from '../config.js';
 export interface ProfileStoreData {
   schemaVersion: 1;
   updatedAt: string;
+  accountKey?: string;
+  riotApiPuuid?: string;
+  riotApiKeyHash?: string;
   profile: PlayerProfile | null;
   matches: MatchSummary[];
 }
@@ -51,6 +54,9 @@ export function loadProfileStore(accountKey: string): ProfileStoreData {
     return {
       schemaVersion: 1,
       updatedAt: parsed.updatedAt || new Date().toISOString(),
+      accountKey: parsed.accountKey || accountKey,
+      riotApiPuuid: parsed.riotApiPuuid,
+      riotApiKeyHash: parsed.riotApiKeyHash,
       profile: parsed.profile || null,
       matches: parsed.matches,
     };
@@ -77,6 +83,9 @@ export function saveProfileStoreAtomic(accountKey: string, data: ProfileStoreDat
   const payload: ProfileStoreData = {
     schemaVersion: 1,
     updatedAt: new Date().toISOString(),
+    accountKey: data.accountKey || accountKey,
+    ...(data.riotApiPuuid ? { riotApiPuuid: data.riotApiPuuid } : {}),
+    ...(data.riotApiKeyHash ? { riotApiKeyHash: data.riotApiKeyHash } : {}),
     profile: data.profile,
     matches: data.matches,
   };

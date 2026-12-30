@@ -29,15 +29,17 @@ describe('gameplanEngine', () => {
   it('genera alerts de curación y filtra aliados negativos cuando Modo Zen está ON', () => {
     const lobby = buildSimulatedGameplanLobby(DEFAULT_CONFIG);
     const gpZen = generateGameplan30s(lobby, { ...DEFAULT_CONFIG, zenMode: true });
+    expect(gpZen).not.toBeNull();
 
-    expect(gpZen.zenModeActive).toBe(true);
-    expect(gpZen.criticalAlerts.some((a) => a.title.toLowerCase().includes('cortacuras'))).toBe(true);
+    expect(gpZen!.zenModeActive).toBe(true);
+    expect(gpZen!.criticalAlerts.some((a) => a.title.toLowerCase().includes('cortacuras'))).toBe(true);
     // Yasuo tiene 44% WR y racha -3 en el escenario simulado
-    const yasuoZen = gpZen.zenFilteredAllies.find((a) => a.championName === 'Yasuo');
+    const yasuoZen = gpZen!.zenFilteredAllies.find((a) => a.championName === 'Yasuo');
     expect(yasuoZen?.hiddenByZen).toBe(true);
 
     const gpNoZen = generateGameplan30s(lobby, { ...DEFAULT_CONFIG, zenMode: false });
-    const yasuoNoZen = gpNoZen.zenFilteredAllies.find((a) => a.championName === 'Yasuo');
+    expect(gpNoZen).not.toBeNull();
+    const yasuoNoZen = gpNoZen!.zenFilteredAllies.find((a) => a.championName === 'Yasuo');
     expect(yasuoNoZen?.hiddenByZen).toBe(false);
     expect(yasuoNoZen?.statText).toContain('44%');
   });

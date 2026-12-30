@@ -20,9 +20,10 @@ import { importRunePageToLcu, pollLcu } from './connectors/lcu.js';
 import { pollLiveClient } from './connectors/liveClient.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
-import { getChampionCatalog } from './engines/championMeta.js';
+import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
 import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
+import { updateLiveSessionCache } from './state/sessionState.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -106,6 +107,11 @@ function buildSnapshot(): AppSnapshot {
       post_game_autopsy: 'EndOfGame',
     };
 
+    const simLobby = buildSimulatedGameplanLobby(config);
+    const simDraftStats = historyService.getDraftPersonalStats('simulator', config, simCs.playerRole);
+    const simLiveMeta = resolveChampion(simLive.activePlayer.championName, { warn: false });
+    const simLiveVariantId = simLiveMeta ? manualDraftVariants[simLiveMeta.key] : undefined;
+
     return {
       mode,
       simulatorScenario,
@@ -116,12 +122,20 @@ function buildSnapshot(): AppSnapshot {
       draftAnalysis: analyzeDraft(
         simCs,
         config,
-        historyService.getDraftPersonalStats('simulator', config, simCs.playerRole),
+        simDraftStats,
         manualDraftVariants
       ),
-      gameplan: generateGameplan30s(buildSimulatedGameplanLobby(config), config),
+      gameplan: generateGameplan30s(simLobby, config, {
+        liveGame: simulatorScenario === 'live_in_game' ? simLive : null,
+        manualVariants: manualDraftVariants,
+        personalStats: simDraftStats,
+      }),
       liveGame: simLive,
-      adaptiveBuild: computeAdaptiveBuild(simLive, activeMission),
+      adaptiveBuild: computeAdaptiveBuild(simLive, activeMission, {
+        variantId: simLiveVariantId,
+        playerRole: simCs.playerRole,
+        personalStats: simDraftStats,
+      }),
       autopsy: simAutopsy,
       activeMission,
       profile: historyService.getProfile('simulator', config),
@@ -132,17 +146,35 @@ function buildSnapshot(): AppSnapshot {
   }
 
   const champSelect = cachedLiveChampSelect;
+  const effectiveRole = champSelect?.playerRole ?? config.primaryRole;
+  const liveDraftStats = historyService.getDraftPersonalStats('live', config, effectiveRole);
   const draftAnalysis = champSelect
     ? analyzeDraft(
         champSelect,
         config,
-        historyService.getDraftPersonalStats('live', config, champSelect.playerRole),
+        liveDraftStats,
         manualDraftVariants
       )
     : null;
-  const gameplan = champSelect ? generateGameplan30s(champSelect, config) : null;
   const liveGame = cachedLiveGame;
-  const adaptiveBuild = liveGame ? computeAdaptiveBuild(liveGame, activeMission) : null;
+  const gameplan = champSelect
+    ? generateGameplan30s(champSelect, config, {
+        liveGame,
+        manualVariants: manualDraftVariants,
+        personalStats: liveDraftStats,
+      })
+    : null;
+  const liveMeta = liveGame
+    ? resolveChampion(liveGame.activePlayer.championName, { warn: false })
+    : null;
+  const liveVariantId = liveMeta ? manualDraftVariants[liveMeta.key] : undefined;
+  const adaptiveBuild = liveGame
+    ? computeAdaptiveBuild(liveGame, activeMission, {
+        variantId: liveVariantId,
+        playerRole: effectiveRole,
+        personalStats: liveDraftStats,
+      })
+    : null;
 
   return {
     mode,
@@ -368,7 +400,11 @@ app.post('/api/simulator/gold', (req, res) => {
 });
 
 app.post('/api/config', (req, res) => {
+  const prevApiKey = config.riotApiKey;
   config = saveConfig(sanitizeConfigUpdate(req.body, config));
+  if (config.riotApiKey !== prevApiKey) {
+    historyService.onApiKeyChanged();
+  }
   pushToast('success', 'Ajustes de Prio guardados.');
   broadcast();
   res.json(buildSnapshot());
@@ -483,7 +519,7 @@ async function pollLoop(): Promise<void> {
     const prevPhase = livePhase;
 
     const [lcuRes, liveRes] = await Promise.all([
-      pollLcu(config.lolInstallPath),
+      pollLcu(config.lolInstallPath, { primaryRole: config.primaryRole }),
       pollLiveClient(),
     ]);
 
@@ -510,17 +546,24 @@ async function pollLoop(): Promise<void> {
       }
     }
 
-    if (lcuRes.champSelect) {
-      cachedLiveChampSelect = lcuRes.champSelect;
-    } else if (lcuRes.phase !== 'ChampSelect' && lcuRes.phase !== 'GameStart') {
-      cachedLiveChampSelect = null;
-      if (mode === 'live') {
-        manualDraftVariants = {};
-      }
-    }
-
     liveClientConnected = liveRes.connected;
     cachedLiveGame = liveRes.liveGame || null;
+
+    const nextSession = updateLiveSessionCache(
+      {
+        champSelect: cachedLiveChampSelect,
+        manualDraftVariants,
+        lastPhase: prevPhase,
+      },
+      {
+        phase: lcuRes.phase,
+        champSelect: lcuRes.champSelect,
+        liveClientConnected,
+        isLiveMode: mode === 'live',
+      }
+    );
+    cachedLiveChampSelect = nextSession.champSelect;
+    manualDraftVariants = nextSession.manualDraftVariants;
 
     if (lcuConnected && !userChoseMode) {
       mode = 'live';

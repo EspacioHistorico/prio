@@ -10,6 +10,8 @@ export interface DDragonItemInfo {
   stats: Record<string, number>;
   purchasable?: boolean;
   map11?: boolean;
+  from?: number[];
+  into?: number[];
 }
 
 export interface DDragonChampionInfo {
@@ -40,10 +42,10 @@ function getCachePath(): string {
 const DEFAULT_PATCH = '16.24.1';
 
 const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
-  1001: { id: 1001, name: 'Botas', cost: 300, tags: ['Boots'], stats: {} },
+  1001: { id: 1001, name: 'Botas', cost: 300, tags: ['Boots'], stats: {}, into: [3006, 3008, 3009, 3010, 3020, 3047, 3111, 3117, 3158] },
   1026: { id: 1026, name: 'Vara Explosiva', cost: 850, tags: ['SpellDamage'], stats: { FlatMagicDamageMod: 45 } },
   1029: { id: 1029, name: 'Armadura de Tela', cost: 300, tags: ['Armor'], stats: { FlatArmorMod: 15 } },
-  1031: { id: 1031, name: 'Chaleco de Cadena', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 40 } },
+  1031: { id: 1031, name: 'Chaleco de Cadena', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 40 }, from: [1029] },
   1033: { id: 1033, name: 'Manto de Anulación de Magia', cost: 400, tags: ['SpellBlock'], stats: { FlatSpellBlockMod: 20 } },
   1036: { id: 1036, name: 'Espada Larga', cost: 350, tags: ['Damage'], stats: { FlatPhysicalDamageMod: 10 } },
   1037: { id: 1037, name: 'Pico', cost: 875, tags: ['Damage'], stats: { FlatPhysicalDamageMod: 25 } },
@@ -56,20 +58,25 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   1058: { id: 1058, name: 'Vara Innecesariamente Grande', cost: 1200, tags: ['SpellDamage'], stats: { FlatMagicDamageMod: 65 } },
   1082: { id: 1082, name: 'Sello Oscuro', cost: 350, tags: ['SpellDamage'], stats: {} },
   2055: { id: 2055, name: 'Centinela de Control', cost: 75, tags: ['Vision'], stats: {} },
-  2420: { id: 2420, name: 'Guardabrazo del Buscador', cost: 1600, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 25 } },
+  2420: { id: 2420, name: 'Guardabrazo del Buscador', cost: 1600, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 25 }, from: [1052, 1029, 1052], into: [3157] },
+  2422: { id: 2422, name: 'Calzado Ligeramente Mágico', cost: 300, tags: ['Boots'], stats: {}, into: [3006, 3008, 3009, 3020, 3047, 3111, 3117, 3158] },
   2502: { id: 2502, name: 'Desesperanza Eterna', cost: 2800, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 35, FlatSpellBlockMod: 35 } },
   2503: { id: 2503, name: 'Antorcha de Fuego Oscuro', cost: 2800, tags: ['SpellDamage', 'Mana'], stats: {} },
   2504: { id: 2504, name: 'Rookern Kaénico', cost: 2900, tags: ['SpellBlock', 'Health'], stats: { FlatSpellBlockMod: 80 } },
   3004: { id: 3004, name: 'Manamune', cost: 2900, tags: ['Damage', 'Mana'], stats: {} },
-  3006: { id: 3006, name: 'Grebas del Berserker', cost: 1100, tags: ['Boots'], stats: {} },
-  3020: { id: 3020, name: 'Botas del Hechicero', cost: 1100, tags: ['Boots'], stats: {} },
+  3006: { id: 3006, name: 'Grebas del Berserker', cost: 1100, tags: ['Boots'], stats: {}, from: [1001, 1042, 1042], into: [3172] },
+  3008: { id: 3008, name: 'Grebas Glotonas', cost: 1100, tags: ['Boots'], stats: {}, from: [1001], into: [3168] },
+  3009: { id: 3009, name: 'Botas de Rapidez', cost: 1000, tags: ['Boots'], stats: {}, from: [1001], into: [3170] },
+  3010: { id: 3010, name: 'Botas Simbióticas', cost: 900, tags: ['Boots'], stats: {}, from: [1001], into: [3013] },
+  3013: { id: 3013, name: 'Botas Sincronizadas', cost: 900, tags: ['Boots'], stats: {}, from: [3010], into: [3176] },
+  3020: { id: 3020, name: 'Botas del Hechicero', cost: 1100, tags: ['Boots'], stats: {}, from: [1001], into: [3175] },
   3026: { id: 3026, name: 'Ángel Guardián', cost: 3200, tags: ['Armor', 'Damage'], stats: { FlatArmorMod: 45 } },
   3031: { id: 3031, name: 'Filo del Infinito', cost: 3400, tags: ['Damage', 'CriticalStrike'], stats: {} },
   3032: { id: 3032, name: 'Flechas Salvajes de Yun Tal', cost: 3000, tags: ['Damage', 'CriticalStrike'], stats: {} },
   3033: { id: 3033, name: 'Recordatorio Mortal', cost: 3200, tags: ['Damage', 'ArmorPenetration'], stats: {} },
   3036: { id: 3036, name: 'Recuerdos de Lord Dominik', cost: 3000, tags: ['Damage', 'ArmorPenetration'], stats: {} },
   3044: { id: 3044, name: 'Bacteriófago', cost: 1100, tags: ['Damage', 'Health'], stats: {} },
-  3047: { id: 3047, name: 'Punteras de Acero Revestidas', cost: 1200, tags: ['Boots', 'Armor'], stats: { FlatArmorMod: 25 } },
+  3047: { id: 3047, name: 'Punteras de Acero Revestidas', cost: 1200, tags: ['Boots', 'Armor'], stats: { FlatArmorMod: 25 }, from: [1001, 1029], into: [3174] },
   3050: { id: 3050, name: 'Convergencia de Zeke', cost: 2200, tags: ['Armor', 'SpellBlock'], stats: { FlatArmorMod: 25, FlatSpellBlockMod: 25 } },
   3053: { id: 3053, name: 'Guantelete de Sterak', cost: 3200, tags: ['Health', 'Damage'], stats: {} },
   3057: { id: 3057, name: 'Brillo', cost: 900, tags: ['Spellblade'], stats: {} },
@@ -78,20 +85,21 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3071: { id: 3071, name: 'Cuchilla Oscura', cost: 3000, tags: ['Damage', 'Health'], stats: {} },
   3074: { id: 3074, name: 'Hidra Voraz', cost: 3300, tags: ['Damage', 'LifeSteal'], stats: {} },
   3075: { id: 3075, name: 'Cota de Espinas', cost: 2450, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 75 } },
-  3076: { id: 3076, name: 'Chaleco de Zarzas', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 30 } },
+  3076: { id: 3076, name: 'Chaleco de Zarzas', cost: 800, tags: ['Armor'], stats: { FlatArmorMod: 30 }, from: [1029, 1029] },
   3078: { id: 3078, name: 'Fuerza de la Trinidad', cost: 3333, tags: ['Damage', 'AttackSpeed'], stats: {} },
   3084: { id: 3084, name: 'Corazón de Acero', cost: 3000, tags: ['Health'], stats: {} },
   3089: { id: 3089, name: 'Sombrero Mortífero de Rabadon', cost: 3500, tags: ['SpellDamage'], stats: {} },
   3091: { id: 3091, name: 'Final del Ingenio', cost: 2800, tags: ['SpellBlock', 'AttackSpeed'], stats: { FlatSpellBlockMod: 45 } },
   3100: { id: 3100, name: 'Maldición del Liche', cost: 2900, tags: ['SpellDamage'], stats: {} },
-  3102: { id: 3102, name: 'Velo de la Banshee', cost: 3000, tags: ['SpellDamage', 'SpellBlock'], stats: { FlatSpellBlockMod: 40 } },
+  3102: { id: 3102, name: 'Velo de la Banshee', cost: 3000, tags: ['SpellDamage', 'SpellBlock'], stats: { FlatSpellBlockMod: 40 }, from: [1033] },
   3107: { id: 3107, name: 'Redención', cost: 2300, tags: ['Health', 'Support'], stats: {} },
   3109: { id: 3109, name: 'Promesa de Caballero', cost: 2200, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 40 } },
   3110: { id: 3110, name: 'Corazón de Hielo', cost: 2500, tags: ['Armor', 'Mana'], stats: { FlatArmorMod: 75 } },
-  3111: { id: 3111, name: 'Botas de Mercurio', cost: 1300, tags: ['Boots', 'SpellBlock'], stats: { FlatSpellBlockMod: 20 } },
+  3111: { id: 3111, name: 'Botas de Mercurio', cost: 1250, tags: ['Boots', 'SpellBlock'], stats: { FlatSpellBlockMod: 20 }, from: [1001, 1033], into: [3173] },
   3115: { id: 3115, name: 'Diente de Nashor', cost: 2900, tags: ['SpellDamage', 'AttackSpeed'], stats: {} },
   3116: { id: 3116, name: 'Cetro de Cristal de Rylai', cost: 2600, tags: ['SpellDamage', 'Health'], stats: {} },
-  3118: { id: 3118, name: 'Maldad', cost: 2700, tags: ['SpellDamage', 'Mana'], stats: {} },
+  3117: { id: 3117, name: 'Botas de Movilidad', cost: 1000, tags: ['Boots'], stats: {}, from: [1001] },
+  3118: { id: 3118, name: 'Maldad', cost: 2700, tags: ['SpellDamage', 'Mana'], stats: {}, from: [3802] },
   3123: { id: 3123, name: 'Llamado del Verdugo', cost: 800, tags: ['Damage'], stats: {} },
   3124: { id: 3124, name: 'Espadafuria de Guinsoo', cost: 3000, tags: ['Damage', 'SpellDamage', 'AttackSpeed'], stats: {} },
   3134: { id: 3134, name: 'Daga Dentada', cost: 1000, tags: ['Damage'], stats: {} },
@@ -103,11 +111,19 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   3147: { id: 3147, name: 'Máscara Abisal', cost: 1300, tags: ['SpellDamage', 'Health'], stats: {} },
   3152: { id: 3152, name: 'Cinturón Cohete Hextech', cost: 2650, tags: ['SpellDamage', 'Health'], stats: {} },
   3153: { id: 3153, name: 'Espada del Rey Arruinado', cost: 3200, tags: ['Damage', 'LifeSteal'], stats: {} },
-  3155: { id: 3155, name: 'Sorbemaleficios', cost: 1300, tags: ['Damage', 'SpellBlock'], stats: { FlatSpellBlockMod: 25 } },
-  3156: { id: 3156, name: 'Fauces de Malmortius', cost: 3100, tags: ['Damage', 'SpellBlock'], stats: { FlatSpellBlockMod: 40 } },
-  3157: { id: 3157, name: 'Reloj de Arena de Zhonya', cost: 3250, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 50 } },
-  3158: { id: 3158, name: 'Botas Jonias de la Lucidez', cost: 900, tags: ['Boots'], stats: {} },
+  3155: { id: 3155, name: 'Sorbemaleficios', cost: 1300, tags: ['Damage', 'SpellBlock'], stats: { FlatSpellBlockMod: 25 }, from: [1036, 1033, 1036] },
+  3156: { id: 3156, name: 'Fauces de Malmortius', cost: 3100, tags: ['Damage', 'SpellBlock'], stats: { FlatSpellBlockMod: 40 }, from: [3155] },
+  3157: { id: 3157, name: 'Reloj de Arena de Zhonya', cost: 3250, tags: ['SpellDamage', 'Armor'], stats: { FlatArmorMod: 50 }, from: [1058, 2420] },
+  3158: { id: 3158, name: 'Botas Jonias de la Lucidez', cost: 900, tags: ['Boots'], stats: {}, from: [1001, 2022], into: [3171] },
   3165: { id: 3165, name: 'Morellonomicón', cost: 2950, tags: ['SpellDamage'], stats: {} },
+  3168: { id: 3168, name: 'Camino Inmortal', cost: 1100, tags: ['Boots'], stats: {}, from: [3008] },
+  3170: { id: 3170, name: 'Botas de Marcha Rápida', cost: 1000, tags: ['Boots'], stats: {}, from: [3009] },
+  3171: { id: 3171, name: 'Botas de Lucidez Carmesí', cost: 900, tags: ['Boots'], stats: {}, from: [3158] },
+  3172: { id: 3172, name: 'Grebas Blindadas de Acero', cost: 1100, tags: ['Boots'], stats: {}, from: [3006] },
+  3173: { id: 3173, name: 'Trituradoras Aceradas', cost: 1250, tags: ['Boots', 'SpellBlock'], stats: {}, from: [3111] },
+  3174: { id: 3174, name: 'Blindadas de Avance', cost: 1200, tags: ['Boots', 'Armor'], stats: {}, from: [3047] },
+  3175: { id: 3175, name: 'Zapatos de Lanzahechizos', cost: 1100, tags: ['Boots', 'MagicPenetration'], stats: {}, from: [3020] },
+  3176: { id: 3176, name: 'Avance Implacable', cost: 900, tags: ['Boots'], stats: {}, from: [3013] },
   3179: { id: 3179, name: 'Guja Sombría', cost: 2600, tags: ['Damage'], stats: {} },
   3190: { id: 3190, name: 'Medallón de los Solari de Hierro', cost: 2200, tags: ['Armor', 'SpellBlock'], stats: { FlatArmorMod: 25, FlatSpellBlockMod: 25 } },
   3222: { id: 3222, name: 'Bendición de Mikael', cost: 2300, tags: ['Support'], stats: {} },
@@ -132,7 +148,7 @@ const FALLBACK_ITEMS: Record<number, DDragonItemInfo> = {
   6620: { id: 6620, name: 'Ecos de Helia', cost: 2200, tags: ['Support', 'SpellDamage'], stats: {} },
   6631: { id: 6631, name: 'Cortasendas', cost: 3300, tags: ['Damage', 'Health'], stats: {} },
   6653: { id: 6653, name: 'Tormento de Liandry', cost: 3000, tags: ['SpellDamage', 'Health'], stats: {} },
-  6655: { id: 6655, name: 'Compañero de Luden', cost: 2850, tags: ['SpellDamage', 'Mana'], stats: {} },
+  6655: { id: 6655, name: 'Compañero de Luden', cost: 2750, tags: ['SpellDamage', 'Mana'], stats: {}, from: [3802, 3145] },
   6657: { id: 6657, name: 'Vara de las Edades', cost: 2600, tags: ['SpellDamage', 'Health'], stats: {} },
   6660: { id: 6660, name: 'Rescoldo de Bami', cost: 900, tags: ['Health'], stats: {} },
   6662: { id: 6662, name: 'Guantelete de Hielo', cost: 2900, tags: ['Armor', 'Health'], stats: { FlatArmorMod: 50 } },
@@ -266,6 +282,8 @@ export async function refreshDDragonCache(): Promise<string> {
             maps?: Record<string, boolean>;
             tags?: string[];
             stats?: Record<string, number>;
+            from?: string[];
+            into?: string[];
           }
         >;
       };
@@ -306,6 +324,8 @@ export async function refreshDDragonCache(): Promise<string> {
           stats: item.stats ?? {},
           purchasable: item.gold?.purchasable ?? true,
           map11: item.maps?.['11'] ?? false,
+          from: Array.isArray(item.from) ? item.from.map(Number).filter((n) => n > 0) : [],
+          into: Array.isArray(item.into) ? item.into.map(Number).filter((n) => n > 0) : [],
         };
       }
 
@@ -401,14 +421,85 @@ export function getItemIconUrl(itemId: number): string {
 }
 
 export function getItemById(itemId: number): DDragonItemInfo {
+  const fromCache = cache.items[itemId];
+  const fallback = FALLBACK_ITEMS[itemId];
+  if (fromCache) {
+    return {
+      ...fromCache,
+      from: fromCache.from && fromCache.from.length > 0 ? fromCache.from : (fallback?.from ?? []),
+      into: fromCache.into && fromCache.into.length > 0 ? fromCache.into : (fallback?.into ?? []),
+    };
+  }
   return (
-    cache.items[itemId] ||
-    FALLBACK_ITEMS[itemId] || {
+    fallback || {
       id: itemId,
       name: `Ítem #${itemId}`,
       cost: 0,
       tags: [],
       stats: {},
+      from: [],
+      into: [],
     }
   );
+}
+
+const ITEM_FROM_FALLBACK: Record<number, number[]> = {
+  1031: [1029],
+  2420: [1052, 1029, 1052],
+  3006: [1001, 1042, 1042],
+  3008: [1001],
+  3009: [1001],
+  3010: [1001],
+  3013: [3010],
+  3020: [1001],
+  3047: [1001, 1029],
+  3076: [1029, 1029],
+  3102: [1033],
+  3111: [1001, 1033],
+  3117: [1001],
+  3118: [3802],
+  3155: [1036, 1033, 1036],
+  3156: [3155],
+  3157: [1058, 2420],
+  3158: [1001, 2022],
+  3168: [3008],
+  3170: [3009],
+  3171: [3158],
+  3172: [3006],
+  3173: [3111],
+  3174: [3047],
+  3175: [3020],
+  3176: [3013],
+  6655: [3802, 3145],
+};
+
+export function getItemFrom(itemId: number): number[] {
+  const cached = cache.items[itemId];
+  if (cached?.from && cached.from.length > 0) return cached.from;
+  return ITEM_FROM_FALLBACK[itemId] || FALLBACK_ITEMS[itemId]?.from || [];
+}
+
+export function ownsOrUpgraded(targetId: number, ownedIds: Iterable<number>, maxDepth = 6): boolean {
+  if (!targetId || targetId <= 0) return false;
+  const owned = ownedIds instanceof Set ? ownedIds : new Set(ownedIds);
+  if (owned.has(targetId)) return true;
+
+  for (const ownedId of owned) {
+    if (!ownedId || ownedId <= 0) continue;
+    let level = getItemFrom(ownedId);
+    const visited = new Set<number>([ownedId]);
+    let depth = 0;
+    while (level.length > 0 && depth < maxDepth) {
+      const next: number[] = [];
+      for (const id of level) {
+        if (id === targetId) return true;
+        if (visited.has(id)) continue;
+        visited.add(id);
+        next.push(...getItemFrom(id));
+      }
+      level = next;
+      depth += 1;
+    }
+  }
+  return false;
 }

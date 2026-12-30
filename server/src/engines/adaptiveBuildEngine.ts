@@ -2,17 +2,52 @@ import type {
   ActiveMissionProgress,
   AdaptiveBuildAdvice,
   AdaptiveItemSlot,
+  ChampionPersonalStats,
   EnemyThreat,
   LiveGameState,
+  LiveItem,
   MissionCard,
   RecommendedBuy,
+  Role,
 } from '../../../shared/types.js';
-import { getChampionIconUrl, getItemById, getItemIconUrl } from '../ddragon.js';
-import { getChampionMeta, inferLiveVariantDamage, resolveChampion } from './championMeta.js';
+import {
+  getChampionIconUrl,
+  getItemById,
+  getItemFrom,
+  getItemIconUrl,
+  ownsOrUpgraded,
+} from '../ddragon.js';
+import { mapPosition } from '../connectors/lcu.js';
+import {
+  getChampionMeta,
+  inferLiveVariantDamage,
+  resolveChampion,
+  selectChampionVariant,
+} from './championMeta.js';
 
 const HEALING_ITEM_IDS = new Set([3074, 3153, 6673, 6617, 6610, 3065, 3152]);
 const ARMOR_ITEM_IDS = new Set([3047, 3068, 3075, 3110, 3157, 3190, 3109, 3742, 6333, 6662, 6665, 2502, 3026, 1031, 3076]);
 const MR_ITEM_IDS = new Set([3111, 3065, 4401, 2504, 3102, 3156, 3091, 6664, 6665, 1057, 1033]);
+const TRINKET_IDS = new Set([3340, 3363, 3364, 3330]);
+const CONSUMABLE_IDS = new Set([2003, 2031, 2055, 2138, 2139, 2140]);
+const STARTER_IDS = new Set([1054, 1055, 1056, 1082, 1083, 1101, 1102, 1103]);
+const COMPLETED_BOOTS_IDS = new Set([
+  3006, 3008, 3009, 3010, 3013, 3020, 3047, 3111, 3117, 3158, 3168, 3170, 3171, 3172, 3173, 3174, 3175, 3176,
+]);
+
+function isTrinketItem(item: LiveItem): boolean {
+  return TRINKET_IDS.has(item.itemId) || item.slot === 6;
+}
+
+function isCompletedItem(item: LiveItem): boolean {
+  if (!item || item.itemId <= 0 || isTrinketItem(item)) return false;
+  if (CONSUMABLE_IDS.has(item.itemId) || STARTER_IDS.has(item.itemId)) return false;
+  if (COMPLETED_BOOTS_IDS.has(item.itemId)) return true;
+  const info = getItemById(item.itemId);
+  if (info.cost >= 2200) return true;
+  if (info.cost >= 1500 && (!info.into || info.into.length === 0)) return true;
+  return false;
+}
 
 function makeBuy(itemId: number, reason: string, urgent = false): RecommendedBuy {
   const info = getItemById(itemId);
@@ -26,14 +61,59 @@ function makeBuy(itemId: number, reason: string, urgent = false): RecommendedBuy
   };
 }
 
+export interface AdaptiveBuildOptions {
+  variantId?: string;
+  playerRole?: Role;
+  personalStats?: ChampionPersonalStats[];
+}
+
 export function computeAdaptiveBuild(
   live: LiveGameState,
-  activeMission: MissionCard | null
+  activeMission: MissionCard | null,
+  options?: AdaptiveBuildOptions
 ): AdaptiveBuildAdvice {
-  const playerMeta =
+  const rawPlayerMeta =
     resolveChampion(live.activePlayer.championName) ||
     getChampionMeta(live.activePlayer.championName);
-  const ownedIds = new Set(live.activePlayer.items.map((i) => i.itemId));
+  const activeAlly = live.allies.find((a) => a.isActivePlayer);
+  const playerRole: Role =
+    mapPosition(activeAlly?.position) ??
+    options?.playerRole ??
+    rawPlayerMeta.roles[0] ??
+    'MIDDLE';
+
+  let playerMeta = rawPlayerMeta;
+  if (rawPlayerMeta.variants && rawPlayerMeta.variants.length > 0) {
+    if (options?.variantId) {
+      playerMeta = selectChampionVariant(rawPlayerMeta, playerRole, {
+        manualVariantId: options.variantId,
+      }).meta;
+    } else {
+      const inferred = inferLiveVariantDamage(rawPlayerMeta, live.activePlayer.items);
+      if (inferred === 'AP' || inferred === 'AD') {
+        playerMeta = selectChampionVariant(rawPlayerMeta, playerRole, {
+          manualVariantId: inferred.toLowerCase(),
+        }).meta;
+      } else {
+        const roleStat = options?.personalStats?.find(
+          (s) => s.championId === rawPlayerMeta.key && s.role === playerRole
+        );
+        playerMeta = selectChampionVariant(rawPlayerMeta, playerRole, {
+          gamesInRole: roleStat?.games,
+          magicShare: roleStat?.magicShare,
+        }).meta;
+      }
+    }
+  }
+
+  const nonTrinketItems = live.activePlayer.items.filter((i) => i.itemId > 0 && !isTrinketItem(i));
+  const ownedNonTrinketIds = new Set(nonTrinketItems.map((i) => i.itemId));
+  const hasCompletedBoots = nonTrinketItems.some((i) => COMPLETED_BOOTS_IDS.has(i.itemId));
+  const isOwnedPlannedItem = (itemId: number): boolean => {
+    if (COMPLETED_BOOTS_IDS.has(itemId) && hasCompletedBoots) return true;
+    return ownsOrUpgraded(itemId, ownedNonTrinketIds);
+  };
+  const buildComplete = nonTrinketItems.length >= 6 && nonTrinketItems.every(isCompletedItem);
   const currentGold = Math.max(0, Math.round(live.activePlayer.currentGold));
 
   let adWeight = 0;
@@ -126,7 +206,8 @@ export function computeAdaptiveBuild(
   );
 
   const hasAntiHeal =
-    ownedIds.has(playerMeta.antiHealItem) || ownedIds.has(playerMeta.antiHealComponent);
+    ownsOrUpgraded(playerMeta.antiHealItem, ownedNonTrinketIds) ||
+    ownsOrUpgraded(playerMeta.antiHealComponent, ownedNonTrinketIds);
   const antiHealNeeded = healSources >= 2 && !hasAntiHeal;
   const antiHealReason = antiHealNeeded
     ? `${healSources} enemigos con curación fuerte. Un componente de 800g corta cientos de HP por pelea.`
@@ -136,7 +217,7 @@ export function computeAdaptiveBuild(
   const relevantResCount = isPlayerAP ? enemyMrItems : enemyArmorItems;
   const allowPen = playerMeta.penItem > 0;
   const penetrationNeeded =
-    allowPen && relevantResCount >= 3 && !ownedIds.has(playerMeta.penItem);
+    allowPen && relevantResCount >= 3 && !ownsOrUpgraded(playerMeta.penItem, ownedNonTrinketIds);
   const penetrationReason = penetrationNeeded
     ? `El rival acumula ${relevantResCount} ítems de ${isPlayerAP ? 'Resistencia Mágica' : 'Armadura'}. Sube la prioridad de ${getItemById(playerMeta.penItem).name}.`
     : undefined;
@@ -200,9 +281,9 @@ export function computeAdaptiveBuild(
   const adaptiveItemOrder: AdaptiveItemSlot[] = plannedOrder.slice(0, 6).map((p, idx) => {
     const info = getItemById(p.itemId);
     let status: AdaptiveItemSlot['status'] = 'planned';
-    if (ownedIds.has(p.itemId)) {
+    if (isOwnedPlannedItem(p.itemId)) {
       status = 'owned';
-    } else if (!markedNext) {
+    } else if (!buildComplete && !markedNext) {
       status = 'next';
       markedNext = true;
     }
@@ -221,64 +302,108 @@ export function computeAdaptiveBuild(
   // === CALCULADORA DE PRÓXIMO BACK ===
   const recommendedBuys: RecommendedBuy[] = [];
   let budget = currentGold;
+  let usedSlots = Math.min(6, nonTrinketItems.length);
   let urgentPivot: string | undefined;
 
+  const itemConsumesOwned = (itemId: number): boolean => {
+    const from = getItemFrom(itemId);
+    if (from.length === 0) return false;
+    return from.some((compId) => ownedNonTrinketIds.has(compId) || ownsOrUpgraded(compId, ownedNonTrinketIds));
+  };
+
+  const canStackOwned = (itemId: number): boolean => {
+    if (itemId !== 2055) return false;
+    const existing = nonTrinketItems.find((i) => i.itemId === 2055);
+    return Boolean(existing && (existing.count ?? 1) < 2);
+  };
+
   const tryBuy = (itemId: number, reason: string, urgent = false): boolean => {
-    if (ownedIds.has(itemId) || recommendedBuys.some((b) => b.itemId === itemId)) return false;
+    if (buildComplete) return false;
+    if (isOwnedPlannedItem(itemId) || recommendedBuys.some((b) => b.itemId === itemId)) return false;
     const info = getItemById(itemId);
     if (info.cost <= 0 || info.cost > budget) return false;
+    const consumes = itemConsumesOwned(itemId);
+    const stacks = canStackOwned(itemId);
+    if (usedSlots >= 6 && !consumes && !stacks) return false;
     recommendedBuys.push(makeBuy(itemId, reason, urgent));
     budget -= info.cost;
+    if (!consumes && !stacks) usedSlots += 1;
     return true;
   };
 
-  // Prioridad 1: respuesta urgente a enemigo fedeado EXTREMO
-  if (fedADThreat && fedADThreat.threatLevel === 'EXTREMA' && !ownedIds.has(playerMeta.armorDefItem)) {
-    urgentPivot = `${fedADThreat.championName} va ${fedADThreat.kda} con daño ${fedADThreat.damageType}: prioriza respuesta de Armadura antes de tu build estándar.`;
-    if (!tryBuy(playerMeta.armorDefComponent, `Frena el burst de ${fedADThreat.championName} (${fedADThreat.kda})`, true)) {
-      tryBuy(1029, `Armadura inmediata vs ${fedADThreat.championName}`, true);
+  const hasArmorDefItem = ownsOrUpgraded(playerMeta.armorDefItem, ownedNonTrinketIds);
+  const hasArmorDefComponent =
+    ownedNonTrinketIds.has(playerMeta.armorDefComponent) ||
+    ownsOrUpgraded(playerMeta.armorDefComponent, ownedNonTrinketIds);
+  const hasMrDefItem = ownsOrUpgraded(playerMeta.mrDefItem, ownedNonTrinketIds);
+  const hasMrDefComponent =
+    ownedNonTrinketIds.has(playerMeta.mrDefComponent) ||
+    ownsOrUpgraded(playerMeta.mrDefComponent, ownedNonTrinketIds);
+
+  const nextSpikeSlot = buildComplete
+    ? undefined
+    : adaptiveItemOrder.find((s) => s.status === 'next') || adaptiveItemOrder[0];
+
+  if (!buildComplete) {
+    // Prioridad 1: respuesta urgente a enemigo fedeado EXTREMO
+    if (fedADThreat && fedADThreat.threatLevel === 'EXTREMA' && !hasArmorDefItem && !hasArmorDefComponent) {
+      urgentPivot = `${fedADThreat.championName} va ${fedADThreat.kda} con daño ${fedADThreat.damageType}: prioriza respuesta de Armadura antes de tu build estándar.`;
+      if (!tryBuy(playerMeta.armorDefComponent, `Frena el burst de ${fedADThreat.championName} (${fedADThreat.kda})`, true)) {
+        if (!ownedNonTrinketIds.has(1029) && !ownsOrUpgraded(1029, ownedNonTrinketIds)) {
+          tryBuy(1029, `Armadura inmediata vs ${fedADThreat.championName}`, true);
+        }
+      }
+    } else if (fedAPThreat && fedAPThreat.threatLevel === 'EXTREMA' && !hasMrDefItem && !hasMrDefComponent) {
+      urgentPivot = `${fedAPThreat.championName} va ${fedAPThreat.kda} con daño AP: prioriza Resistencia Mágica ya mismo.`;
+      tryBuy(playerMeta.mrDefComponent, `Reduce el daño mágico de ${fedAPThreat.championName}`, true);
     }
-  } else if (fedAPThreat && fedAPThreat.threatLevel === 'EXTREMA' && !ownedIds.has(playerMeta.mrDefItem)) {
-    urgentPivot = `${fedAPThreat.championName} va ${fedAPThreat.kda} con daño AP: prioriza Resistencia Mágica ya mismo.`;
-    tryBuy(playerMeta.mrDefComponent, `Reduce el daño mágico de ${fedAPThreat.championName}`, true);
-  }
 
-  // Prioridad 2: Cortacuras si hay >=2 fuentes y alcanza el oro
-  if (antiHealNeeded) {
-    tryBuy(
-      playerMeta.antiHealComponent,
-      `Corta curación de ${healSources} enemigos`,
-      true
-    );
-  }
+    // Prioridad 2: Cortacuras si hay >=2 fuentes y alcanza el oro
+    if (antiHealNeeded) {
+      tryBuy(
+        playerMeta.antiHealComponent,
+        `Corta curación de ${healSources} enemigos`,
+        true
+      );
+    }
 
-  // Prioridad 3: completar bota o primer componente ofensivo si queda oro
-  const nextSpikeSlot = adaptiveItemOrder.find((s) => s.status === 'next') || adaptiveItemOrder[0];
-  if (nextSpikeSlot && budget >= nextSpikeSlot.cost) {
-    tryBuy(nextSpikeSlot.itemId, `Completa tu siguiente ítem clave`);
-  } else {
-    tryBuy(playerMeta.firstComponent, 'Componente clave para tu powerspike');
-    if (isPlayerAP) {
-      tryBuy(1052, 'AP eficiente con el oro restante');
+    // Prioridad 3: completar bota o primer componente ofensivo si queda oro
+    if (nextSpikeSlot && budget >= nextSpikeSlot.cost) {
+      tryBuy(nextSpikeSlot.itemId, `Completa tu siguiente ítem clave`);
     } else {
-      tryBuy(1036, 'AD eficiente con el oro restante');
+      if (
+        !ownsOrUpgraded(playerMeta.coreItems[0], ownedNonTrinketIds) &&
+        !ownedNonTrinketIds.has(playerMeta.firstComponent)
+      ) {
+        tryBuy(playerMeta.firstComponent, 'Componente clave para tu powerspike');
+      }
+      if (isPlayerAP) {
+        tryBuy(1052, 'AP eficiente con el oro restante');
+      } else {
+        tryBuy(1036, 'AD eficiente con el oro restante');
+      }
+      if (!hasCompletedBoots && !ownsOrUpgraded(1001, ownedNonTrinketIds)) {
+        tryBuy(1001, 'Movilidad para rotar y esquivar skillshots');
+      }
+      tryBuy(2055, 'Control de visión para el próximo objetivo');
     }
-    tryBuy(1001, 'Movilidad para rotar y esquivar skillshots');
-    tryBuy(2055, 'Control de visión para el próximo objetivo');
+
+    if (recommendedBuys.length === 0) {
+      const fallbackCost = 75;
+      if (currentGold >= fallbackCost) {
+        tryBuy(2055, 'Visión barata para tu línea');
+      }
+    }
   }
 
-  if (recommendedBuys.length === 0) {
-    // Fallback por si tiene muy poco oro (< 75g)
-    const fallbackCost = 75;
-    if (currentGold >= fallbackCost) {
-      tryBuy(2055, 'Visión barata para tu línea');
-    }
-  }
-
-  const totalSpend = recommendedBuys.reduce((acc, b) => acc + b.cost, 0);
-  const remainingGold = Math.max(0, currentGold - totalSpend);
-  const spikeItemName = nextSpikeSlot?.name || getItemById(playerMeta.coreItems[0]).name;
-  const goldNeededForSpike = Math.max(0, (nextSpikeSlot?.cost || 2800) - currentGold);
+  const totalSpend = buildComplete ? 0 : recommendedBuys.reduce((acc, b) => acc + b.cost, 0);
+  const remainingGold = buildComplete ? currentGold : Math.max(0, currentGold - totalSpend);
+  const spikeItemName = buildComplete
+    ? 'Build completa'
+    : nextSpikeSlot?.name || getItemById(playerMeta.coreItems[0]).name;
+  const goldNeededForSpike = buildComplete
+    ? 0
+    : Math.max(0, (nextSpikeSlot?.cost || 2800) - currentGold);
 
   // Progreso en vivo de la Misión Activa
   let activeMissionProgress: ActiveMissionProgress = {
@@ -321,6 +446,7 @@ export function computeAdaptiveBuild(
       remainingGold,
       goldNeededForSpike,
       spikeItemName,
+      buildComplete,
       urgentPivot,
     },
     enemyThreats,

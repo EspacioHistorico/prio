@@ -146,7 +146,7 @@ export interface RunePagePayload {
 export interface ChampSlot {
   championId: number;
   championName: string;
-  role: Role | string;
+  role: Role | null;
   isPlayer?: boolean;
   summonerName?: string;
   recentWinrate?: number;
@@ -224,6 +224,7 @@ export interface Gameplan30s {
   playerChampionKey: string;
   playerIconUrl: string;
   enemyLaner: string | null;
+  enemyLanerConfidence: 'confirmed' | 'likely' | null;
   enemyChampionKey: string | null;
   enemyIconUrl: string | null;
   laneBriefing: {
@@ -256,6 +257,7 @@ export interface LiveItem {
   name: string;
   cost: number;
   count?: number;
+  slot?: number;
   iconUrl?: string;
 }
 
@@ -346,6 +348,7 @@ export interface AdaptiveBuildAdvice {
     remainingGold: number;
     goldNeededForSpike: number;
     spikeItemName: string;
+    buildComplete: boolean;
     urgentPivot?: string;
   };
   enemyThreats: EnemyThreat[];

@@ -93,6 +93,9 @@ export function loadConfig(): UserConfig {
     if (fs.existsSync(configPath)) {
       const raw = fs.readFileSync(configPath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<UserConfig>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Esquema de config.json inválido');
+      }
       return {
         ...DEFAULT_CONFIG,
         ...parsed,
@@ -103,7 +106,16 @@ export function loadConfig(): UserConfig {
       };
     }
   } catch (err) {
-    console.warn('[config] Error leyendo config.json, usando valores por defecto:', err);
+    console.warn('[config] Error leyendo config.json, respaldando como .corrupt y usando valores por defecto:', err);
+    try {
+      if (fs.existsSync(configPath)) {
+        const corruptPath = `${configPath}.corrupt`;
+        if (fs.existsSync(corruptPath)) fs.unlinkSync(corruptPath);
+        fs.renameSync(configPath, corruptPath);
+      }
+    } catch {
+      // No bloquear arranque
+    }
   }
   saveConfig(DEFAULT_CONFIG);
   return { ...DEFAULT_CONFIG };
@@ -124,6 +136,8 @@ export function saveConfig(next: UserConfig): UserConfig {
       )
     ),
   };
-  fs.writeFileSync(configPath, JSON.stringify(normalized, null, 2), 'utf8');
+  const tmpPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8');
+  fs.renameSync(tmpPath, configPath);
   return normalized;
 }

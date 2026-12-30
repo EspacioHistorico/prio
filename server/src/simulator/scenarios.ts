@@ -30,7 +30,7 @@ export function buildSimulatedChampSelect(config: UserConfig): ChampSelectState 
     allies: [
       { championId: 157, championName: 'Yasuo', role: 'TOP', summonerName: 'VientoSur', recentWinrate: 44, recentGames: 25, streak: -3 },
       { championId: 234, championName: 'Viego', role: 'JUNGLE', summonerName: 'RuinaLAT', recentWinrate: 58, recentGames: 19, streak: 3 },
-      { championId: 103, championName: '', role: playerRole, isPlayer: true, summonerName: config.summonerName || 'Tú' },
+      { championId: 0, championName: '', role: playerRole, isPlayer: true, summonerName: config.summonerName || 'Tú' },
       { championId: 222, championName: 'Jinx', role: 'BOTTOM', summonerName: 'PowPow99', recentWinrate: 52, recentGames: 31, streak: 1 },
       { championId: 412, championName: 'Thresh', role: 'UTILITY', summonerName: 'LanternGod', recentWinrate: 46, recentGames: 15, streak: -2 },
     ],
@@ -46,9 +46,14 @@ export function buildSimulatedChampSelect(config: UserConfig): ChampSelectState 
 
 export function buildSimulatedGameplanLobby(config: UserConfig): ChampSelectState {
   const cs = buildSimulatedChampSelect(config);
-  const playerChamp = config.championPool[0] || 'Ahri';
+  const rawPlayerChamp = config.championPool[0] || 'Ahri';
+  const resolved =
+    resolveChampion(rawPlayerChamp, { warn: false }) ||
+    resolveChampion('Ahri', { warn: false });
+  const playerChampId = resolved?.key || 103;
+  const playerChampName = resolved?.name || rawPlayerChamp;
   cs.allies = cs.allies.map((a) =>
-    a.isPlayer ? { ...a, championName: playerChamp } : a
+    a.isPlayer ? { ...a, championId: playerChampId, championName: playerChampName } : a
   );
   return cs;
 }

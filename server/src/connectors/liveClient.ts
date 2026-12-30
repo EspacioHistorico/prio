@@ -10,6 +10,7 @@ interface RawLiveItem {
   displayName: string;
   price: number;
   count: number;
+  slot?: number;
 }
 
 interface RawLivePlayer {
@@ -85,6 +86,7 @@ function normalizeItems(items: RawLiveItem[]): LiveItem[] {
       name: i.displayName || info.name,
       cost: i.price || info.cost,
       count: i.count,
+      slot: typeof i.slot === 'number' ? i.slot : undefined,
       iconUrl: getItemIconUrl(i.itemID),
     };
   });

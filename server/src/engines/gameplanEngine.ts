@@ -1,28 +1,93 @@
 import type {
+  ChampionPersonalStats,
   ChampSelectState,
   Gameplan30s,
   GameplanAlert,
+  LiveGameState,
+  Role,
   UserConfig,
 } from '../../../shared/types.js';
+import { mapPosition } from '../connectors/lcu.js';
 import { getChampionIconUrl, getItemById, getPatchVersion } from '../ddragon.js';
-import { resolveChampion } from './championMeta.js';
+import { resolveChampion, selectChampionVariant, type ChampionMeta } from './championMeta.js';
+
+export interface GameplanOptions {
+  liveGame?: LiveGameState | null;
+  manualVariants?: Record<number, string>;
+  personalStats?: ChampionPersonalStats[];
+}
+
+function resolveEnemyByRole(
+  role: Role,
+  champSelect: ChampSelectState,
+  liveGame?: LiveGameState | null
+): { meta: ChampionMeta | null; confidence: 'confirmed' | 'likely' | null } {
+  // 1) Con :2999 activo, position manda y se confirma
+  if (liveGame) {
+    const liveEnemy = liveGame.enemies.find((e) => mapPosition(e.position) === role);
+    if (liveEnemy) {
+      const meta = resolveChampion(liveEnemy.championName, { warn: false });
+      if (meta) return { meta, confidence: 'confirmed' };
+    }
+  }
+
+  // 2) Posición enemiga informada en Champ Select
+  const slotByRole = champSelect.enemies.find(
+    (e) => e.role === role && (e.championId || e.championName)
+  );
+  if (slotByRole) {
+    const meta = resolveChampion(slotByRole.championId || slotByRole.championName, { warn: false });
+    if (meta) return { meta, confidence: 'confirmed' };
+  }
+
+  // 3) Sin posición: solo dar rival probable si EXACTAMENTE un enemigo tiene ese rol
+  const unpositionedCandidates: ChampionMeta[] = [];
+  for (const e of champSelect.enemies) {
+    if (e.role) continue;
+    if (!e.championId && !e.championName) continue;
+    const meta = resolveChampion(e.championId || e.championName, { warn: false });
+    if (meta && meta.roles.includes(role)) {
+      unpositionedCandidates.push(meta);
+    }
+  }
+  if (unpositionedCandidates.length === 1) {
+    return { meta: unpositionedCandidates[0], confidence: 'likely' };
+  }
+
+  return { meta: null, confidence: null };
+}
 
 export function generateGameplan30s(
   champSelect: ChampSelectState,
-  config: UserConfig
-): Gameplan30s {
-  const playerSlot = champSelect.allies.find((a) => a.isPlayer) || champSelect.allies[0];
-  const playerRef = playerSlot?.championId || playerSlot?.championName || config.championPool[0];
-  const playerRole = (playerSlot?.role || champSelect.playerRole || config.primaryRole) as string;
+  config: UserConfig,
+  options?: GameplanOptions
+): Gameplan30s | null {
+  const playerSlot = champSelect.allies.find((a) => a.isPlayer) || null;
+  const playerRef = playerSlot?.championId || playerSlot?.championName || null;
+  if (!playerRef) return null;
 
-  const enemyLanerSlot =
-    champSelect.enemies.find((e) => e.role === playerRole && (e.championId || e.championName)) ||
-    null;
+  const effectiveRole: Role =
+    mapPosition(playerSlot?.role ?? undefined) ??
+    mapPosition(champSelect.playerRole) ??
+    config.primaryRole;
 
-  const playerMeta = resolveChampion(playerRef);
-  const enemyMeta = enemyLanerSlot
-    ? resolveChampion(enemyLanerSlot.championId || enemyLanerSlot.championName)
-    : null;
+  const rawPlayerMeta = resolveChampion(playerRef);
+  if (!rawPlayerMeta) return null;
+
+  const roleStat = options?.personalStats?.find(
+    (s) => s.championId === rawPlayerMeta.key && s.role === effectiveRole
+  );
+  const { meta: playerMeta } = selectChampionVariant(rawPlayerMeta, effectiveRole, {
+    manualVariantId: options?.manualVariants?.[rawPlayerMeta.key],
+    gamesInRole: roleStat?.games,
+    magicShare: roleStat?.magicShare,
+  });
+
+  const { meta: enemyMeta, confidence: enemyLanerConfidence } = resolveEnemyByRole(
+    effectiveRole,
+    champSelect,
+    options?.liveGame
+  );
 
   const allyMetas = champSelect.allies
     .map((a) => resolveChampion(a.championId || a.championName, { warn: false }))
@@ -80,16 +145,20 @@ export function generateGameplan30s(
     });
   }
 
-  const enemyJg = champSelect.enemies.find((e) => e.role === 'JUNGLE');
-  if (enemyJg) {
-    const jgMeta = resolveChampion(enemyJg.championId || enemyJg.championName, { warn: false });
-    if (jgMeta && (jgMeta.tags.includes('earlyDominant') || jgMeta.tags.includes('ganker'))) {
-      alerts.push({
-        severity: 'medium',
-        title: `Gank temprano: ${jgMeta.name}`,
-        detail: `${jgMeta.name} busca impacto entre el minuto 3:00 y 4:00. Coloca ward defensivo antes de pushear.`,
-      });
-    }
+  const { meta: jgMeta, confidence: jgConfidence } = resolveEnemyByRole(
+    'JUNGLE',
+    champSelect,
+    options?.liveGame
+  );
+  if (jgMeta && (jgMeta.tags.includes('earlyDominant') || jgMeta.tags.includes('ganker'))) {
+    alerts.push({
+      severity: 'medium',
+      title:
+        jgConfidence === 'likely'
+          ? `Gank temprano (probable): ${jgMeta.name}`
+          : `Gank temprano: ${jgMeta.name}`,
+      detail: `${jgMeta.name} busca impacto entre el minuto 3:00 y 4:00. Coloca ward defensivo antes de pushear.`,
+    });
   }
 
   // Win condition 5v5
@@ -162,10 +231,11 @@ export function generateGameplan30s(
 
   return {
     patch: getPatchVersion(),
-    playerChampion: playerMeta?.name || playerSlot?.championName || 'Tu campeón',
-    playerChampionKey: playerMeta?.id || '',
-    playerIconUrl: playerMeta ? getChampionIconUrl(playerMeta.id) : '',
+    playerChampion: playerMeta.name,
+    playerChampionKey: playerMeta.id,
+    playerIconUrl: getChampionIconUrl(playerMeta.id),
     enemyLaner: enemyMeta?.name ?? null,
+    enemyLanerConfidence,
     enemyChampionKey: enemyMeta?.id ?? null,
     enemyIconUrl: enemyMeta ? getChampionIconUrl(enemyMeta.id) : null,
     laneBriefing: {

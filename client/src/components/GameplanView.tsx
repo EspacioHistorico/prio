@@ -32,7 +32,12 @@ export function GameplanView({ gameplan }: GameplanViewProps) {
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-[#9BA8A8]">Plan de línea · Parche {gameplan.patch}</p>
+            <p className="text-[13px] text-[#9BA8A8]">
+              Plan de línea · Parche {gameplan.patch}
+              {gameplan.enemyLaner && gameplan.enemyLanerConfidence === 'likely' && (
+                <span className="ml-2 text-[#E9B949]">· Rival probable</span>
+              )}
+            </p>
             <h2 className="font-display text-[44px] font-bold leading-none text-[#E9EEEC] sm:text-[56px]">
               {gameplan.playerChampion}
               {gameplan.enemyLaner && (
