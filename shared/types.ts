@@ -183,12 +183,14 @@ export interface LoadoutExecutionState {
 }
 
 export type OverlayAnchor = 'left-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'custom';
+export type TabHudMode = 'soloq' | 'team';
 
 export interface OverlayConfig {
   enabled: boolean;
   liveBack: boolean;
   stayVisible: boolean;
   tabHudEnabled: boolean;
+  tabHudMode: TabHudMode;
   anchor: OverlayAnchor;
   hotkey: string;
   opacity: number; // 0.6..1
@@ -210,6 +212,7 @@ export interface TabEnemyCounter {
 export interface TabHudSnapshot {
   phase: ClientPhase;
   enabled: boolean;
+  mode: TabHudMode;
   liveAllowed: boolean;
   opacity: number;
   gameTimeSec: number;
@@ -233,6 +236,7 @@ export interface TabHudSnapshot {
   };
   allySynergy: {
     winConditionTitle: string;
+    pure1v9: boolean;
     carryHighlight: {
       championName: string;
       iconUrl: string;
@@ -244,6 +248,13 @@ export interface TabHudSnapshot {
   };
   enemyCounters: {
     threats: TabEnemyCounter[];
+    exploitableEnemy: {
+      championName: string;
+      iconUrl: string;
+      kda: string;
+      level: number;
+      note: string;
+    } | null;
     compAlerts: string[];
   };
   personalBack: {

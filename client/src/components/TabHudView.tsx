@@ -78,7 +78,16 @@ export function TabHudView() {
         className={`fixed left-1/2 top-[2vh] w-[min(860px,76vw)] -translate-x-1/2 border ${accent.border}/60 bg-[#101314]/[0.93]`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#2C3437] bg-[#E9EEEC] px-3.5 py-1.5 text-[#101314]">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                data.mode === 'soloq'
+                  ? 'bg-[#101314] text-[#E9B949]'
+                  : 'bg-[#101314] text-[#6AA8F7]'
+              }`}
+            >
+              {data.mode === 'soloq' ? 'SOLO Q' : 'EQUIPO'}
+            </span>
             <span className={`${accent.bg} ${accent.text} px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide`}>
               {macroPlan.badge}
             </span>
@@ -127,8 +136,16 @@ export function TabHudView() {
       {/* ALA IZQUIERDA: Tu equipo y sinergias */}
       <div className="fixed left-[1.2vw] top-1/2 w-[min(310px,20.5vw)] -translate-y-1/2 border border-[#2C3437] bg-[#101314]/[0.93]">
         <div className="border-b border-[#2C3437] bg-[#181D1F] px-3 py-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#58BD90]">
-            Tu equipo · Sinergias
+          <p
+            className={`text-[10px] font-bold uppercase tracking-wider ${
+              allySynergy.pure1v9 ? 'text-[#E9B949]' : 'text-[#58BD90]'
+            }`}
+          >
+            {data.mode === 'soloq'
+              ? allySynergy.pure1v9
+                ? 'Modo 1v9 · Carry individual'
+                : 'Solo Q · Con quién jugar'
+              : 'Tu equipo · Sinergias'}
           </p>
           <p className="font-display text-[19px] font-bold leading-tight text-[#E9EEEC]">
             {allySynergy.winConditionTitle}
@@ -192,43 +209,73 @@ export function TabHudView() {
 
         <div className="space-y-2 p-3">
           {enemyCounters.threats.length > 0 ? (
-            enemyCounters.threats.map((t) => (
-              <div key={t.championName} className="border border-[#2C3437] bg-[#181D1F]/80 p-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <img
-                      src={t.iconUrl}
-                      alt={t.championName}
-                      className="h-7 w-7 shrink-0 border border-[#2C3437] object-cover"
-                    />
-                    <div className="min-w-0 leading-tight">
-                      <p className="truncate text-[12px] font-bold text-[#E9EEEC]">
-                        {t.championName}{' '}
-                        <span className="font-normal text-[#9BA8A8] tabular-nums">{t.kda}</span>
-                      </p>
-                      <p className="text-[10px] font-semibold">
-                        <span className={t.damageType === 'AP' ? 'text-[#6AA8F7]' : t.damageType === 'AD' ? 'text-[#F0803C]' : 'text-[#9BA8A8]'}>
-                          {t.damageType}
-                        </span>{' '}
-                        <span className="text-[#9BA8A8]">· Nv {t.level}</span>
-                      </p>
+            enemyCounters.threats
+              .slice(0, data.mode === 'soloq' && enemyCounters.exploitableEnemy ? 2 : 3)
+              .map((t) => (
+                <div key={t.championName} className="border border-[#2C3437] bg-[#181D1F]/80 p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <img
+                        src={t.iconUrl}
+                        alt={t.championName}
+                        className="h-7 w-7 shrink-0 border border-[#2C3437] object-cover"
+                      />
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[12px] font-bold text-[#E9EEEC]">
+                          {t.championName}{' '}
+                          <span className="font-normal text-[#9BA8A8] tabular-nums">{t.kda}</span>
+                        </p>
+                        <p className="text-[10px] font-semibold">
+                          <span className={t.damageType === 'AP' ? 'text-[#6AA8F7]' : t.damageType === 'AD' ? 'text-[#F0803C]' : 'text-[#9BA8A8]'}>
+                            {t.damageType}
+                          </span>{' '}
+                          <span className="text-[#9BA8A8]">· Nv {t.level}</span>
+                        </p>
+                      </div>
                     </div>
+                    <span className={`shrink-0 px-1.5 py-0.5 text-[9px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
+                      {t.threatLevel}
+                    </span>
                   </div>
-                  <span className={`shrink-0 px-1.5 py-0.5 text-[9px] font-bold uppercase ${threatPill(t.threatLevel)}`}>
-                    {t.threatLevel}
-                  </span>
-                </div>
 
-                <p className="mt-1.5 text-[11px] leading-snug text-[#C9D2D1]">{t.counterTip}</p>
-                {t.recommendedItem && (
-                  <p className="mt-1 text-[10px] font-semibold text-[#E9B949]">
-                    Opción: {t.recommendedItem}
-                  </p>
-                )}
-              </div>
-            ))
+                  <p className="mt-1.5 text-[11px] leading-snug text-[#C9D2D1]">{t.counterTip}</p>
+                  {t.recommendedItem && (
+                    <p className="mt-1 text-[10px] font-semibold text-[#E9B949]">
+                      Opción: {t.recommendedItem}
+                    </p>
+                  )}
+                </div>
+              ))
           ) : (
             <p className="text-[12px] text-[#9BA8A8]">Sin amenazas registradas aún.</p>
+          )}
+
+          {data.mode === 'soloq' && enemyCounters.exploitableEnemy && (
+            <div className="border border-[#58BD90]/70 bg-[#181D1F]/90 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <img
+                    src={enemyCounters.exploitableEnemy.iconUrl}
+                    alt={enemyCounters.exploitableEnemy.championName}
+                    className="h-7 w-7 shrink-0 border border-[#58BD90]/60 object-cover"
+                  />
+                  <div className="min-w-0 leading-tight">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#58BD90]">
+                      Rival explotable
+                    </p>
+                    <p className="truncate text-[12px] font-bold text-[#E9EEEC]">
+                      {enemyCounters.exploitableEnemy.championName}{' '}
+                      <span className="font-normal text-[#9BA8A8] tabular-nums">
+                        {enemyCounters.exploitableEnemy.kda} · Nv {enemyCounters.exploitableEnemy.level}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-[#C9D2D1]">
+                {enemyCounters.exploitableEnemy.note}
+              </p>
+            </div>
           )}
 
           {enemyCounters.compAlerts.length > 0 && (

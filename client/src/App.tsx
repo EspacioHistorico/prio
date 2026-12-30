@@ -6,14 +6,16 @@ import { GameplanView } from './components/GameplanView';
 import { LiveCoachView } from './components/LiveCoachView';
 import { ProfileView } from './components/ProfileView';
 import { SettingsModal } from './components/SettingsModal';
+import { SoloQView } from './components/SoloQView';
 import { StatusBar } from './components/StatusBar';
 import { useMatches } from './hooks/useMatches';
 import { usePrio } from './hooks/usePrio';
 
-type Tab = 'profile' | 'draft' | 'plan' | 'live' | 'autopsy';
+type Tab = 'profile' | 'soloq' | 'draft' | 'plan' | 'live' | 'autopsy';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'profile', label: 'Perfil' },
+  { id: 'soloq', label: 'Solo Q' },
   { id: 'draft', label: 'Draft' },
   { id: 'plan', label: 'Plan' },
   { id: 'live', label: 'En Vivo' },
@@ -217,6 +219,35 @@ export default function App() {
             onSync={() => void matchData.syncMatches()}
             onRetry={() => void matchData.retry()}
             onSwitchToDemo={() => void setMode('simulator')}
+          />
+        )}
+
+        {activeTab === 'soloq' && (
+          <SoloQView
+            matches={matchData.matches}
+            stats={matchData.stats}
+            primaryRole={snapshot.config.primaryRole}
+            zenMode={snapshot.config.zenMode}
+            tabHudEnabled={Boolean(snapshot.config.overlay.tabHudEnabled)}
+            tabHudMode={snapshot.config.overlay.tabHudMode || 'soloq'}
+            onToggleTabHud={() =>
+              void updateConfig({
+                overlay: {
+                  ...snapshot.config.overlay,
+                  tabHudEnabled: !snapshot.config.overlay.tabHudEnabled,
+                },
+              })
+            }
+            onChangeTabHudMode={(m) =>
+              void updateConfig({
+                overlay: {
+                  ...snapshot.config.overlay,
+                  tabHudMode: m,
+                },
+              })
+            }
+            onOpenMatchAutopsy={(id) => void openMatchAutopsy(id)}
+            mode={snapshot.mode}
           />
         )}
 

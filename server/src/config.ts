@@ -36,6 +36,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   liveBack: false,
   stayVisible: false,
   tabHudEnabled: true,
+  tabHudMode: 'soloq',
   anchor: 'bottom-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
@@ -176,6 +177,7 @@ export function loadConfig(): UserConfig {
               typeof parsed.overlay?.tabHudEnabled === 'boolean'
                 ? parsed.overlay.tabHudEnabled
                 : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
+            tabHudMode: parsed.overlay?.tabHudMode === 'team' ? 'team' : 'soloq',
             anchor: normalizeOverlayAnchor(parsed.overlay?.anchor, Object.keys(positions).length > 0),
             hotkey:
               typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
@@ -252,6 +254,7 @@ export function saveConfig(next: UserConfig): UserConfig {
           typeof next.overlay?.tabHudEnabled === 'boolean'
             ? next.overlay.tabHudEnabled
             : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
+        tabHudMode: next.overlay?.tabHudMode === 'team' ? 'team' : 'soloq',
         anchor: normalizeOverlayAnchor(next.overlay?.anchor, Object.keys(positions).length > 0),
         hotkey:
           typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()

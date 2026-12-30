@@ -10,6 +10,7 @@ import type {
   PublicUserConfig,
   RiotRegion,
   Role,
+  TabHudMode,
   UpdateConfigRequest,
 } from '../../../shared/types';
 import { validateOverlayHotkey } from '../../../shared/overlayPolicy';
@@ -101,6 +102,7 @@ export function SettingsModal({
       liveBack: false,
       stayVisible: false,
       tabHudEnabled: true,
+      tabHudMode: 'soloq',
       anchor: 'bottom-left',
       hotkey: 'Alt+P',
       opacity: 0.92,
@@ -500,6 +502,29 @@ export function SettingsModal({
                 </span>
               </span>
             </label>
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              <span className="text-[12px] text-[#9BA8A8]">Modo del panel Tab:</span>
+              <div className="inline-flex overflow-hidden rounded-[4px] border border-[#2C3437]" role="group" aria-label="Modo del panel Tab">
+                {([
+                  ['soloq', 'Solo Q (1v9)'],
+                  ['team', 'Equipo / Flex'],
+                ] as [TabHudMode, string][]).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={(overlayCfg.tabHudMode || 'soloq') === m}
+                    onClick={() => setOverlayCfg({ ...overlayCfg, tabHudMode: m })}
+                    className={`min-h-[28px] px-2.5 text-[12px] font-semibold transition ${
+                      (overlayCfg.tabHudMode || 'soloq') === m
+                        ? 'bg-[#E9EEEC] text-[#101314]'
+                        : 'bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
               <input
                 type="checkbox"

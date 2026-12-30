@@ -14,7 +14,12 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
-## Resumen de mejora post-S2-F5 (Panel Táctico `Tab` + Mini-Overlay Pro compacto `276×126` + Tienda Riot 1-clic)
+## Resumen de mejora post-S2-F5 (Modo Solo Q 1v9 + Pestaña `Solo Q` + Panel Táctico `Tab` + Mini-Overlay Pro flexible)
+- **Modo Solo Q (1v9) y Pestaña `Solo Q`:**
+  - `shared/types.ts`, `server/src/config.ts`, `server/src/security.ts`: nuevo `overlay.tabHudMode: 'soloq' | 'team'` (por defecto `'soloq'`).
+  - `server/src/engines/tabStrategyEngine.ts`: en modo `soloq`, badges (`SOLO Q · CERRAR 1V9` / `ABRIR BRECHA` / `REMONTAR SOLO`), directivas individuales sin depender de 4 randoms, detección automática de **`pure1v9`** vs **único socio fiable**, reglas según el arquetipo del jugador y tarjeta **`RIVAL EXPLOTABLE`**.
+  - `client/src/components/TabHudView.tsx`: pill `SOLO Q` / `EQUIPO`, encabezado dinámico `MODO 1V9 · CARRY INDIVIDUAL` y tarjeta `Rival explotable` en el ala derecha.
+  - `client/src/components/SoloQView.tsx` + `App.tsx`: nueva pestaña **`Solo Q`** junto a `Perfil` con diagnóstico real de racha/LP Guard, pool óptimo Top 3 para subir, mayor fuga de LP, guía 1v9 personalizada por rol y switch directo **`Solo Q (1v9)` / `Equipo / Flex`** (también disponible en `SettingsModal.tsx`).
 - **Panel Táctico al mantener `Tab` (Tab HUD):**
   - `server/src/connectors/liveClient.ts`: parsea objetivos desde los eventos de `:2999` (`allyDragons`/`enemyDragons`, `allyTowers`/`enemyTowers`, `allyBarons`/`enemyBarons`).
   - `server/src/engines/tabStrategyEngine.ts` + `GET /api/tab-hud/state` + `/ws?view=tab-hud`: calcula estado de partida (`ahead` cerrar / `even` empatado / `behind` remontar), directivas macro por fase (`early`/`mid`/`late`), sinergias del equipo y carry aliado más fuerte, contramedidas contra las 3 amenazas rivales principales (con alertas AD/AP/cortacuras/penetración) y tu próximo back personal. Regido por `OVERLAY_LIVE_ALLOWED`.
