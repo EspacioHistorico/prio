@@ -4,6 +4,7 @@ import type {
   ClientPhase,
   FlashKey,
   ImportPartsConfig,
+  OverlayAnchor,
   OverlayConfig,
   OverlayHint,
   PublicUserConfig,
@@ -95,7 +96,15 @@ export function SettingsModal({
   const [autoLaunch, setAutoLaunch] = useState<boolean>(false);
   const [desktopNotice, setDesktopNotice] = useState<string | null>(null);
   const [overlayCfg, setOverlayCfg] = useState<OverlayConfig>(
-    config.overlay ?? { enabled: false, liveBack: false, hotkey: 'Alt+P', opacity: 0.92, positions: {} }
+    config.overlay ?? {
+      enabled: false,
+      liveBack: false,
+      stayVisible: false,
+      anchor: 'bottom-left',
+      hotkey: 'Alt+P',
+      opacity: 0.92,
+      positions: {},
+    }
   );
   const [hotkeyInput, setHotkeyInput] = useState(config.overlay?.hotkey || 'Alt+P');
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
@@ -480,7 +489,21 @@ export function SettingsModal({
                 onChange={(e) => setOverlayCfg({ ...overlayCfg, enabled: e.target.checked })}
                 className="h-4 w-4 accent-[#E9EEEC]"
               />
-              Activar Mini-Overlay (se oculta solo al minuto 1:30)
+              Activar Mini-Overlay
+            </label>
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={Boolean(overlayCfg.stayVisible)}
+                onChange={(e) => setOverlayCfg({ ...overlayCfg, stayVisible: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block font-medium">Mantener siempre visible en partida</span>
+                <span className="block text-[#9BA8A8]">
+                  Si lo desactivas, se oculta solo al minuto 1:30 hasta que pulses el atajo.
+                </span>
+              </span>
             </label>
             <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
               <input
@@ -496,6 +519,31 @@ export function SettingsModal({
                 </span>
               </span>
             </label>
+            <div>
+              <span className="mb-1.5 block text-[13px] text-[#9BA8A8]">Posición rápida</span>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Posición rápida del overlay">
+                {([
+                  ['bottom-left', 'Abajo izq.'],
+                  ['bottom-right', 'Abajo der.'],
+                  ['left-center', 'Izquierda'],
+                  ['top-left', 'Arriba izq.'],
+                ] as [OverlayAnchor, string][]).map(([anchor, label]) => (
+                  <button
+                    key={anchor}
+                    type="button"
+                    aria-pressed={overlayCfg.anchor === anchor}
+                    onClick={() => setOverlayCfg({ ...overlayCfg, anchor })}
+                    className={`min-h-[34px] rounded-[4px] border px-2 text-[13px] font-semibold transition ${
+                      overlayCfg.anchor === anchor
+                        ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
+                        : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1 block text-[13px] text-[#9BA8A8]">Atajo global</span>
@@ -543,7 +591,7 @@ export function SettingsModal({
                   }
                   className="min-h-[36px] rounded-[4px] border border-[#2C3437] bg-[#101314] px-3 text-[13px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8] disabled:opacity-50"
                 >
-                  Colocar overlay
+                  Colocar manualmente
                 </button>
                 {clientPhase === 'InProgress' && (
                   <span className="text-[13px] text-[#9BA8A8]">

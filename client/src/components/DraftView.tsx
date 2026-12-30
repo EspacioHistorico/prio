@@ -17,6 +17,7 @@ interface DraftViewProps {
   draftAnalysis: DraftAnalysisResult | null;
   zenMode: boolean;
   flashKey: FlashKey;
+  autoImportOnLock: boolean;
   importParts: ImportPartsConfig;
   patchVersion: string;
   loadout: LoadoutExecutionState | null;
@@ -24,6 +25,7 @@ interface DraftViewProps {
   onPrepareLoadout: (parts: LoadoutPart[]) => void;
   onFetchLoadoutPreview: () => Promise<LoadoutPreview | null>;
   onChangeFlashKey: (key: 'D' | 'F') => void;
+  onToggleAutoImportOnLock: () => void;
   onToggleImportPart: (part: LoadoutPart) => void;
   onSelectVariant?: (championId: number, variantId: string) => void;
   onSyncPool?: () => void;
@@ -39,6 +41,7 @@ export function DraftView({
   draftAnalysis,
   zenMode,
   flashKey,
+  autoImportOnLock,
   importParts,
   patchVersion,
   loadout,
@@ -46,6 +49,7 @@ export function DraftView({
   onPrepareLoadout,
   onFetchLoadoutPreview,
   onChangeFlashKey,
+  onToggleAutoImportOnLock,
   onToggleImportPart,
   onSelectVariant,
   onSyncPool,
@@ -296,6 +300,15 @@ export function DraftView({
                 </div>
               </div>
             )}
+            <label className="inline-flex cursor-pointer items-center gap-1.5 border-l border-[#101314]/20 pl-3 font-semibold">
+              <input
+                type="checkbox"
+                checked={autoImportOnLock}
+                onChange={onToggleAutoImportOnLock}
+                className="h-4 w-4 accent-[#101314]"
+              />
+              Auto al fijar (Runas · Hechizos · Tienda)
+            </label>
           </div>
 
           {isLockedSlab && (
@@ -318,6 +331,12 @@ export function DraftView({
             </div>
           )}
         </div>
+
+        {isLockedSlab && preview?.itemSet && (
+          <p className="mt-2.5 text-[13px] font-medium text-[#4A5658]">
+            Tienda de LoL: <strong className="text-[#101314]">{preview.itemSet.title}</strong> ({preview.itemSet.blocks.length} bloques: Salida, Primer back, Núcleo, Botas y Situacionales)
+          </p>
+        )}
 
         {isLockedSlab && loadout && loadout.championId === topPick.champId && loadout.results.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium">

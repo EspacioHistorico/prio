@@ -204,6 +204,7 @@ export default function App() {
             draftAnalysis={snapshot.draftAnalysis}
             zenMode={snapshot.config.zenMode}
             flashKey={snapshot.config.flashKey}
+            autoImportOnLock={snapshot.config.autoImportOnLock}
             importParts={snapshot.config.importParts}
             patchVersion={snapshot.connection.patchVersion}
             loadout={snapshot.loadout}
@@ -211,6 +212,9 @@ export default function App() {
             onPrepareLoadout={(parts) => void importLoadout(parts)}
             onFetchLoadoutPreview={fetchLoadoutPreview}
             onChangeFlashKey={(key) => void updateConfig({ flashKey: key })}
+            onToggleAutoImportOnLock={() =>
+              void updateConfig({ autoImportOnLock: !snapshot.config.autoImportOnLock })
+            }
             onToggleImportPart={(part) =>
               void updateConfig({
                 importParts: {

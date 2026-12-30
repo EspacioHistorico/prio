@@ -4,12 +4,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   computeOverlayVisibility,
+  resolveOverlayAnchorBounds,
   validateOverlayHotkey,
 } from '../../../../shared/overlayPolicy.js';
 import type { AppSnapshot } from '../../../../shared/types.js';
 import { DEFAULT_CONFIG } from '../../config.js';
 import { readLolWindowMode } from '../../connectors/gameCfg.js';
-import { toPublicConfig } from '../../security.js';
+import { sanitizeConfigUpdate, toPublicConfig } from '../../security.js';
 import {
   buildSimulatedGameplanLobby,
   buildSimulatedLiveGame,
@@ -126,9 +127,115 @@ describe('S2-F5 — Atajos, game.cfg, visibilidad y payload mínimo del Overlay'
     const ovLevel2 = buildOverlaySnapshot(makeSnapshot({ config: liveConfig }), true);
     expect(ovLevel2.liveBackData?.currentGold).toBe(1350);
     expect(ovLevel2.liveBackData?.options.length).toBeLessThanOrEqual(2);
+    expect(ovLevel2.liveBackData?.buildTrack.length).toBeGreaterThanOrEqual(3);
     const serialized2 = JSON.stringify(ovLevel2);
     expect(serialized2).not.toContain('enemyThreats');
     expect(serialized2).not.toContain('threatScore');
     expect(serialized2).not.toContain('5/1/2');
+  });
+
+  it('computeOverlayVisibility respeta stayVisible y sigue ocultando con toggle manual o fuera de partida', () => {
+    expect(
+      computeOverlayVisibility({
+        enabled: true,
+        phase: 'InProgress',
+        gameTimeSec: 300,
+        manualOverride: null,
+        stayVisible: true,
+      })
+    ).toBe(true);
+    expect(
+      computeOverlayVisibility({
+        enabled: true,
+        phase: 'InProgress',
+        gameTimeSec: 300,
+        manualOverride: false,
+        stayVisible: true,
+      })
+    ).toBe(false);
+    expect(
+      computeOverlayVisibility({
+        enabled: true,
+        phase: 'Lobby',
+        gameTimeSec: 0,
+        manualOverride: null,
+        stayVisible: true,
+      })
+    ).toBe(false);
+  });
+
+  it('resolveOverlayAnchorBounds calcula los 5 anclajes y cae a bottom-left si custom sale de pantalla', () => {
+    const wa = { x: 0, y: 0, width: 1920, height: 1080 };
+    const size = { width: 360, height: 228 };
+
+    expect(resolveOverlayAnchorBounds('bottom-left', wa, size)).toEqual({
+      x: 14,
+      y: 1080 - 228 - 265,
+    });
+    expect(resolveOverlayAnchorBounds('bottom-right', wa, size)).toEqual({
+      x: 1920 - 360 - 14,
+      y: 1080 - 228 - 295,
+    });
+    expect(resolveOverlayAnchorBounds('left-center', wa, size)).toEqual({
+      x: 14,
+      y: Math.round((1080 - 228) / 2),
+    });
+    expect(resolveOverlayAnchorBounds('top-left', wa, size)).toEqual({
+      x: 14,
+      y: 84,
+    });
+    expect(resolveOverlayAnchorBounds('custom', wa, size, { x: 200, y: 300 })).toEqual({
+      x: 200,
+      y: 300,
+    });
+    expect(resolveOverlayAnchorBounds('custom', wa, size, { x: 5000, y: 5000 })).toEqual({
+      x: 14,
+      y: 1080 - 228 - 265,
+    });
+  });
+
+  it('buildOverlaySnapshot construye plan, buildTrack y nextTarget en mitad de partida sin gameplan', () => {
+    const live = buildSimulatedLiveGame(DEFAULT_CONFIG, 25);
+    live.activePlayer.items = [];
+    const liveConfig = toPublicConfig({
+      ...DEFAULT_CONFIG,
+      overlay: { ...DEFAULT_CONFIG.overlay, enabled: true, liveBack: true, stayVisible: true, anchor: 'bottom-right' },
+    });
+    const snap = makeSnapshot({
+      config: liveConfig,
+      gameplan: null,
+      liveGame: live,
+      adaptiveBuild: computeAdaptiveBuild(live, null),
+    });
+
+    const ov = buildOverlaySnapshot(snap, true);
+    expect(ov.plan).not.toBeNull();
+    expect(ov.plan?.championName).toBe(live.activePlayer.championName);
+    expect(ov.plan?.championIconUrl).toContain('ddragon.leagueoflegends.com');
+    expect(ov.stayVisible).toBe(true);
+    expect(ov.liveBackData?.currentGold).toBe(25);
+    expect(ov.liveBackData?.buildTrack.length).toBeGreaterThanOrEqual(3);
+    expect(ov.liveBackData?.options.length).toBe(0);
+    expect(ov.liveBackData?.nextTarget).not.toBeNull();
+
+    const serialized = JSON.stringify(ov);
+    expect(serialized).not.toContain('enemyThreats');
+    expect(serialized).not.toContain('threatScore');
+    expect(serialized).not.toContain('winrate');
+  });
+
+  it('sanitizeConfigUpdate valida overlay.stayVisible y overlay.anchor', () => {
+    const updated = sanitizeConfigUpdate(
+      { overlay: { stayVisible: true, anchor: 'bottom-right' } },
+      DEFAULT_CONFIG
+    );
+    expect(updated.overlay.stayVisible).toBe(true);
+    expect(updated.overlay.anchor).toBe('bottom-right');
+
+    const invalid = sanitizeConfigUpdate(
+      { overlay: { anchor: 'invalid-corner' } },
+      updated
+    );
+    expect(invalid.overlay.anchor).toBe('bottom-right');
   });
 });

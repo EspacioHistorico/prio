@@ -182,9 +182,13 @@ export interface LoadoutExecutionState {
   auto: boolean;
 }
 
+export type OverlayAnchor = 'left-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'custom';
+
 export interface OverlayConfig {
   enabled: boolean;
   liveBack: boolean;
+  stayVisible: boolean;
+  anchor: OverlayAnchor;
   hotkey: string;
   opacity: number; // 0.6..1
   positions: Record<string, { x: number; y: number }>;
@@ -199,14 +203,18 @@ export interface OverlaySnapshot {
   phase: ClientPhase;
   enabled: boolean;
   liveBack: boolean;
+  stayVisible: boolean;
+  hotkey: string;
   liveAllowed: boolean;
   opacity: number;
   gameTimeSec: number;
   plan: {
     championName: string;
+    championIconUrl: string;
     confirmedEnemy: string | null;
     laneRule: string;
     coreItems: { itemId: number; name: string; iconUrl: string }[];
+    bootsItem: { itemId: number; name: string; iconUrl: string } | null;
     situationalItem: { itemId: number; name: string; iconUrl: string } | null;
     missionTitle: string | null;
   } | null;
@@ -214,6 +222,21 @@ export interface OverlaySnapshot {
     currentGold: number;
     buildComplete: boolean;
     discountAvailable: boolean;
+    goldNeededForSpike: number;
+    spikeItemName: string;
+    buildTrack: {
+      itemId: number;
+      name: string;
+      iconUrl: string;
+      status: 'owned' | 'next' | 'planned';
+    }[];
+    nextTarget: {
+      itemId: number;
+      name: string;
+      payNow: number;
+      cost: number;
+      iconUrl: string;
+    } | null;
     options: {
       id: 'spike' | 'respuesta' | 'flexible';
       label: string;

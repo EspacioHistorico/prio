@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { UserConfig } from '../../shared/types.js';
+import type { OverlayAnchor, UserConfig } from '../../shared/types.js';
 
 const moduleDir =
   typeof __dirname === 'string' && __dirname.length > 0
@@ -16,9 +16,26 @@ export const DEFAULT_SPELLS_BY_ROLE: Record<UserConfig['primaryRole'], [number, 
   UTILITY: [4, 14],
 };
 
+const VALID_OVERLAY_ANCHORS = new Set<OverlayAnchor>([
+  'left-center',
+  'bottom-left',
+  'bottom-right',
+  'top-left',
+  'custom',
+]);
+
+function normalizeOverlayAnchor(raw: unknown, hasPositions: boolean): OverlayAnchor {
+  if (typeof raw === 'string' && VALID_OVERLAY_ANCHORS.has(raw as OverlayAnchor)) {
+    return raw as OverlayAnchor;
+  }
+  return hasPositions ? 'custom' : 'bottom-left';
+}
+
 export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   enabled: false,
   liveBack: false,
+  stayVisible: false,
+  anchor: 'bottom-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
   positions: {},
@@ -144,22 +161,27 @@ export function loadConfig(): UserConfig {
           parsed.spellsByChampion && typeof parsed.spellsByChampion === 'object'
             ? { ...parsed.spellsByChampion }
             : {},
-        overlay: {
-          enabled: Boolean(parsed.overlay?.enabled),
-          liveBack: Boolean(parsed.overlay?.liveBack),
-          hotkey:
-            typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
-              ? parsed.overlay.hotkey.trim()
-              : DEFAULT_OVERLAY_CONFIG.hotkey,
-          opacity:
-            typeof parsed.overlay?.opacity === 'number' && Number.isFinite(parsed.overlay.opacity)
-              ? Math.max(0.6, Math.min(1, parsed.overlay.opacity))
-              : DEFAULT_OVERLAY_CONFIG.opacity,
-          positions:
+        overlay: (() => {
+          const positions =
             parsed.overlay?.positions && typeof parsed.overlay.positions === 'object'
               ? { ...parsed.overlay.positions }
-              : {},
-        },
+              : {};
+          return {
+            enabled: Boolean(parsed.overlay?.enabled),
+            liveBack: Boolean(parsed.overlay?.liveBack),
+            stayVisible: Boolean(parsed.overlay?.stayVisible),
+            anchor: normalizeOverlayAnchor(parsed.overlay?.anchor, Object.keys(positions).length > 0),
+            hotkey:
+              typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
+                ? parsed.overlay.hotkey.trim()
+                : DEFAULT_OVERLAY_CONFIG.hotkey,
+            opacity:
+              typeof parsed.overlay?.opacity === 'number' && Number.isFinite(parsed.overlay.opacity)
+                ? Math.max(0.6, Math.min(1, parsed.overlay.opacity))
+                : DEFAULT_OVERLAY_CONFIG.opacity,
+            positions,
+          };
+        })(),
       };
     }
   } catch (err) {
@@ -207,22 +229,27 @@ export function saveConfig(next: UserConfig): UserConfig {
       next.spellsByChampion && typeof next.spellsByChampion === 'object'
         ? { ...next.spellsByChampion }
         : {},
-    overlay: {
-      enabled: Boolean(next.overlay?.enabled),
-      liveBack: Boolean(next.overlay?.liveBack),
-      hotkey:
-        typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()
-          ? next.overlay.hotkey.trim()
-          : DEFAULT_OVERLAY_CONFIG.hotkey,
-      opacity:
-        typeof next.overlay?.opacity === 'number' && Number.isFinite(next.overlay.opacity)
-          ? Math.max(0.6, Math.min(1, next.overlay.opacity))
-          : DEFAULT_OVERLAY_CONFIG.opacity,
-      positions:
+    overlay: (() => {
+      const positions =
         next.overlay?.positions && typeof next.overlay.positions === 'object'
           ? { ...next.overlay.positions }
-          : {},
-    },
+          : {};
+      return {
+        enabled: Boolean(next.overlay?.enabled),
+        liveBack: Boolean(next.overlay?.liveBack),
+        stayVisible: Boolean(next.overlay?.stayVisible),
+        anchor: normalizeOverlayAnchor(next.overlay?.anchor, Object.keys(positions).length > 0),
+        hotkey:
+          typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()
+            ? next.overlay.hotkey.trim()
+            : DEFAULT_OVERLAY_CONFIG.hotkey,
+        opacity:
+          typeof next.overlay?.opacity === 'number' && Number.isFinite(next.overlay.opacity)
+            ? Math.max(0.6, Math.min(1, next.overlay.opacity))
+            : DEFAULT_OVERLAY_CONFIG.opacity,
+        positions,
+      };
+    })(),
   };
   const tmpPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8');

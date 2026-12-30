@@ -1,4 +1,4 @@
-import type { ClientPhase } from './types.js';
+import type { ClientPhase, OverlayAnchor } from './types.js';
 
 /**
  * Permite desactivar el Nivel 2 (datos en vivo en el overlay) en compilación pública
@@ -70,9 +70,54 @@ export function computeOverlayVisibility(params: {
   phase: ClientPhase;
   gameTimeSec: number;
   manualOverride: boolean | null;
+  stayVisible?: boolean;
 }): boolean {
   if (!params.enabled) return false;
   if (!isOverlayGamePhase(params.phase)) return false;
   if (params.manualOverride !== null) return params.manualOverride;
+  if (params.stayVisible) return true;
   return params.phase === 'GameStart' || params.gameTimeSec < 90;
+}
+
+export function resolveOverlayAnchorBounds(
+  anchor: OverlayAnchor,
+  workArea: { x: number; y: number; width: number; height: number },
+  size: { width: number; height: number },
+  customPos?: { x: number; y: number }
+): { x: number; y: number } {
+  if (anchor === 'custom' && customPos) {
+    const onScreen =
+      customPos.x >= workArea.x - 40 &&
+      customPos.x + size.width <= workArea.x + workArea.width + 40 &&
+      customPos.y >= workArea.y - 40 &&
+      customPos.y + size.height <= workArea.y + workArea.height + 40;
+    if (onScreen) {
+      return { x: Math.round(customPos.x), y: Math.round(customPos.y) };
+    }
+  }
+
+  switch (anchor) {
+    case 'bottom-right':
+      return {
+        x: Math.max(workArea.x + 14, workArea.x + workArea.width - size.width - 14),
+        y: Math.max(workArea.y + 14, workArea.y + workArea.height - size.height - 295),
+      };
+    case 'left-center':
+      return {
+        x: workArea.x + 14,
+        y: workArea.y + Math.round((workArea.height - size.height) / 2),
+      };
+    case 'top-left':
+      return {
+        x: workArea.x + 14,
+        y: workArea.y + 84,
+      };
+    case 'bottom-left':
+    case 'custom':
+    default:
+      return {
+        x: workArea.x + 14,
+        y: Math.max(workArea.y + 14, workArea.y + workArea.height - size.height - 265),
+      };
+  }
 }

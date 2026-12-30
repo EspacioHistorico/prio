@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { validateOverlayHotkey } from '../../shared/overlayPolicy.js';
 import type {
   ApiError,
+  OverlayAnchor,
   PublicUserConfig,
   RiotRegion,
   Role,
@@ -19,6 +20,13 @@ export const ALLOWED_ORIGINS = new Set<string>([
 const VALID_REGIONS = new Set<RiotRegion>(['LA1', 'LA2', 'BR1', 'NA1', 'EUW1', 'KR']);
 const VALID_ROLES = new Set<Role>(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
 const VALID_CLASSIC_SPELLS = new Set<number>([1, 3, 4, 6, 7, 11, 12, 14, 21]);
+const VALID_OVERLAY_ANCHORS = new Set<OverlayAnchor>([
+  'left-center',
+  'bottom-left',
+  'bottom-right',
+  'top-left',
+  'custom',
+]);
 const SPELL_CHAMP_KEY_RE = /^\d+:(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$/;
 
 function isValidSpellPair(val: unknown): val is [number, number] {
@@ -166,6 +174,10 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     const ov = input.overlay as Record<string, unknown>;
     if (typeof ov.enabled === 'boolean') next.overlay.enabled = ov.enabled;
     if (typeof ov.liveBack === 'boolean') next.overlay.liveBack = ov.liveBack;
+    if (typeof ov.stayVisible === 'boolean') next.overlay.stayVisible = ov.stayVisible;
+    if (typeof ov.anchor === 'string' && VALID_OVERLAY_ANCHORS.has(ov.anchor as OverlayAnchor)) {
+      next.overlay.anchor = ov.anchor as OverlayAnchor;
+    }
     if (typeof ov.hotkey === 'string') {
       const checked = validateOverlayHotkey(ov.hotkey);
       if (checked.ok) next.overlay.hotkey = checked.normalized;

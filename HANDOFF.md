@@ -2,17 +2,31 @@
 
 > Última actualización: **2026-12-30** por **Antigravity**
 
-## Estado actual: **Sprint 2 COMPLETO (S2-F0 a S2-F5 implementadas · pendientes de prueba real en LoL)** sobre `SPRINT_2_SPEC.md`
+## Estado actual: **Sprint 2 COMPLETO + Overlay Pro & Tienda 1-clic** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`
-- **Instalador Windows final (Sprint 2):** `desktop\release\Prio Setup 0.1.0.exe` (**116.40 MB**, NSIS x64 por usuario, sin firma de código en pruebas)
+- **Instalador Windows final:** `desktop\release\Prio Setup 0.1.0.exe` (NSIS x64 por usuario, sin firma de código en pruebas)
 - **App portable:** `desktop\release\win-unpacked\Prio.exe`
 - **Documento para Riot Games:** `docs\RIOT_COMPLIANCE.md`
 - **Estado de checks:**
   - `npm.cmd run typecheck` + `npm.cmd run desktop:typecheck` → OK (0 errores en servidor, cliente y escritorio)
-  - `npm.cmd test` → **92/92 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3 + 3 S2-F4 + 4 S2-F5)
+  - `npm.cmd test` → **96/96 tests en verde** (`vitest`: 8 F0 + 9 F1 + 10 F2 + 5 F3 + 7 engines + 15 S2-F0 + 11 S2-F1 + 9 S2-F2 + 11 S2-F3 + 3 S2-F4 + 8 S2-F5)
   - `npm.cmd run build` → OK (`client/dist/` + `server/dist/`)
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
+
+## Resumen de mejora post-S2-F5 (Mini-Overlay Pro `360×228` + Tienda Riot 1-clic)
+- **`shared/types.ts` y `shared/overlayPolicy.ts`:**
+  - Nuevos campos `OverlayConfig.stayVisible` (por defecto `false`) y `OverlayConfig.anchor` (`'left-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'custom'`, por defecto `'bottom-left'`).
+  - `computeOverlayVisibility` soporta `stayVisible: true` para mantener el overlay visible en partida más allá del minuto `1:30` (el atajo global y el fin de partida siguen mandando).
+  - `resolveOverlayAnchorBounds` posiciona el overlay en **Abajo izquierda** (despeja chat/retrato), **Abajo derecha** (despeja minimapa), **Izquierda**, **Arriba izquierda** o posición personalizada con respaldo automático si sale de pantalla.
+- **`server/src/engines/overlayBuilder.ts`:**
+  - Si Prio se reinicia a mitad de partida sin `gameplan`, resuelve `playerMeta` desde `liveGame.activePlayer.championName` para que el overlay siempre muestre datos.
+  - Incluye `championIconUrl`, `bootsItem`, `buildTrack` (ruta propia de hasta 5 ítems con estado `'owned' | 'next' | 'planned'`, cero datos enemigos) y `nextTarget` (próximo componente/ítem con `payNow` y barra de progreso cuando aún no alcanza para comprar).
+- **`desktop/src/overlay.ts` y `client/src/components/OverlayView.tsx`:**
+  - Rediseño a `360×228`: cabecera Losa `#E9EEEC` con icono de campeón, oro, pill de estado (`Back listo` / `Faltan Xg` / `Build completa`) y etiqueta del atajo; franja `TU BUILD` con iconos `34×34` (`✓` en comprados, borde dorado en siguiente); filas de próximo back con iconos reales, descuento exacto (`-Xg`) o tarjeta de `Próxima compra` con barra de progreso.
+- **`client/src/components/SettingsModal.tsx` y `DraftView.tsx`:**
+  - Ajustes añade **"Mantener siempre visible en partida"** y selector rápido de esquina (**Abajo izq.**, **Abajo der.**, **Izquierda**, **Arriba izq.**).
+  - Draft añade el toggle **`Auto al fijar (Runas · Hechizos · Tienda)`** junto al selector de Destello (`D`/`F`) y muestra el resumen de los 8 bloques que se escriben en la tienda oficial de Riot.
 
 ## Resumen de fase S2-F5 (Mini-Overlay sobre LoL y `docs/RIOT_COMPLIANCE.md`)
 - **`shared/overlayPolicy.ts`:** `OVERLAY_LIVE_ALLOWED = true` (interruptor único para retirar Nivel 2 en la versión pública), `validateOverlayHotkey` (exige modificador y rechaza `Alt+Q/W/E/R/D/F/V` y `Alt+1..7`), y `computeOverlayVisibility` (visible en carga hasta `1:30`, oculto después, `manualOverride` hasta fin de partida).

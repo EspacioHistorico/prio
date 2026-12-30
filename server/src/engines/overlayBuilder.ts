@@ -1,7 +1,14 @@
 import { OVERLAY_LIVE_ALLOWED } from '../../../shared/overlayPolicy.js';
 import type { AppSnapshot, OverlaySnapshot } from '../../../shared/types.js';
-import { getItemById, getItemIconUrl } from '../ddragon.js';
+import { getChampionIconUrl, getItemById, getItemIconUrl } from '../ddragon.js';
 import { resolveChampion } from './championMeta.js';
+import {
+  buildInventoryMap,
+  COMPLETED_BOOTS_IDS,
+  ownsCompletedBoots,
+  ownsOrUpgraded,
+  quote,
+} from './purchaseEngine.js';
 
 /**
  * Construye el payload mínimo del Mini-Overlay (SPRINT_2_SPEC.md sección 7.3).
@@ -12,19 +19,26 @@ export function buildOverlaySnapshot(
   liveAllowed: boolean = OVERLAY_LIVE_ALLOWED
 ): OverlaySnapshot {
   const gp = snapshot.gameplan;
-  let plan: OverlaySnapshot['plan'] = null;
-
-  if (gp) {
-    const playerMeta = resolveChampion(gp.playerChampionKey || gp.playerChampion, { warn: false });
-    const coreIds = playerMeta ? playerMeta.coreItems.slice(0, 3) : [];
-    const situationalId = playerMeta
-      ? snapshot.adaptiveBuild && snapshot.adaptiveBuild.enemyDamageSplit.ap > snapshot.adaptiveBuild.enemyDamageSplit.ad
-        ? playerMeta.mrDefItem
-        : playerMeta.armorDefItem
+  const liveChampRef = snapshot.liveGame?.activePlayer.championName;
+  const playerMeta = gp
+    ? resolveChampion(gp.playerChampionKey || gp.playerChampion, { warn: false })
+    : liveChampRef
+      ? resolveChampion(liveChampRef, { warn: false })
       : null;
 
+  const coreIds = playerMeta ? playerMeta.coreItems.slice(0, 3) : [];
+  const bootsId = playerMeta?.bootsItem && playerMeta.bootsItem > 0 ? playerMeta.bootsItem : null;
+  const situationalId = playerMeta
+    ? snapshot.adaptiveBuild && snapshot.adaptiveBuild.enemyDamageSplit.ap > snapshot.adaptiveBuild.enemyDamageSplit.ad
+      ? playerMeta.mrDefItem
+      : playerMeta.armorDefItem
+    : null;
+
+  let plan: OverlaySnapshot['plan'] = null;
+  if (gp && playerMeta) {
     plan = {
       championName: gp.playerChampion,
+      championIconUrl: getChampionIconUrl(playerMeta.id),
       confirmedEnemy: gp.enemyLanerConfidence === 'confirmed' ? gp.enemyLaner : null,
       laneRule: gp.laneBriefing.playTip || gp.laneBriefing.tradeRule,
       coreItems: coreIds.map((id) => ({
@@ -32,6 +46,40 @@ export function buildOverlaySnapshot(
         name: getItemById(id).name,
         iconUrl: getItemIconUrl(id),
       })),
+      bootsItem: bootsId
+        ? {
+            itemId: bootsId,
+            name: getItemById(bootsId).name,
+            iconUrl: getItemIconUrl(bootsId),
+          }
+        : null,
+      situationalItem: situationalId
+        ? {
+            itemId: situationalId,
+            name: getItemById(situationalId).name,
+            iconUrl: getItemIconUrl(situationalId),
+          }
+        : null,
+      missionTitle: snapshot.activeMission?.title ?? null,
+    };
+  } else if (playerMeta) {
+    plan = {
+      championName: playerMeta.name,
+      championIconUrl: getChampionIconUrl(playerMeta.id),
+      confirmedEnemy: null,
+      laneRule: 'Plan de build activo',
+      coreItems: coreIds.map((id) => ({
+        itemId: id,
+        name: getItemById(id).name,
+        iconUrl: getItemIconUrl(id),
+      })),
+      bootsItem: bootsId
+        ? {
+            itemId: bootsId,
+            name: getItemById(bootsId).name,
+            iconUrl: getItemIconUrl(bootsId),
+          }
+        : null,
       situationalItem: situationalId
         ? {
             itemId: situationalId,
@@ -44,31 +92,113 @@ export function buildOverlaySnapshot(
   }
 
   const canShowLive = Boolean(liveAllowed && snapshot.config.overlay.liveBack && snapshot.adaptiveBuild);
-  const liveBackData: OverlaySnapshot['liveBackData'] = canShowLive
-    ? {
-        currentGold: snapshot.adaptiveBuild!.nextBack.currentGold,
-        buildComplete: snapshot.adaptiveBuild!.nextBack.buildComplete,
-        discountAvailable: snapshot.adaptiveBuild!.nextBack.discountAvailable,
-        options: snapshot.adaptiveBuild!.nextBack.options.slice(0, 2).map((opt) => ({
-          id: opt.id,
-          label: opt.label,
-          totalSpend: opt.totalSpend,
-          buys: opt.buys.slice(0, 3).map((b) => ({
-            itemId: b.itemId,
-            name: b.name,
-            payNow: b.payNow,
-            cost: b.cost,
-            discount: b.discount,
-            iconUrl: b.iconUrl,
-          })),
-        })),
+  let liveBackData: OverlaySnapshot['liveBackData'] = null;
+
+  if (canShowLive) {
+    const nb = snapshot.adaptiveBuild!.nextBack;
+    const inventory = buildInventoryMap(snapshot.liveGame?.activePlayer.items || []);
+    const hasCompletedBoots = ownsCompletedBoots(inventory);
+    const isOwnedItem = (itemId: number): boolean => {
+      if (COMPLETED_BOOTS_IDS.has(itemId) && hasCompletedBoots) return true;
+      return ownsOrUpgraded(itemId, inventory);
+    };
+
+    // Ruta de build estrictamente basada en el plan propio + inventario propio
+    const rawTrackIds = [coreIds[0], bootsId, coreIds[1], coreIds[2], situationalId].filter(
+      (id): id is number => typeof id === 'number' && id > 0
+    );
+    const dedupTrackIds = Array.from(new Set(rawTrackIds)).slice(0, 5);
+    let markedNext = false;
+    const buildTrack: NonNullable<OverlaySnapshot['liveBackData']>['buildTrack'] = dedupTrackIds.map(
+      (itemId) => {
+        const owned = isOwnedItem(itemId);
+        let status: 'owned' | 'next' | 'planned' = 'planned';
+        if (owned) {
+          status = 'owned';
+        } else if (!nb.buildComplete && !markedNext) {
+          status = 'next';
+          markedNext = true;
+        }
+        return {
+          itemId,
+          name: getItemById(itemId).name,
+          iconUrl: getItemIconUrl(itemId),
+          status,
+        };
       }
-    : null;
+    );
+
+    const options: NonNullable<OverlaySnapshot['liveBackData']>['options'] = nb.options
+      .slice(0, 2)
+      .map((opt) => ({
+        id: opt.id,
+        label: opt.label,
+        totalSpend: opt.totalSpend,
+        buys: opt.buys.slice(0, 3).map((b) => ({
+          itemId: b.itemId,
+          name: b.name,
+          payNow: b.payNow,
+          cost: b.cost,
+          discount: b.discount,
+          iconUrl: b.iconUrl,
+        })),
+      }));
+
+    let nextTarget: NonNullable<OverlaySnapshot['liveBackData']>['nextTarget'] = null;
+    if (!nb.buildComplete && options.length === 0 && playerMeta) {
+      const nextTrack = buildTrack.find((item) => item.status === 'next');
+      const nextId = nextTrack?.itemId ?? playerMeta.coreItems[0];
+      const nextInfo = getItemById(nextId);
+      const candidateSet = new Set<number>(nextInfo.from || []);
+      if (nextId === playerMeta.coreItems[0] && playerMeta.firstComponent > 0) {
+        candidateSet.add(playerMeta.firstComponent);
+      }
+      candidateSet.add(nextId);
+
+      const quotedCandidates: { itemId: number; name: string; payNow: number; cost: number; iconUrl: string }[] = [];
+      for (const cid of candidateSet) {
+        if (!cid || cid <= 0 || isOwnedItem(cid)) continue;
+        const q = quote(cid, inventory, { discountAvailable: nb.discountAvailable });
+        if (q.payNow <= 0) continue;
+        const info = getItemById(cid);
+        quotedCandidates.push({
+          itemId: cid,
+          name: info.name,
+          payNow: q.payNow,
+          cost: info.cost,
+          iconUrl: getItemIconUrl(cid),
+        });
+      }
+
+      const unaffordable = quotedCandidates
+        .filter((c) => c.payNow > nb.currentGold)
+        .sort((a, b) => a.payNow - b.payNow);
+
+      nextTarget =
+        unaffordable[0] ??
+        quotedCandidates.find((c) => c.itemId === nextId) ??
+        quotedCandidates.sort((a, b) => a.payNow - b.payNow)[0] ??
+        null;
+    }
+
+    liveBackData = {
+      currentGold: nb.currentGold,
+      buildComplete: nb.buildComplete,
+      discountAvailable: nb.discountAvailable,
+      goldNeededForSpike: nb.goldNeededForSpike,
+      spikeItemName: nb.spikeItemName,
+      buildTrack,
+      nextTarget,
+      options,
+    };
+  }
 
   return {
     phase: snapshot.phase,
     enabled: Boolean(snapshot.config.overlay.enabled),
     liveBack: Boolean(snapshot.config.overlay.liveBack),
+    stayVisible: Boolean(snapshot.config.overlay.stayVisible),
+    hotkey: snapshot.config.overlay.hotkey,
     liveAllowed: Boolean(liveAllowed),
     opacity: snapshot.config.overlay.opacity,
     gameTimeSec: snapshot.liveGame?.gameTime ?? 0,

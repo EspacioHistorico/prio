@@ -2,13 +2,14 @@ import { BrowserWindow, globalShortcut, screen } from 'electron';
 import {
   computeOverlayVisibility,
   isOverlayGamePhase,
+  resolveOverlayAnchorBounds,
   validateOverlayHotkey,
 } from '../../shared/overlayPolicy.js';
 import type { ClientPhase, OverlayConfig } from '../../shared/types.js';
 import { PRIO_URL } from './serverHost.js';
 
-export const OVERLAY_WIDTH = 320;
-export const OVERLAY_HEIGHT = 148;
+export const OVERLAY_WIDTH = 360;
+export const OVERLAY_HEIGHT = 228;
 
 interface OverlaySnapshotBrief {
   phase: ClientPhase;
@@ -29,6 +30,8 @@ export class OverlayController {
   private overlayConfig: OverlayConfig = {
     enabled: false,
     liveBack: false,
+    stayVisible: false,
+    anchor: 'bottom-left',
     hotkey: 'Alt+P',
     opacity: 0.92,
     positions: {},
@@ -74,28 +77,28 @@ export class OverlayController {
     const primary = screen.getPrimaryDisplay();
     const allDisplays = screen.getAllDisplays();
     const positions = this.overlayConfig.positions || {};
+    const anchor = this.overlayConfig.anchor || 'bottom-left';
 
-    for (const d of allDisplays) {
-      const saved = positions[String(d.id)];
-      if (saved) {
-        const wa = d.workArea;
-        const onScreen =
-          saved.x >= wa.x - 40 &&
-          saved.x + OVERLAY_WIDTH <= wa.x + wa.width + 40 &&
-          saved.y >= wa.y - 40 &&
-          saved.y + OVERLAY_HEIGHT <= wa.y + wa.height + 40;
-        if (onScreen) {
-          return { x: saved.x, y: saved.y, displayId: String(d.id) };
+    if (anchor === 'custom') {
+      for (const d of allDisplays) {
+        const saved = positions[String(d.id)];
+        if (saved) {
+          const coords = resolveOverlayAnchorBounds(
+            'custom',
+            d.workArea,
+            { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT },
+            saved
+          );
+          return { x: coords.x, y: coords.y, displayId: String(d.id) };
         }
       }
     }
 
-    const wa = primary.workArea;
-    return {
-      x: wa.x + 12,
-      y: wa.y + Math.round((wa.height - OVERLAY_HEIGHT) / 2),
-      displayId: String(primary.id),
-    };
+    const coords = resolveOverlayAnchorBounds(anchor, primary.workArea, {
+      width: OVERLAY_WIDTH,
+      height: OVERLAY_HEIGHT,
+    });
+    return { x: coords.x, y: coords.y, displayId: String(primary.id) };
   }
 
   private createWindow(positioning: boolean): BrowserWindow {
@@ -216,6 +219,7 @@ export class OverlayController {
       phase: this.currentPhase,
       gameTimeSec: this.gameTimeSec,
       manualOverride: this.manualOverride,
+      stayVisible: this.overlayConfig.stayVisible,
     });
 
     if (!isOverlayGamePhase(this.currentPhase) || !this.overlayConfig.enabled) {
@@ -232,8 +236,25 @@ export class OverlayController {
             win.showInactive();
           }
         });
-      } else if (!this.win.isVisible()) {
-        this.win.showInactive();
+      } else {
+        const pos = this.resolvePosition();
+        const bounds = this.win.getBounds();
+        if (
+          bounds.x !== pos.x ||
+          bounds.y !== pos.y ||
+          bounds.width !== OVERLAY_WIDTH ||
+          bounds.height !== OVERLAY_HEIGHT
+        ) {
+          this.win.setBounds({
+            x: pos.x,
+            y: pos.y,
+            width: OVERLAY_WIDTH,
+            height: OVERLAY_HEIGHT,
+          });
+        }
+        if (!this.win.isVisible()) {
+          this.win.showInactive();
+        }
       }
     } else if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
       this.win.hide();
@@ -266,13 +287,17 @@ export class OverlayController {
       ...(this.overlayConfig.positions || {}),
       [String(display.id)]: { x: Math.round(b.x), y: Math.round(b.y) },
     };
-    this.overlayConfig = { ...this.overlayConfig, positions: nextPositions };
+    this.overlayConfig = {
+      ...this.overlayConfig,
+      anchor: 'custom',
+      positions: nextPositions,
+    };
 
     try {
       await fetch(`${PRIO_URL}/api/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ overlay: { positions: nextPositions } }),
+        body: JSON.stringify({ overlay: { anchor: 'custom', positions: nextPositions } }),
       });
     } catch {
       // Guardar localmente aunque el servidor tarde

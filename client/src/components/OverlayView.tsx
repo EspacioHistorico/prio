@@ -12,7 +12,6 @@ export function OverlayView() {
     const applyThrottled = (next: OverlaySnapshot) => {
       const now = Date.now();
       const elapsed = now - lastRenderAtRef.current;
-      // Sección 7.4: el contenido cambia como máximo una vez cada 2 s
       if (lastRenderAtRef.current === 0 || elapsed >= 2000) {
         lastRenderAtRef.current = now;
         setData(next);
@@ -72,107 +71,269 @@ export function OverlayView() {
   const opacity = data?.opacity ?? 0.92;
   const showLive = Boolean(data?.liveAllowed && data?.liveBack && data?.liveBackData);
   const plan = data?.plan;
+  const live = data?.liveBackData;
+  const hotkeyLabel = data?.hotkey || 'Alt+P';
+  const nextTrackItem = live?.buildTrack.find((item) => item.status === 'next') ?? null;
+
+  const missingForTarget =
+    live && live.nextTarget ? Math.max(0, live.nextTarget.payNow - live.currentGold) : 0;
+  const progressPct =
+    live && live.nextTarget && live.nextTarget.payNow > 0
+      ? Math.max(0, Math.min(100, Math.round((live.currentGold / live.nextTarget.payNow) * 100)))
+      : 0;
 
   return (
     <div
-      className={`h-[148px] w-[320px] overflow-hidden rounded-none transition-opacity duration-150 motion-reduce:transition-none ${
-        isPositioning ? 'overlay-drag cursor-move border border-[#E9EEEC]/60' : ''
+      className={`h-[228px] w-[360px] overflow-hidden rounded-none border border-[#2C3437] transition-opacity duration-150 motion-reduce:transition-none ${
+        isPositioning ? 'overlay-drag cursor-move border-[#E9EEEC]/70' : ''
       }`}
       style={{ opacity }}
     >
-      {/* Una sola Losa clara #E9EEEC de hasta 56 px de alto */}
-      <div className="flex h-[56px] flex-col justify-center bg-[#E9EEEC] px-3 text-[#101314]">
+      {/* Header Losa clara #E9EEEC */}
+      <div className="flex h-[46px] items-center justify-between gap-2 bg-[#E9EEEC] px-3 text-[#101314]">
         {isPositioning ? (
-          <div className="flex items-center justify-between gap-2">
+          <>
             <span className="font-display text-[22px] font-bold leading-none">
               Colocar overlay
             </span>
             <button
               type="button"
               onClick={() => void window.prioDesktop?.stopOverlayPositioning()}
-              className="overlay-no-drag min-h-[28px] bg-[#101314] px-2.5 text-[13px] font-semibold text-[#E9EEEC]"
+              className="overlay-no-drag min-h-[28px] bg-[#101314] px-2.5 text-[12px] font-semibold text-[#E9EEEC]"
             >
               Guardar
             </button>
-          </div>
-        ) : showLive && data?.liveBackData ? (
-          <div className="flex items-baseline justify-between gap-2 tabular-nums">
-            <span className="font-display text-[22px] font-bold leading-none text-[#101314]">
-              {data.liveBackData.currentGold.toLocaleString('es-ES')} oro
-            </span>
-            <span className="truncate text-[13px] font-semibold text-[#4A5658]">
-              {data.liveBackData.buildComplete
-                ? 'Build completa'
-                : data.liveBackData.options[0]
-                  ? `${data.liveBackData.options[0].totalSpend} oro`
-                  : 'Sigue farmeando'}
-            </span>
-          </div>
+          </>
         ) : (
           <>
-            <p className="truncate font-display text-[22px] font-bold leading-none text-[#101314]">
-              {plan
-                ? `${plan.championName}${plan.confirmedEnemy ? ` vs ${plan.confirmedEnemy}` : ''}`
-                : 'Prio'}
-            </p>
-            <p className="mt-0.5 truncate text-[13px] leading-tight text-[#4A5658]">
-              {plan?.laneRule || 'Plan de línea en espera'}
-            </p>
+            <div className="flex min-w-0 items-center gap-2">
+              {plan?.championIconUrl && (
+                <img
+                  src={plan.championIconUrl}
+                  alt={plan.championName}
+                  className="h-7 w-7 shrink-0 rounded-none border border-[#101314]/25 object-cover"
+                />
+              )}
+              {showLive && live ? (
+                <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
+                  <span className="font-display text-[22px] font-bold leading-none text-[#101314]">
+                    {live.currentGold.toLocaleString('es-ES')} oro
+                  </span>
+                  {plan?.championName && (
+                    <span className="truncate text-[11px] font-semibold text-[#4A5658]">
+                      {plan.championName}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="truncate font-display text-[22px] font-bold leading-none text-[#101314]">
+                  {plan
+                    ? `${plan.championName}${plan.confirmedEnemy ? ` vs ${plan.confirmedEnemy}` : ''}`
+                    : 'Prio'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showLive && live && (
+                <span className="bg-[#101314] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E9B949] tabular-nums">
+                  {live.buildComplete
+                    ? 'Build completa'
+                    : live.options.length > 0
+                      ? 'Back listo'
+                      : live.nextTarget
+                        ? `Faltan ${missingForTarget}g`
+                        : 'En línea'}
+                </span>
+              )}
+              <span className="border border-[#101314]/25 px-1 py-0.5 text-[10px] font-semibold text-[#4A5658]">
+                {hotkeyLabel}
+              </span>
+            </div>
           </>
         )}
       </div>
 
-      {/* Telemetría debajo sobre #101314 al 82 % */}
-      <div className="flex h-[92px] flex-col justify-between bg-[#101314]/[0.82] px-3 py-2 text-[#E9EEEC]">
-        {showLive && data?.liveBackData ? (
-          <div className="space-y-1">
-            {data.liveBackData.options.length > 0 ? (
-              data.liveBackData.options.map((opt) => (
+      {/* Ruta de build con iconos reales */}
+      <div className="flex h-[64px] flex-col justify-between border-b border-[#2C3437] bg-[#101314]/[0.90] px-3 py-1.5 text-[#E9EEEC]">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-semibold uppercase tracking-wider text-[#9BA8A8]">Tu build</span>
+          <span className="truncate font-semibold text-[#E9B949]">
+            {showLive && live
+              ? live.buildComplete
+                ? 'Completa'
+                : nextTrackItem
+                  ? `Siguiente: ${nextTrackItem.name}`
+                  : 'En progreso'
+              : 'Núcleo + Botas'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {showLive && live && live.buildTrack.length > 0 ? (
+            live.buildTrack.map((item, idx) => (
+              <div key={item.itemId} className="flex items-center gap-1">
+                {idx > 0 && <span className="text-[11px] font-bold text-[#4A5658]">›</span>}
                 <div
-                  key={opt.id}
-                  className="flex items-center justify-between gap-2 text-[13px] tabular-nums"
+                  title={item.name}
+                  className={`relative h-[34px] w-[34px] shrink-0 overflow-hidden bg-[#181D1F] ${
+                    item.status === 'next'
+                      ? 'ring-2 ring-[#E9B949]'
+                      : 'border border-[#2C3437]'
+                  }`}
                 >
-                  <span className="truncate font-medium text-[#E9EEEC]">
-                    {opt.buys.map((b) => b.name).join(' + ')}
-                  </span>
-                  <span className="shrink-0 font-semibold text-[#E9B949]">
-                    {opt.totalSpend}
-                  </span>
+                  <img
+                    src={item.iconUrl}
+                    alt={item.name}
+                    className={`h-full w-full object-cover ${
+                      item.status === 'owned' ? 'opacity-45' : ''
+                    }`}
+                  />
+                  {item.status === 'owned' && (
+                    <span className="absolute bottom-0 right-0 flex h-[14px] w-[14px] items-center justify-center bg-[#101314] text-[10px] font-bold leading-none text-[#58BD90]">
+                      ✓
+                    </span>
+                  )}
                 </div>
-              ))
-            ) : (
-              <p className="text-[13px] text-[#9BA8A8]">
-                {data.liveBackData.buildComplete
-                  ? 'Tus 6 espacios están completos.'
-                  : 'Sin compras sugeridas ahora.'}
-              </p>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-1.5">
-              {(plan?.coreItems || []).map((it) => (
-                <img
-                  key={it.itemId}
-                  src={it.iconUrl}
-                  alt={it.name}
-                  className="h-8 w-8 rounded-none bg-[#181D1F] object-cover"
-                />
+              </div>
+            ))
+          ) : (
+            <>
+              {(plan?.coreItems || []).map((it, idx) => (
+                <div key={it.itemId} className="flex items-center gap-1">
+                  {idx > 0 && <span className="text-[11px] font-bold text-[#4A5658]">›</span>}
+                  <img
+                    src={it.iconUrl}
+                    alt={it.name}
+                    title={it.name}
+                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
+                  />
+                </div>
               ))}
+              {plan?.bootsItem && (
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] font-bold text-[#4A5658]">›</span>
+                  <img
+                    src={plan.bootsItem.iconUrl}
+                    alt={plan.bootsItem.name}
+                    title={plan.bootsItem.name}
+                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
+                  />
+                </div>
+              )}
               {plan?.situationalItem && (
                 <div className="ml-1 border-l border-[#2C3437] pl-2">
                   <img
                     src={plan.situationalItem.iconUrl}
                     alt={plan.situationalItem.name}
-                    className="h-8 w-8 rounded-none bg-[#181D1F] object-cover"
+                    title={plan.situationalItem.name}
+                    className="h-[34px] w-[34px] rounded-none border border-[#2C3437] bg-[#181D1F] object-cover"
                   />
                 </div>
               )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Cuerpo principal: opciones de próximo back o próxima compra */}
+      <div className="flex h-[118px] flex-col justify-center bg-[#101314]/[0.86] px-3 py-2 text-[#E9EEEC]">
+        {showLive && live ? (
+          live.options.length > 0 ? (
+            <div className="space-y-1.5">
+              {live.options.map((opt) => {
+                const totalDiscount = opt.buys.reduce((sum, b) => sum + (b.discount || 0), 0);
+                return (
+                  <div
+                    key={opt.id}
+                    className="flex items-center justify-between gap-2 border border-[#2C3437]/80 bg-[#181D1F]/80 px-2 py-1.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {opt.buys.map((b, i) => (
+                          <div key={`${opt.id}-${b.itemId}-${i}`} className="flex items-center gap-0.5">
+                            {i > 0 && <span className="text-[10px] font-bold text-[#9BA8A8]">+</span>}
+                            <img
+                              src={b.iconUrl}
+                              alt={b.name}
+                              title={b.name}
+                              className="h-[30px] w-[30px] border border-[#2C3437] bg-[#101314] object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[11px] text-[#9BA8A8]">{opt.label}</p>
+                        <p className="truncate text-[13px] font-semibold text-[#E9EEEC]">
+                          {opt.buys.map((b) => b.name).join(' + ')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end tabular-nums leading-tight">
+                      <span className="text-[14px] font-bold text-[#E9B949]">
+                        {opt.totalSpend.toLocaleString('es-ES')}g
+                      </span>
+                      {totalDiscount > 0 && (
+                        <span className="text-[10px] font-semibold text-[#58BD90]">
+                          -{totalDiscount}g
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <p className="truncate text-[13px] text-[#E9EEEC]">
+          ) : live.buildComplete ? (
+            <p className="text-center text-[13px] font-medium text-[#9BA8A8]">
+              Tus 6 espacios están completos.
+            </p>
+          ) : live.nextTarget ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <img
+                    src={live.nextTarget.iconUrl}
+                    alt={live.nextTarget.name}
+                    className="h-[34px] w-[34px] shrink-0 border border-[#E9B949]/60 bg-[#181D1F] object-cover"
+                  />
+                  <div className="min-w-0 leading-tight">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9BA8A8]">
+                      Próxima compra
+                    </p>
+                    <p className="truncate text-[13px] font-semibold text-[#E9EEEC]">
+                      {live.nextTarget.name}
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right tabular-nums leading-tight">
+                  <p className="text-[14px] font-bold text-[#E9B949]">
+                    {live.nextTarget.payNow.toLocaleString('es-ES')}g
+                  </p>
+                  <p className="text-[11px] text-[#9BA8A8]">
+                    Faltan {missingForTarget.toLocaleString('es-ES')}g
+                  </p>
+                </div>
+              </div>
+              <div className="h-[3px] w-full overflow-hidden bg-[#2C3437]">
+                <div
+                  className="h-full bg-[#E9B949] transition-all duration-150 motion-reduce:transition-none"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="text-[13px] text-[#9BA8A8]">Sigue farmeando para tu próximo back.</p>
+          )
+        ) : (
+          <div className="flex h-full flex-col justify-between py-1">
+            <p className="line-clamp-2 text-[13px] leading-snug text-[#E9EEEC]">
+              {plan?.laneRule || 'Plan de línea en espera'}
+            </p>
+            <p className="truncate border-t border-[#2C3437] pt-1.5 text-[12px] text-[#9BA8A8]">
               {plan?.missionTitle || 'Sin misión activa'}
             </p>
-          </>
+          </div>
         )}
       </div>
     </div>
