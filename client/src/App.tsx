@@ -231,6 +231,7 @@ export default function App() {
             zenMode={snapshot.config.zenMode}
             tabHudEnabled={Boolean(snapshot.config.overlay.tabHudEnabled)}
             tabHudMode={snapshot.config.overlay.tabHudMode || 'soloq'}
+            tabHudScale={snapshot.config.overlay.tabHudScale ?? 1.05}
             onToggleTabHud={() =>
               void updateConfig({
                 overlay: {
@@ -244,6 +245,14 @@ export default function App() {
                 overlay: {
                   ...snapshot.config.overlay,
                   tabHudMode: m,
+                },
+              })
+            }
+            onChangeTabHudScale={(scale) =>
+              void updateConfig({
+                overlay: {
+                  ...snapshot.config.overlay,
+                  tabHudScale: scale,
                 },
               })
             }

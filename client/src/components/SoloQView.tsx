@@ -14,8 +14,10 @@ interface SoloQViewProps {
   zenMode: boolean;
   tabHudEnabled: boolean;
   tabHudMode: TabHudMode;
+  tabHudScale: number;
   onToggleTabHud: () => void;
   onChangeTabHudMode: (mode: TabHudMode) => void;
+  onChangeTabHudScale: (scale: number) => void;
   onOpenMatchAutopsy: (gameId: string) => void;
   mode: AppMode;
 }
@@ -63,8 +65,10 @@ export function SoloQView({
   zenMode,
   tabHudEnabled,
   tabHudMode,
+  tabHudScale,
   onToggleTabHud,
   onChangeTabHudMode,
+  onChangeTabHudScale,
   onOpenMatchAutopsy,
   mode,
 }: SoloQViewProps) {
@@ -201,6 +205,37 @@ export function SoloQView({
               />
               Panel táctico al mantener Tab
             </label>
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#4A5658]">
+              <span className="font-semibold">Tamaño Tab:</span>
+              {([
+                [0.85, '85%'],
+                [1.0, '100%'],
+                [1.15, '115%'],
+                [1.25, '125%'],
+              ] as [number, string][]).map(([val, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => onChangeTabHudScale(val)}
+                  className={`rounded-[3px] border px-1.5 py-0.5 text-[11px] font-bold transition ${
+                    Math.abs(tabHudScale - val) < 0.03
+                      ? 'border-[#101314] bg-[#101314] text-[#E9EEEC]'
+                      : 'border-[#101314]/30 text-[#101314] hover:bg-[#101314]/10'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              {typeof window !== 'undefined' && window.prioDesktop?.previewTabHud && (
+                <button
+                  type="button"
+                  onClick={() => void window.prioDesktop?.previewTabHud?.()}
+                  className="ml-1 rounded-[3px] border border-[#101314]/40 bg-transparent px-2 py-0.5 text-[11px] font-bold text-[#101314] hover:bg-[#101314] hover:text-[#E9EEEC]"
+                >
+                  Probar 5 s
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </PrioritySlab>

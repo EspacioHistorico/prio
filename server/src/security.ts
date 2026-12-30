@@ -179,6 +179,9 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     if (ov.tabHudMode === 'soloq' || ov.tabHudMode === 'team') {
       next.overlay.tabHudMode = ov.tabHudMode;
     }
+    if (typeof ov.tabHudScale === 'number' && Number.isFinite(ov.tabHudScale)) {
+      next.overlay.tabHudScale = Math.round(Math.max(0.8, Math.min(1.3, ov.tabHudScale)) * 100) / 100;
+    }
     if (typeof ov.anchor === 'string' && VALID_OVERLAY_ANCHORS.has(ov.anchor as OverlayAnchor)) {
       next.overlay.anchor = ov.anchor as OverlayAnchor;
     }

@@ -246,7 +246,7 @@ describe('Tab Tactical HUD — tabStrategyEngine', () => {
     expect(hud.macroPlan.directives).toEqual([]);
   });
 
-  it('sanitizeConfigUpdate valida overlay.tabHudEnabled y overlay.tabHudMode', () => {
+  it('sanitizeConfigUpdate valida overlay.tabHudEnabled, overlay.tabHudMode y overlay.tabHudScale', () => {
     const off = sanitizeConfigUpdate({ overlay: { tabHudEnabled: false } }, DEFAULT_CONFIG);
     expect(off.overlay.tabHudEnabled).toBe(false);
 
@@ -261,5 +261,19 @@ describe('Tab Tactical HUD — tabStrategyEngine', () => {
 
     const invalid = sanitizeConfigUpdate({ overlay: { tabHudMode: 'aram' } }, soloq);
     expect(invalid.overlay.tabHudMode).toBe('soloq');
+
+    const tooSmall = sanitizeConfigUpdate({ overlay: { tabHudScale: 0.5 } }, soloq);
+    expect(tooSmall.overlay.tabHudScale).toBe(0.8);
+
+    const tooBig = sanitizeConfigUpdate({ overlay: { tabHudScale: 1.8 } }, soloq);
+    expect(tooBig.overlay.tabHudScale).toBe(1.3);
+
+    const customScale = sanitizeConfigUpdate({ overlay: { tabHudScale: 1.15 } }, soloq);
+    expect(customScale.overlay.tabHudScale).toBe(1.15);
+
+    const live = buildSimulatedLiveGame(DEFAULT_CONFIG, 900);
+    const snap = makeLiveSnapshot(live, 'soloq');
+    snap.config.overlay.tabHudScale = 1.15;
+    expect(buildTabHudSnapshot(snap, true).tabHudScale).toBe(1.15);
   });
 });

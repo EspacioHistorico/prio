@@ -10,10 +10,12 @@ export class TabHudController {
   private win: BrowserWindow | null = null;
   private watcher: ChildProcessByStdio<Writable, Readable, null> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
   private stdoutBuffer = '';
   private currentPhase: ClientPhase = 'Disconnected';
   private tabHudEnabled = true;
   private isTabActive = false;
+  private isPreviewing = false;
 
   constructor(private readonly preloadPath: string) {}
 
@@ -30,8 +32,51 @@ export class TabHudController {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    if (this.previewTimer) {
+      clearTimeout(this.previewTimer);
+      this.previewTimer = null;
+    }
+    this.isPreviewing = false;
     this.stopWatcher();
     this.destroyWindow();
+  }
+
+  public preview(durationMs = 5000): { ok: boolean; message: string } {
+    if (this.previewTimer) {
+      clearTimeout(this.previewTimer);
+      this.previewTimer = null;
+    }
+    this.isPreviewing = true;
+    const win = this.ensureWindow();
+    const showPreview = () => {
+      if (win.isDestroyed() || !this.isPreviewing) return;
+      const bounds = screen.getPrimaryDisplay().bounds;
+      win.setBounds(bounds);
+      win.showInactive();
+      win.setAlwaysOnTop(true, 'screen-saver', 1);
+      win.moveTop();
+    };
+    if (win.webContents.isLoading()) {
+      win.once('ready-to-show', showPreview);
+    } else {
+      showPreview();
+    }
+
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = null;
+      this.isPreviewing = false;
+      if (!this.isTabActive) {
+        if (this.tabHudEnabled && this.isInMatch()) {
+          if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
+            this.win.hide();
+          }
+        } else {
+          this.destroyWindow();
+        }
+      }
+    }, durationMs);
+
+    return { ok: true, message: 'Mostrando vista previa del Panel Tab durante 5 segundos.' };
   }
 
   private getWatcherPath(): string {
@@ -202,7 +247,7 @@ export class TabHudController {
       if (this.tabHudEnabled && this.isInMatch()) {
         this.ensureWindow();
         this.startWatcher();
-      } else {
+      } else if (!this.isPreviewing) {
         this.stopWatcher();
         this.destroyWindow();
       }

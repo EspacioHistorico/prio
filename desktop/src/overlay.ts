@@ -38,6 +38,7 @@ export class OverlayController {
     stayVisible: false,
     tabHudEnabled: true,
     tabHudMode: 'soloq',
+    tabHudScale: 1.05,
     anchor: 'bottom-left',
     hotkey: 'Alt+P',
     opacity: 0.92,

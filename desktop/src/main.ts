@@ -204,6 +204,11 @@ function registerIpcHandlers(): void {
     await overlayController?.setLocked(Boolean(locked));
   });
 
+  ipcMain.handle('prio:tab-hud-preview', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return tabHudController?.preview(5000) ?? { ok: false, message: 'Panel Tab no disponible.' };
+  });
+
   ipcMain.handle('prio:main-pin-get', (event) => {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     return Boolean(isMainPinned || autoPinnedInChampSelect);

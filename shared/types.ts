@@ -191,6 +191,7 @@ export interface OverlayConfig {
   stayVisible: boolean;
   tabHudEnabled: boolean;
   tabHudMode: TabHudMode;
+  tabHudScale: number; // 0.8..1.3
   anchor: OverlayAnchor;
   hotkey: string;
   opacity: number; // 0.6..1
@@ -217,6 +218,7 @@ export interface TabHudSnapshot {
   mode: TabHudMode;
   liveAllowed: boolean;
   opacity: number;
+  tabHudScale: number;
   gameTimeSec: number;
   gameState: 'ahead' | 'even' | 'behind';
   scoreSummary: {

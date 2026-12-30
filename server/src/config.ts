@@ -37,6 +37,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   stayVisible: false,
   tabHudEnabled: true,
   tabHudMode: 'soloq',
+  tabHudScale: 1.05,
   anchor: 'bottom-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
@@ -180,6 +181,10 @@ export function loadConfig(): UserConfig {
                 ? parsed.overlay.tabHudEnabled
                 : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
             tabHudMode: parsed.overlay?.tabHudMode === 'team' ? 'team' : 'soloq',
+            tabHudScale:
+              typeof parsed.overlay?.tabHudScale === 'number' && Number.isFinite(parsed.overlay.tabHudScale)
+                ? Math.round(Math.max(0.8, Math.min(1.3, parsed.overlay.tabHudScale)) * 100) / 100
+                : DEFAULT_OVERLAY_CONFIG.tabHudScale,
             anchor: normalizeOverlayAnchor(parsed.overlay?.anchor, Object.keys(positions).length > 0),
             hotkey:
               typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
@@ -262,6 +267,10 @@ export function saveConfig(next: UserConfig): UserConfig {
             ? next.overlay.tabHudEnabled
             : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
         tabHudMode: next.overlay?.tabHudMode === 'team' ? 'team' : 'soloq',
+        tabHudScale:
+          typeof next.overlay?.tabHudScale === 'number' && Number.isFinite(next.overlay.tabHudScale)
+            ? Math.round(Math.max(0.8, Math.min(1.3, next.overlay.tabHudScale)) * 100) / 100
+            : DEFAULT_OVERLAY_CONFIG.tabHudScale,
         anchor: normalizeOverlayAnchor(next.overlay?.anchor, Object.keys(positions).length > 0),
         hotkey:
           typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()

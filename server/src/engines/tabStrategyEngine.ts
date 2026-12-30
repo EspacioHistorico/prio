@@ -20,6 +20,7 @@ function buildNeutralTabHudSnapshot(
     mode: hudMode,
     liveAllowed: Boolean(liveAllowed),
     opacity: snapshot.config.overlay.opacity,
+    tabHudScale: snapshot.config.overlay.tabHudScale ?? 1.05,
     gameTimeSec: snapshot.liveGame?.gameTime ?? 0,
     gameState: 'even',
     scoreSummary: {
@@ -601,6 +602,7 @@ export function buildTabHudSnapshot(
     mode: hudMode,
     liveAllowed: Boolean(liveAllowed),
     opacity: snapshot.config.overlay.opacity,
+    tabHudScale: snapshot.config.overlay.tabHudScale ?? 1.05,
     gameTimeSec: live.gameTime,
     gameState,
     scoreSummary: {

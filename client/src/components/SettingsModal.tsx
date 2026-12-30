@@ -38,6 +38,7 @@ declare global {
       setOverlayLocked?: (locked: boolean) => Promise<void>;
       getMainPinned?: () => Promise<boolean>;
       setMainPinned?: (pinned: boolean) => Promise<boolean>;
+      previewTabHud?: () => Promise<{ ok: boolean; message: string }>;
     };
   }
 }
@@ -109,6 +110,7 @@ export function SettingsModal({
       stayVisible: false,
       tabHudEnabled: true,
       tabHudMode: 'soloq',
+      tabHudScale: 1.05,
       anchor: 'bottom-left',
       hotkey: 'Alt+P',
       opacity: 0.92,
@@ -531,6 +533,71 @@ export function SettingsModal({
                     {label}
                   </button>
                 ))}
+              </div>
+            </div>
+            <div className="space-y-2 pl-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] text-[#9BA8A8]">
+                  Tamaño de los consejos (Tab): {Math.round((overlayCfg.tabHudScale ?? 1.05) * 100)}%
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    [0.85, 'Pequeño'],
+                    [1.0, 'Normal'],
+                    [1.15, 'Grande'],
+                    [1.25, 'Extra'],
+                  ] as [number, string][]).map(([val, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setOverlayCfg({ ...overlayCfg, tabHudScale: val })}
+                      className={`rounded-[3px] border px-2 py-0.5 text-[11px] font-semibold transition ${
+                        Math.abs((overlayCfg.tabHudScale ?? 1.05) - val) < 0.03
+                          ? 'border-[#E9EEEC] bg-[#E9EEEC] text-[#101314]'
+                          : 'border-[#2C3437] bg-[#101314] text-[#9BA8A8] hover:text-[#E9EEEC]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={0.8}
+                  max={1.3}
+                  step={0.01}
+                  value={overlayCfg.tabHudScale ?? 1.05}
+                  onChange={(e) =>
+                    setOverlayCfg({ ...overlayCfg, tabHudScale: Number(e.target.value) })
+                  }
+                  className="flex-1 accent-[#E9EEEC]"
+                />
+                {typeof window !== 'undefined' && window.prioDesktop?.previewTabHud && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void fetch('/api/config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          overlay: {
+                            tabHudScale: overlayCfg.tabHudScale ?? 1.05,
+                            tabHudMode: overlayCfg.tabHudMode || 'soloq',
+                          },
+                        }),
+                      }).finally(() => {
+                        void window.prioDesktop
+                          ?.previewTabHud?.()
+                          .then((r) => setDesktopNotice(r.message));
+                      });
+                    }}
+                    className="shrink-0 rounded-[4px] border border-[#2C3437] bg-[#101314] px-2.5 py-1 text-[12px] font-semibold text-[#E9EEEC] hover:border-[#9BA8A8]"
+                  >
+                    Vista previa (5 s)
+                  </button>
+                )}
               </div>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">

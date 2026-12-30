@@ -15,4 +15,5 @@ contextBridge.exposeInMainWorld('prioDesktop', {
   setOverlayLocked: (locked: boolean) => ipcRenderer.invoke('prio:overlay-set-locked', Boolean(locked)),
   getMainPinned: () => ipcRenderer.invoke('prio:main-pin-get'),
   setMainPinned: (pinned: boolean) => ipcRenderer.invoke('prio:main-pin-set', Boolean(pinned)),
+  previewTabHud: () => ipcRenderer.invoke('prio:tab-hud-preview'),
 });
