@@ -4,15 +4,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { OverlayView } from './components/OverlayView';
+import { TabHudView } from './components/TabHudView';
 import './index.css';
 
-const isOverlay = new URLSearchParams(window.location.search).get('view') === 'overlay';
-if (isOverlay) {
+const view = new URLSearchParams(window.location.search).get('view');
+if (view === 'overlay' || view === 'tab-hud') {
   document.documentElement.classList.add('prio-overlay-root');
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isOverlay ? <OverlayView /> : <App />}
+    {view === 'overlay' ? <OverlayView /> : view === 'tab-hud' ? <TabHudView /> : <App />}
   </StrictMode>
 );

@@ -31,6 +31,7 @@ export class OverlayController {
     enabled: false,
     liveBack: false,
     stayVisible: false,
+    tabHudEnabled: true,
     anchor: 'bottom-left',
     hotkey: 'Alt+P',
     opacity: 0.92,

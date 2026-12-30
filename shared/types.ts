@@ -188,10 +188,91 @@ export interface OverlayConfig {
   enabled: boolean;
   liveBack: boolean;
   stayVisible: boolean;
+  tabHudEnabled: boolean;
   anchor: OverlayAnchor;
   hotkey: string;
   opacity: number; // 0.6..1
   positions: Record<string, { x: number; y: number }>;
+}
+
+export interface TabEnemyCounter {
+  championName: string;
+  iconUrl: string;
+  kda: string;
+  level: number;
+  threatLevel: 'EXTREMA' | 'ALTA' | 'MEDIA' | 'BAJA';
+  damageType: 'AD' | 'AP' | 'MIXED';
+  counterTip: string;
+  recommendedItem?: string;
+}
+
+export interface TabHudSnapshot {
+  phase: ClientPhase;
+  enabled: boolean;
+  liveAllowed: boolean;
+  opacity: number;
+  gameTimeSec: number;
+  gameState: 'ahead' | 'even' | 'behind';
+  scoreSummary: {
+    allyKills: number;
+    enemyKills: number;
+    allyDragons: number;
+    enemyDragons: number;
+    allyTowers: number;
+    enemyTowers: number;
+    allyBarons: number;
+    enemyBarons: number;
+  };
+  macroPlan: {
+    badge: string;
+    phaseLabel: string;
+    headline: string;
+    directives: string[];
+    enemyDamageSplit: DamageProfile;
+  };
+  allySynergy: {
+    winConditionTitle: string;
+    carryHighlight: {
+      championName: string;
+      iconUrl: string;
+      kda: string;
+      isPlayer: boolean;
+      note: string;
+    } | null;
+    tips: string[];
+  };
+  enemyCounters: {
+    threats: TabEnemyCounter[];
+    compAlerts: string[];
+  };
+  personalBack: {
+    championName: string;
+    championIconUrl: string;
+    currentGold: number;
+    buildComplete: boolean;
+    buildTrack: {
+      itemId: number;
+      name: string;
+      iconUrl: string;
+      status: 'owned' | 'next' | 'planned';
+    }[];
+    topOption: {
+      label: string;
+      totalSpend: number;
+      buys: { itemId: number; name: string; iconUrl: string; discount: number }[];
+    } | null;
+    nextTarget: {
+      itemId: number;
+      name: string;
+      payNow: number;
+      iconUrl: string;
+    } | null;
+    mission: {
+      title: string;
+      statusText: string;
+      onTrack: boolean;
+    } | null;
+  } | null;
 }
 
 export interface OverlayHint {
@@ -438,6 +519,14 @@ export interface LiveGameState {
   allies: LivePlayer[];
   enemies: LivePlayer[];
   events: { eventName: string; eventTime: number; details?: string }[];
+  objectives?: {
+    allyDragons: number;
+    enemyDragons: number;
+    allyTowers: number;
+    enemyTowers: number;
+    allyBarons: number;
+    enemyBarons: number;
+  };
 }
 
 export interface ConsumedItemRef {

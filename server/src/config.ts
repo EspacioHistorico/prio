@@ -35,6 +35,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   enabled: false,
   liveBack: false,
   stayVisible: false,
+  tabHudEnabled: true,
   anchor: 'bottom-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
@@ -170,6 +171,10 @@ export function loadConfig(): UserConfig {
             enabled: Boolean(parsed.overlay?.enabled),
             liveBack: Boolean(parsed.overlay?.liveBack),
             stayVisible: Boolean(parsed.overlay?.stayVisible),
+            tabHudEnabled:
+              typeof parsed.overlay?.tabHudEnabled === 'boolean'
+                ? parsed.overlay.tabHudEnabled
+                : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
             anchor: normalizeOverlayAnchor(parsed.overlay?.anchor, Object.keys(positions).length > 0),
             hotkey:
               typeof parsed.overlay?.hotkey === 'string' && parsed.overlay.hotkey.trim()
@@ -238,6 +243,10 @@ export function saveConfig(next: UserConfig): UserConfig {
         enabled: Boolean(next.overlay?.enabled),
         liveBack: Boolean(next.overlay?.liveBack),
         stayVisible: Boolean(next.overlay?.stayVisible),
+        tabHudEnabled:
+          typeof next.overlay?.tabHudEnabled === 'boolean'
+            ? next.overlay.tabHudEnabled
+            : DEFAULT_OVERLAY_CONFIG.tabHudEnabled,
         anchor: normalizeOverlayAnchor(next.overlay?.anchor, Object.keys(positions).length > 0),
         hotkey:
           typeof next.overlay?.hotkey === 'string' && next.overlay.hotkey.trim()

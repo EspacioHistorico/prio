@@ -42,6 +42,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [borderlessDismissed, setBorderlessDismissed] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
@@ -175,6 +176,27 @@ export default function App() {
       </nav>
 
       <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+        {snapshot.overlayHint?.needsBorderless &&
+          !borderlessDismissed &&
+          (snapshot.config.overlay.enabled || snapshot.config.overlay.tabHudEnabled) && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-l-2 border-[#E9B949] bg-[#181D1F] px-4 py-3 text-[13px] text-[#E9EEEC]">
+              <p>
+                <strong>Para ver el panel táctico (Tab) y el Mini-Overlay dentro de LoL:</strong>{' '}
+                en el juego ve a <span className="font-semibold text-[#E9B949]">Esc → Video → Modo de ventana → Sin bordes → Aceptar</span>.{' '}
+                <span className="text-[#9BA8A8]">
+                  (Runas, hechizos y tienda funcionan igual en Pantalla completa.)
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setBorderlessDismissed(true)}
+                className="shrink-0 rounded-[4px] border border-[#2C3437] px-2.5 py-1 text-[12px] font-semibold text-[#9BA8A8] hover:text-[#E9EEEC]"
+              >
+                Entendido
+              </button>
+            </div>
+          )}
+
         {activeTab === 'profile' && (
           <ProfileView
             mode={snapshot.mode}

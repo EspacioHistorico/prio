@@ -9,7 +9,8 @@
 - **Cero temporizadores enemigos**: no se rastrean definitivas, hechizos ni objetivos enemigos.
 - **Cero identificación de jugadores ocultos**: no se leen ni muestran nombres de aliados en Champ Select.
 - **Overlay no intrusivo**: ventana nativa de Windows transparente, `setIgnoreMouseEvents(true)`, `focusable: false`, `showInactive()`. Por defecto muestra **únicamente el plan estático previo a la partida (Nivel 1)** y se oculta automáticamente al minuto `1:30`.
-- **Interruptor de seguridad**: la constante `OVERLAY_LIVE_ALLOWED` en `shared/overlayPolicy.ts` permite desactivar el Nivel 2 (datos en vivo en el overlay) sin rehacer la aplicación.
+- **Panel táctico al mantener `Tab` (Tab HUD)**: ventana transparente a pantalla completa que enmarca el marcador oficial de LoL **únicamente** mientras el jugador mantiene pulsado `Tab` dentro de la ventana de League of Legends. Usa un proceso lector pasivo (`tab-watcher.exe`) que solo consulta `GetAsyncKeyState(VK_TAB)` y el título de la ventana activa (`GetForegroundWindow` / `GetWindowText`): **cero hooks de teclado, cero intercepción, cero inyección** y se desactiva también con `OVERLAY_LIVE_ALLOWED`.
+- **Interruptor de seguridad**: la constante `OVERLAY_LIVE_ALLOWED` en `shared/overlayPolicy.ts` permite desactivar el Nivel 2 (datos en vivo en el overlay y en el Tab HUD) sin rehacer la aplicación.
 
 ---
 
@@ -31,7 +32,9 @@
 | LCU WAMP | `OnJsonApiEvent_lol-gameflow_v1_gameflow-phase` | Cambio de fase instantáneo (no se usa `OnJsonApiEvent` global) |
 | LCU WAMP | `OnJsonApiEvent_lol-champ-select_v1_session` | Actualización de Champ Select instantánea |
 | LCU WAMP | `OnJsonApiEvent_lol-summoner_v1_current-summoner` | Cambio de cuenta local |
-| Live Client (`:2999`) | `GET /liveclientdata/allgamedata` | Oro propio, ítems propios, CS y tiempo de partida en curso |
+| Live Client (`:2999`) | `GET /liveclientdata/allgamedata` | Oro propio, ítems propios, CS, objetivos (dragones, torres, barones) y tiempo de partida en curso |
+| API local Prio | `GET /api/tab-hud/state`, `WS /ws?view=tab-hud` | Estrategia macro, sinergias aliadas y contramedidas mientras se mantiene `Tab` (regido por `OVERLAY_LIVE_ALLOWED`) |
+| Win32 (solo lectura) | `GetAsyncKeyState(VK_TAB)`, `GetForegroundWindow` | Detectar pasivamente cuándo se mantiene `Tab` dentro de LoL para mostrar el panel táctico |
 | Riot Web API | `GET /riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | Resolver PUUID de API (solo si el usuario aporta su clave) |
 | Riot Web API | `GET /lol/match/v5/matches/by-puuid/{puuid}/ids` | Completar hasta 20 partidas recientes |
 | Riot Web API | `GET /lol/match/v5/matches/{matchId}` | Resumen de partida para Perfil |

@@ -100,6 +100,7 @@ export function SettingsModal({
       enabled: false,
       liveBack: false,
       stayVisible: false,
+      tabHudEnabled: true,
       anchor: 'bottom-left',
       hotkey: 'Alt+P',
       opacity: 0.92,
@@ -482,6 +483,22 @@ export function SettingsModal({
                 Para ver el overlay, en LoL ve a Ajustes → Video → Modo de ventana → Sin bordes.
               </p>
             )}
+            <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#E9EEEC]">
+              <input
+                type="checkbox"
+                checked={overlayCfg.tabHudEnabled ?? true}
+                onChange={(e) =>
+                  setOverlayCfg({ ...overlayCfg, tabHudEnabled: e.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 accent-[#E9EEEC]"
+              />
+              <span>
+                <span className="block font-medium">Panel táctico al mantener Tab</span>
+                <span className="block text-[#9BA8A8]">
+                  Muestra estrategias para remontar/cerrar, sinergias aliadas y contramedidas alrededor del marcador de LoL solo mientras mantienes Tab.
+                </span>
+              </span>
+            </label>
             <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#E9EEEC]">
               <input
                 type="checkbox"

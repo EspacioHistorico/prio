@@ -38,7 +38,15 @@ interface RawAllGameData {
     currentGold: number;
   };
   allPlayers: RawLivePlayer[];
-  events?: { Events?: { EventName: string; EventTime: number; VictimName?: string }[] };
+  events?: {
+    Events?: {
+      EventName: string;
+      EventTime: number;
+      VictimName?: string;
+      KillerName?: string;
+      TurretKilled?: string;
+    }[];
+  };
   gameData?: {
     gameTime: number;
     gameMode: string;
@@ -143,6 +151,45 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
       )
       .map((e) => Math.round(e.EventTime));
 
+    const allyNames = new Set<string>();
+    const enemyNames = new Set<string>();
+    for (const p of raw.allPlayers || []) {
+      const targetSet = p.team === myTeam ? allyNames : enemyNames;
+      if (p.summonerName) targetSet.add(p.summonerName);
+      if (p.riotIdGameName) targetSet.add(p.riotIdGameName);
+    }
+
+    const objectives = {
+      allyDragons: 0,
+      enemyDragons: 0,
+      allyTowers: 0,
+      enemyTowers: 0,
+      allyBarons: 0,
+      enemyBarons: 0,
+    };
+
+    for (const e of allEvents) {
+      if (e.EventName === 'DragonKill') {
+        if (e.KillerName && allyNames.has(e.KillerName)) objectives.allyDragons += 1;
+        else if (e.KillerName && enemyNames.has(e.KillerName)) objectives.enemyDragons += 1;
+      } else if (e.EventName === 'BaronKill') {
+        if (e.KillerName && allyNames.has(e.KillerName)) objectives.allyBarons += 1;
+        else if (e.KillerName && enemyNames.has(e.KillerName)) objectives.enemyBarons += 1;
+      } else if (e.EventName === 'TurretKilled') {
+        if (e.TurretKilled?.startsWith('Turret_T1_')) {
+          if (myTeam === 'ORDER') objectives.enemyTowers += 1;
+          else objectives.allyTowers += 1;
+        } else if (e.TurretKilled?.startsWith('Turret_T2_')) {
+          if (myTeam === 'ORDER') objectives.allyTowers += 1;
+          else objectives.enemyTowers += 1;
+        } else if (e.KillerName && allyNames.has(e.KillerName)) {
+          objectives.allyTowers += 1;
+        } else if (e.KillerName && enemyNames.has(e.KillerName)) {
+          objectives.enemyTowers += 1;
+        }
+      }
+    }
+
     const liveGame: LiveGameState = {
       gameTime,
       gameMode: raw.gameData?.gameMode || 'CLASSIC',
@@ -166,6 +213,7 @@ export async function pollLiveClient(): Promise<{ connected: boolean; liveGame: 
         eventName: e.EventName,
         eventTime: e.EventTime,
       })),
+      objectives,
     };
 
     return { connected: true, liveGame };

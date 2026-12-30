@@ -18,6 +18,8 @@ extraResources:
     filter:
       - "**/*"
       - "!**/*.map"
+  - from: dist/tab-watcher.exe
+    to: tab-watcher.exe
 asar: true
 win:
   target:

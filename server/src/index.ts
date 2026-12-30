@@ -39,6 +39,7 @@ import { analyzeDraft } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
+import { buildTabHudSnapshot } from './engines/tabStrategyEngine.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -287,6 +288,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
   const overlayClients = new WeakSet<WebSocket>();
+  const tabHudClients = new WeakSet<WebSocket>();
 
   server.on('upgrade', (req, socket, head) => {
     const parsedUrl = new URL(req.url || '/', `http://${targetHost}:${targetPort}`);
@@ -295,9 +297,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       socket.destroy();
       return;
     }
-    const isOverlay = parsedUrl.searchParams.get('view') === 'overlay';
+    const viewParam = parsedUrl.searchParams.get('view');
     wss.handleUpgrade(req, socket, head, (ws) => {
-      if (isOverlay) overlayClients.add(ws);
+      if (viewParam === 'overlay') overlayClients.add(ws);
+      else if (viewParam === 'tab-hud') tabHudClients.add(ws);
       wss.emit('connection', ws, req);
     });
   });
@@ -312,16 +315,21 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
     const fullPayload = JSON.stringify(snap);
     const overlayPayload = JSON.stringify(buildOverlaySnapshot(snap));
+    const tabHudPayload = JSON.stringify(buildTabHudSnapshot(snap));
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(overlayClients.has(client) ? overlayPayload : fullPayload);
+        if (overlayClients.has(client)) client.send(overlayPayload);
+        else if (tabHudClients.has(client)) client.send(tabHudPayload);
+        else client.send(fullPayload);
       }
     }
   }
 
   wss.on('connection', (ws) => {
     const snap = buildSnapshot();
-    ws.send(JSON.stringify(overlayClients.has(ws) ? buildOverlaySnapshot(snap) : snap));
+    if (overlayClients.has(ws)) ws.send(JSON.stringify(buildOverlaySnapshot(snap)));
+    else if (tabHudClients.has(ws)) ws.send(JSON.stringify(buildTabHudSnapshot(snap)));
+    else ws.send(JSON.stringify(snap));
   });
 
   const broadcastCoalescer = createBroadcastCoalescer(broadcast, 50);
@@ -347,6 +355,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/overlay/state', (_req, res) => {
     res.json(buildOverlaySnapshot(buildSnapshot()));
+  });
+
+  app.get('/api/tab-hud/state', (_req, res) => {
+    res.json(buildTabHudSnapshot(buildSnapshot()));
   });
 
   app.get('/api/profile', (_req, res) => {

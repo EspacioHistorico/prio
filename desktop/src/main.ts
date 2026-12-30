@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OverlayController } from './overlay.js';
 import { PRIO_URL, PRIO_VERSION, ServerHost } from './serverHost.js';
+import { TabHudController } from './tabHud.js';
 import {
   ensureOnScreen,
   loadDesktopState,
@@ -31,6 +32,7 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let serverHost: ServerHost | null = null;
 let overlayController: OverlayController | null = null;
+let tabHudController: TabHudController | null = null;
 let isQuitting = false;
 let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
 
@@ -318,6 +320,8 @@ app.on('second-instance', () => {
 app.on('before-quit', (event) => {
   overlayController?.stop();
   overlayController = null;
+  tabHudController?.stop();
+  tabHudController = null;
   if (!serverHost || isQuitting) {
     if (serverHost) {
       void serverHost.stop();
@@ -395,6 +399,9 @@ void app.whenReady().then(async () => {
 
   overlayController = new OverlayController(path.join(__dirname, 'preload.cjs'));
   overlayController.start();
+
+  tabHudController = new TabHudController(path.join(__dirname, 'preload.cjs'));
+  tabHudController.start();
 
   createTray();
   createMainWindow();

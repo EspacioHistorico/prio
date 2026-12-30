@@ -14,7 +14,12 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
-## Resumen de mejora post-S2-F5 (Mini-Overlay Pro compacto `276×126` + Tienda Riot 1-clic)
+## Resumen de mejora post-S2-F5 (Panel Táctico `Tab` + Mini-Overlay Pro compacto `276×126` + Tienda Riot 1-clic)
+- **Panel Táctico al mantener `Tab` (Tab HUD):**
+  - `server/src/connectors/liveClient.ts`: parsea objetivos desde los eventos de `:2999` (`allyDragons`/`enemyDragons`, `allyTowers`/`enemyTowers`, `allyBarons`/`enemyBarons`).
+  - `server/src/engines/tabStrategyEngine.ts` + `GET /api/tab-hud/state` + `/ws?view=tab-hud`: calcula estado de partida (`ahead` cerrar / `even` empatado / `behind` remontar), directivas macro por fase (`early`/`mid`/`late`), sinergias del equipo y carry aliado más fuerte, contramedidas contra las 3 amenazas rivales principales (con alertas AD/AP/cortacuras/penetración) y tu próximo back personal. Regido por `OVERLAY_LIVE_ALLOWED`.
+  - `desktop/native/TabWatcher.cs` + `desktop/scripts/build-tab-watcher.mjs` + `desktop/src/tabHud.ts`: lector pasivo compilado con `csc.exe` (solo `GetAsyncKeyState(VK_TAB)` + `GetForegroundWindow`, cero hooks, cero intercepción, no se dispara en `Alt+Tab`, empaquetado en `extraResources` como `tab-watcher.exe`). Ventana transparente click-through a pantalla completa pre-creada en `InProgress`/`Reconnect` y mostrada instantáneamente solo mientras se mantiene `Tab`.
+  - `client/src/components/TabHudView.tsx` + `SettingsModal.tsx` + `App.tsx`: 4 alas perimetrales que dejan libre el centro del marcador de LoL, toggle **`Panel táctico al mantener Tab`** en Ajustes y aviso descartable de *Sin bordes* al frente de Prio cuando `WindowMode !== 2`.
 - **`shared/types.ts` y `shared/overlayPolicy.ts`:**
   - Nuevos campos `OverlayConfig.stayVisible` (por defecto `false`) y `OverlayConfig.anchor` (`'left-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'custom'`, por defecto `'bottom-left'`).
   - `computeOverlayVisibility` soporta `stayVisible: true` para mantener el overlay visible en partida más allá del minuto `1:30` (el atajo global y el fin de partida siguen mandando).

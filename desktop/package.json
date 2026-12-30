@@ -10,7 +10,8 @@
     "build:main": "esbuild src/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/main.cjs",
     "build:preload": "esbuild src/preload.cts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.cjs",
     "build:server": "esbuild src/serverEntry.ts --bundle --platform=node --format=cjs --outfile=dist/server-bundle.cjs",
-    "build": "npm.cmd run build:main && npm.cmd run build:preload && npm.cmd run build:server",
+    "build:watcher": "node scripts/build-tab-watcher.mjs",
+    "build": "npm.cmd run build:main && npm.cmd run build:preload && npm.cmd run build:server && npm.cmd run build:watcher",
     "dev": "electron .",
     "dist": "npm.cmd run build && electron-builder --win nsis --x64 --config electron-builder.yml && node scripts/verify-pack.mjs"
   },

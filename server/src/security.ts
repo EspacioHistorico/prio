@@ -175,6 +175,7 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
     if (typeof ov.enabled === 'boolean') next.overlay.enabled = ov.enabled;
     if (typeof ov.liveBack === 'boolean') next.overlay.liveBack = ov.liveBack;
     if (typeof ov.stayVisible === 'boolean') next.overlay.stayVisible = ov.stayVisible;
+    if (typeof ov.tabHudEnabled === 'boolean') next.overlay.tabHudEnabled = ov.tabHudEnabled;
     if (typeof ov.anchor === 'string' && VALID_OVERLAY_ANCHORS.has(ov.anchor as OverlayAnchor)) {
       next.overlay.anchor = ov.anchor as OverlayAnchor;
     }
