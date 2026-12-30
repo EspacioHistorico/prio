@@ -8,6 +8,7 @@ import type {
 import { getChampionIconUrl, getItemById } from '../ddragon.js';
 import { resolveChampion } from './championMeta.js';
 import { buildOverlaySnapshot } from './overlayBuilder.js';
+import { computePowerDiff, selectWinCondition } from './winCondition.js';
 
 function buildNeutralTabHudSnapshot(
   snapshot: AppSnapshot,
@@ -140,23 +141,6 @@ export function buildTabHudSnapshot(
 
   const allyKills = live.allies.reduce((s, p) => s + p.kills, 0);
   const enemyKills = live.enemies.reduce((s, p) => s + p.kills, 0);
-  const allyAvgCs =
-    live.allies.length > 0
-      ? live.allies.reduce((s, p) => s + p.creepScore, 0) / live.allies.length
-      : 0;
-  const enemyAvgCs =
-    live.enemies.length > 0
-      ? live.enemies.reduce((s, p) => s + p.creepScore, 0) / live.enemies.length
-      : 0;
-  const allyAvgLvl =
-    live.allies.length > 0
-      ? live.allies.reduce((s, p) => s + p.level, 0) / live.allies.length
-      : 1;
-  const enemyAvgLvl =
-    live.enemies.length > 0
-      ? live.enemies.reduce((s, p) => s + p.level, 0) / live.enemies.length
-      : 1;
-
   const obj = live.objectives ?? {
     allyDragons: 0,
     enemyDragons: 0,
@@ -166,13 +150,7 @@ export function buildTabHudSnapshot(
     enemyBarons: 0,
   };
 
-  const powerDiff =
-    (allyKills - enemyKills) * 3 +
-    (obj.allyTowers - obj.enemyTowers) * 5 +
-    (obj.allyDragons - obj.enemyDragons) * 4 +
-    (obj.allyBarons - obj.enemyBarons) * 8 +
-    (allyAvgCs - enemyAvgCs) * 0.12 +
-    (allyAvgLvl - enemyAvgLvl) * 3;
+  const powerDiff = computePowerDiff(live);
 
   const gameState: TabHudSnapshot['gameState'] =
     powerDiff >= 8 ? 'ahead' : powerDiff <= -8 ? 'behind' : 'even';
@@ -356,28 +334,15 @@ export function buildTabHudSnapshot(
   let carryHighlight: TabHudSnapshot['allySynergy']['carryHighlight'] = null;
   const tips: string[] = [];
 
+  const winCond = selectWinCondition(live, hudMode);
+
   if (hudMode === 'soloq') {
-    const otherAllies = live.allies
-      .filter((a) => !a.isActivePlayer)
-      .map((p) => ({
-        player: p,
-        score: p.kills * 2.2 + p.assists * 0.8 - p.deaths * 1.6,
-      }))
-      .sort((a, b) => b.score - a.score);
+    const { hasReliableAlly, bestOtherAlly, mePlayer } = winCond;
 
-    const bestOther = otherAllies[0];
-    const hasReliableAlly = Boolean(
-      bestOther &&
-        bestOther.score >= 2.5 &&
-        bestOther.player.kills + bestOther.player.assists > bestOther.player.deaths * 1.2
-    );
-
-    const mePlayer = live.allies.find((a) => a.isActivePlayer) || live.allies[0];
-
-    if (hasReliableAlly && bestOther) {
+    if (hasReliableAlly && bestOtherAlly) {
       pure1v9 = false;
       winConditionTitle = 'Dúo de carry en Solo Q';
-      const p = bestOther.player;
+      const p = bestOtherAlly;
       carryHighlight = {
         championName: p.championName,
         iconUrl:
@@ -415,21 +380,13 @@ export function buildTabHudSnapshot(
       tips.push('No inicies si tus carries no están en rango real de seguimiento.');
     }
     tips.push('Mutea pings o chat si distraen: tus decisiones de oro y mapa pesan más.');
-    if (hasReliableAlly && bestOther) {
-      tips.push(`Sincroniza tu reset y objetivos con ${bestOther.player.championName}.`);
+    if (hasReliableAlly && bestOtherAlly) {
+      tips.push(`Sincroniza tu reset y objetivos con ${bestOtherAlly.championName}.`);
     } else {
       tips.push('Busca 2 oleadas libres + campamento antes de cualquier pelea incierta.');
     }
   } else {
-    const scoredAllies = live.allies
-      .map((p) => ({
-        player: p,
-        score:
-          p.kills * 2.2 + p.assists * 0.9 - p.deaths * 1.4 + p.creepScore * 0.02 + p.level * 0.8,
-      }))
-      .sort((a, b) => b.score - a.score);
-
-    const topAlly = scoredAllies[0]?.player ?? null;
+    const topAlly = winCond.topTeamAlly;
     carryHighlight = topAlly
       ? {
           championName: topAlly.championName,
