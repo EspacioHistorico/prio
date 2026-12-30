@@ -17,6 +17,7 @@
     "desktop:build": "npm.cmd run build && npm.cmd --prefix desktop run dist",
     "typecheck": "npm.cmd --prefix server run typecheck && npm.cmd --prefix client run typecheck",
     "test": "npm.cmd --prefix server run test",
+    "capture:live": "node scripts/capture-live.mjs",
     "start": "npm.cmd --prefix server run start"
   }
 }

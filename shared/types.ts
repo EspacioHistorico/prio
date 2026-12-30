@@ -567,6 +567,45 @@ export interface LiveItem {
   iconUrl?: string;
 }
 
+export type TeleportAccess = 'spell' | 'role_possible' | 'none';
+export type LaneId = 'TOP' | 'MID' | 'BOT';
+export type TurretTier = 'outer' | 'inner' | 'inhibitor' | 'nexus';
+export type DragonKind =
+  | 'fire'
+  | 'water'
+  | 'air'
+  | 'earth'
+  | 'hextech'
+  | 'chemtech'
+  | 'elder'
+  | 'unknown';
+export type TeamSide = 'ally' | 'enemy';
+
+export interface LiveStructureLoss {
+  owner: TeamSide;
+  lane: LaneId | null;
+  tier: TurretTier | null;
+  time: number;
+}
+
+export interface LiveTelemetry {
+  epicFeed: 'seen' | 'unseen';
+  dragons: { by: TeamSide | null; kind: DragonKind; stolen: boolean; time: number }[];
+  barons: { by: TeamSide | null; stolen: boolean; time: number }[];
+  heralds: { by: TeamSide | null; time: number }[];
+  hordes: { by: TeamSide | null; time: number }[];
+  turretsLost: LiveStructureLoss[];
+  inhibitorsLost: LiveStructureLoss[];
+  aces: { by: TeamSide | null; time: number }[];
+  kills: {
+    killerName: string | null;
+    victimName: string;
+    by: TeamSide | null;
+    time: number;
+  }[];
+  allyWardScore: number | null;
+}
+
 export interface LivePlayer {
   championName: string;
   summonerName: string;
@@ -580,6 +619,11 @@ export interface LivePlayer {
   items: LiveItem[];
   isActivePlayer?: boolean;
   iconUrl?: string;
+  isDead?: boolean;
+  respawnTimer?: number;
+  wardScore?: number;
+  teleport?: TeleportAccess;
+  hasSmite?: boolean;
 }
 
 export interface LiveGameState {
@@ -610,6 +654,7 @@ export interface LiveGameState {
     allyBarons: number;
     enemyBarons: number;
   };
+  telemetry?: LiveTelemetry;
 }
 
 export interface ConsumedItemRef {

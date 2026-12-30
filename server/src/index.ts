@@ -32,6 +32,7 @@ import {
 } from './connectors/lcu.js';
 import { LcuSocket, type ChampSelectEventPayload } from './connectors/lcuSocket.js';
 import { pollLiveClient } from './connectors/liveClient.js';
+import { LiveEventLedger } from './connectors/liveEvents.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
@@ -97,6 +98,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   const historyService = new HistoryService();
   const itemSetService = new ItemSetService();
   const loadoutTracker = new LoadoutSessionTracker();
+  const liveEventLedger = new LiveEventLedger();
+  let lastGoodLiveAt = 0;
 
   let config: UserConfig = loadConfig();
   let mode: AppMode = 'simulator';
@@ -881,14 +884,28 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     if (isStopping || isLiveClientPolling) return;
     isLiveClientPolling = true;
     try {
-      const liveRes = await pollLiveClient();
-      const changed =
-        liveClientConnected !== liveRes.connected ||
-        JSON.stringify(cachedLiveGame) !== JSON.stringify(liveRes.liveGame || null);
-      liveClientConnected = liveRes.connected;
-      cachedLiveGame = liveRes.liveGame || null;
-      if (changed) {
-        broadcastCoalescer.schedule();
+      const liveRes = await pollLiveClient(liveEventLedger);
+      if (liveRes.connected && liveRes.liveGame) {
+        lastGoodLiveAt = Date.now();
+        const changed =
+          !liveClientConnected ||
+          JSON.stringify(cachedLiveGame) !== JSON.stringify(liveRes.liveGame);
+        liveClientConnected = true;
+        cachedLiveGame = liveRes.liveGame;
+        if (changed) {
+          broadcastCoalescer.schedule();
+        }
+      } else {
+        // Tolerancia de 5 s ante un fallo aislado de :2999 para evitar parpadeos
+        if (cachedLiveGame && Date.now() - lastGoodLiveAt < 5000) {
+          return;
+        }
+        const changed = liveClientConnected || cachedLiveGame !== null;
+        liveClientConnected = false;
+        cachedLiveGame = null;
+        if (changed) {
+          broadcastCoalescer.schedule();
+        }
       }
     } finally {
       isLiveClientPolling = false;

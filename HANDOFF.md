@@ -14,6 +14,18 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F0 COMPLETA** (Telemetría fiable `:2999` + Reloj interno de objetivos + Captura anonimizada)
+- **Spec maestra:** `SPRINT_3_BRAIN_SPEC.md` (diseñada por Claude Code sobre `docs/PRO_MACRO_RESEARCH.md` — 8 fases `S3-F0` a `S3-F7`, 59 escenarios de prueba).
+- **Cambios de `S3-F0`:**
+  - `shared/types.ts`: nuevos tipos opcionales `LiveTelemetry`, `LiveStructureLoss`, `TeleportAccess`, `LaneId`, `TurretTier`, `DragonKind`, `TeamSide`; campos opcionales en `LivePlayer` (`isDead`, `respawnTimer`, `wardScore` solo aliados, `teleport`, `hasSmite`) y `LiveGameState.telemetry`.
+  - `server/src/connectors/liveEvents.ts`: `LiveEventLedger` con deduplicación por contenido (ventanas `1.5s` / `60s` / `Infinity`), acumulación entre ticks, reset al bajar `gameTime` o cambiar `rosterKey`, parsers de torre antiguo y nuevo (`Turret_T2_L_03_A` y `Turret_TChaos_L1_P2_...`), inhibidores, `DragonType` y `Stolen` en texto.
+  - `server/src/connectors/liveClient.ts`: refactorizado a `normalizeLiveGame` puro + `pollLiveClient(ledger)`. Corrige los 3 defectos previos (doble conteo de eventos/muertes, torres derribadas por súbditos, y parpadeo ante 1 fallo).
+  - `server/src/engines/objectiveClock.ts`: constantes `CLOCK` centralizadas y cálculo interno de `dragonIn`, `baronIn`, bufos activos (cancelados si ≥5 víctimas únicas mueren tras el épico), `epicFeed: 'unseen'` → `null`, inhibidores y punto de alma.
+  - `server/src/index.ts`: `liveEventLedger` persistente y tolerancia de `5 s` ante fallos aislados de `:2999`.
+  - `scripts/capture-live.mjs` (`npm.cmd run capture:live`): captura local cada 30 s anonimizada (`Jugador1..Jugador10`) en `data/captures/` para resolver los `[VERIFICAR]` en una partida con bots.
+  - Tests: `server/src/engines/__tests__/s3-telemetry.test.ts` (**T01–T12** + `objectiveClock`). **123/123 tests pasando** (110 previos intactos + 13 nuevos), `typecheck` + `desktop:typecheck` 0 errores, `build` OK.
+- **Siguiente:** implementar **S3-F1** (Identidad de Composición 5v5: `compIdentityEngine.ts` + integración en `gameplanEngine.ts`, T13–T19).
+
 ## Sprint 3 — Fase 1 (Investigación Pro-Macro lista para Claude Code)
 - **Documento base:** `docs/PRO_MACRO_RESEARCH.md` (creado por Antigravity).
 - **Contenido:** arquitectura en 2 capas (Motor Táctico Determinista Local `< 5 ms` + Coach Profundo Pre/Post-partida), campos legales aún sin usar en `:2999` (`isDead`, `respawnTimer`, `wardScore`, `summonerSpells`/TP, `DragonType`, `HordeKill`/`HeraldKill`, ventana 180 s de Barón, `TurretKilled` por carril/tier, `InhibKilled`, `Ace`), taxonomía 5v5 (`Front-to-Back`, `Dive`, `Pick`, `Poke/Siege`, `Splitpush`) con curvas `early/mid/late`, playbook LCK/LEC/Worlds (90/60 s, cross-mapping, 1-4 vs 1-3-1, comeback con bounties/stop bleeding), adaptación real `Solo Q (1v9)` vs `Equipo/Flex` y guardrails Riot Games (`OVERLAY_LIVE_ALLOWED`).
