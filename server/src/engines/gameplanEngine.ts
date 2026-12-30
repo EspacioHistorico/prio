@@ -339,8 +339,16 @@ export function generateGameplan30s(
     };
   });
 
-  const allyIdentity = computeCompIdentity(allyMetas.map((m) => m.id));
-  const enemyIdentity = computeCompIdentity(enemyMetas.map((m) => m.id));
+  const liveAllyIds = options?.liveGame?.allies.map((p) => p.championName) ?? [];
+  const liveEnemyIds = options?.liveGame?.enemies.map((p) => p.championName) ?? [];
+  const liveTeleports = options?.liveGame?.allies.filter((p) => p.teleport === 'spell').length;
+  const allyCompIds =
+    liveAllyIds.length >= 3 ? liveAllyIds : allyMetas.map((m) => m.id);
+  const enemyCompIds =
+    liveEnemyIds.length >= 3 ? liveEnemyIds : enemyMetas.map((m) => m.id);
+
+  const allyIdentity = computeCompIdentity(allyCompIds, { teleports: liveTeleports });
+  const enemyIdentity = computeCompIdentity(enemyCompIds);
   const compIdentity =
     allyIdentity.resolvedChampions >= 3 && enemyIdentity.resolvedChampions >= 3
       ? computeCompMatchup(allyIdentity, enemyIdentity)

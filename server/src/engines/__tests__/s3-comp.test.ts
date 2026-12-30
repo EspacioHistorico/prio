@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChampSelectState } from '../../../../shared/types.js';
 import { DEFAULT_CONFIG } from '../../config.js';
+import { buildSimulatedGameplanLobby } from '../../simulator/scenarios.js';
 import { getChampionCatalog, resolveChampion } from '../championMeta.js';
 import {
   ARCHETYPE_ORDER,
@@ -127,5 +128,14 @@ describe('S3-F1 — compIdentityEngine (T13–T19)', () => {
     };
     const plan = generateGameplan30s(cs, DEFAULT_CONFIG);
     expect(plan?.compIdentity).toBeNull();
+  });
+
+  it('T50: Gameplan30s de Demo tiene ambas primarias dive y clock neutral', () => {
+    const lobby = buildSimulatedGameplanLobby(DEFAULT_CONFIG);
+    const plan = generateGameplan30s(lobby, DEFAULT_CONFIG);
+    expect(plan?.compIdentity).not.toBeNull();
+    expect(plan?.compIdentity?.ally.primary).toBe('dive');
+    expect(plan?.compIdentity?.enemy.primary).toBe('dive');
+    expect(plan?.compIdentity?.clock).toBe('neutral');
   });
 });

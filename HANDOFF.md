@@ -14,6 +14,12 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 3 — **S3-F5 COMPLETA** ("Guerra de composiciones" y reloj de escalado en `GameplanView`)
+- **`server/src/engines/gameplanEngine.ts`:** usa los campeones de `options.liveGame` (y sus Teleports) para `compIdentity` cuando hay partida en vivo.
+- **`client/src/components/GameplanView.tsx`:** cuando existe `compIdentity`, reemplaza la tarjeta "Condición de victoria" por **"Guerra de composiciones"** con etiqueta `Estimado` si `confidence === 'low'`, subtítulo por `edge`, reloj de escalado (3 barras dobles `Early`/`Mid`/`Late`) y 3 líneas del plan (`Early`/`Mid`/`Cierre`).
+- **Tests:** añadido **T50** en `server/src/engines/__tests__/s3-comp.test.ts` (ambas primarias `dive`, `clock: 'neutral'`). **`162/162` tests pasando**, `typecheck` 0 errores, `build` OK.
+- **Siguiente:** implementar **S3-F6** (`macroAutopsyEngine.ts`, integración en `timelineEngine.ts`, Autopsia simulada 10 jugadores, UI "Autopsia macro" en `AutopsyView.tsx`, T51–T59).
+
 ## Sprint 3 — **S3-F4 COMPLETA** (Integración del Cerebro en `TabHudView` y `LiveCoachView`)
 - **`client/src/components/TabHudView.tsx`:** modificada **solo la Tarjeta 1** manteniendo intacta la geometría de 2 columnas. Si `epicKnown === false`, muestra `Drag –`. Con `data.brain`, reemplaza `headline`/`directives` por fila de hechos (`5v4 · ~35 s` si hay diferencia numérica + alerta o momentum en palabras), título (`17px` bold), motivo (prefijo `"Al reaparecer · "` si `playerDead`) y `"También:"` con alternativas. En `level === 'context'` solo muestra hechos y alerta sin caer en los textos antiguos.
 - **`client/src/components/LiveCoachView.tsx`, `usePrio.ts`, `App.tsx`:** tarjeta compacta `.hex-panel` del Cerebro debajo de `PrioritySlab` y encima del Oro gigante (sin segunda Losa), con barra de 6 botones de escenario Demo (`Parejo`, `Ventaja 5v4`, `Remontada`, `Barón activo`, `Alma rival`, `Inferioridad`) conectada a `POST /api/simulator/brain-case`.
