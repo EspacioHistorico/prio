@@ -1,5 +1,5 @@
-import { Check, Crown, KeyRound, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Crown, ExternalLink, KeyRound, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppThemeId, LicenseStatus, UpdateConfigRequest } from '../../../shared/types';
 import { PrioritySlab } from './PrioritySlab';
 
@@ -11,6 +11,33 @@ interface PrioPlusViewProps {
   onUpdateConfig: (partial: UpdateConfigRequest) => Promise<void>;
   onRefreshState?: () => void;
 }
+
+type PlanId = 'monthly' | 'annual' | 'founder';
+
+interface SiteConfig {
+  cloudUrl: string;
+  checkoutMonthlyUrl: string;
+  checkoutAnnualUrl: string;
+  checkoutFounderUrl: string;
+}
+
+const PLAN_INFO: Record<PlanId, { name: string; price: string; detail: string }> = {
+  monthly: {
+    name: 'Prio+ Mensual',
+    price: '$1.99 / mes',
+    detail: 'Cancela cuando quieras · 50% más barato que Blitz ($3.99)',
+  },
+  annual: {
+    name: 'Prio+ Anual',
+    price: '$14.99 / año ($1.25/mes)',
+    detail: 'Ahorras 37% · Incluye acceso anticipado a novedades 2027',
+  },
+  founder: {
+    name: 'Pase Fundador (100 cupos)',
+    price: '$19 pago único',
+    detail: 'Prio+ de por vida · Sin cuotas mensuales nunca',
+  },
+};
 
 const THEMES: { id: AppThemeId; name: string; swatch: string; desc: string }[] = [
   { id: 'hextech', name: 'Hextech Obsidiana', swatch: 'from-[#22D3EE] to-[#E9B949]', desc: 'Clásico oficial de Prio' },
@@ -31,6 +58,29 @@ export function PrioPlusView({
   const [keyInput, setKeyInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [siteCfg, setSiteCfg] = useState<SiteConfig>({
+    cloudUrl: 'https://cloud-meta-worker-production.up.railway.app',
+    checkoutMonthlyUrl: '',
+    checkoutAnnualUrl: '',
+    checkoutFounderUrl: '',
+  });
+  const [checkoutModalPlan, setCheckoutModalPlan] = useState<PlanId | null>(null);
+  const licenseInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    fetch('/api/cloud/site-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Partial<SiteConfig> | null) => {
+        if (!d) return;
+        setSiteCfg({
+          cloudUrl: d.cloudUrl || 'https://cloud-meta-worker-production.up.railway.app',
+          checkoutMonthlyUrl: d.checkoutMonthlyUrl || '',
+          checkoutAnnualUrl: d.checkoutAnnualUrl || '',
+          checkoutFounderUrl: d.checkoutFounderUrl || '',
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   const isActive = Boolean(license?.active);
   const tierLabel =
@@ -39,6 +89,35 @@ export function PrioPlusView({
       : license?.tier === 'plus'
         ? 'PRIO+ ACTIVO'
         : 'PLAN GRATIS';
+
+  const focusLicenseInput = () => {
+    setCheckoutModalPlan(null);
+    setTimeout(() => {
+      licenseInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      licenseInputRef.current?.focus();
+    }, 80);
+  };
+
+  const handleSelectPlan = (plan: PlanId) => {
+    const url =
+      plan === 'monthly'
+        ? siteCfg.checkoutMonthlyUrl
+        : plan === 'annual'
+          ? siteCfg.checkoutAnnualUrl
+          : siteCfg.checkoutFounderUrl;
+
+    if (url && url.startsWith('http')) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setMsg({
+        ok: true,
+        text: 'Checkout seguro abierto en tu navegador. Al pagar recibirás tu clave por correo — pégala aquí abajo para activar Prio+ al instante.',
+      });
+      focusLicenseInput();
+      return;
+    }
+
+    setCheckoutModalPlan(plan);
+  };
 
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,7 +131,10 @@ export function PrioPlusView({
         body: JSON.stringify({ licenseKey: keyInput.trim() }),
       });
       const data = (await res.json()) as { ok?: boolean; message?: string };
-      setMsg({ ok: Boolean(data.ok), text: data.message || (data.ok ? 'Licencia activada.' : 'Clave inválida.') });
+      setMsg({
+        ok: Boolean(data.ok),
+        text: data.message || (data.ok ? 'Licencia activada.' : 'Clave inválida.'),
+      });
       if (data.ok) setKeyInput('');
     } catch {
       setMsg({ ok: false, text: 'Error comunicando con Prio local.' });
@@ -78,10 +160,12 @@ export function PrioPlusView({
     setTilt({ rx: -py * 16, ry: px * 22 });
   };
 
+  const selectedPlanInfo = checkoutModalPlan ? PLAN_INFO[checkoutModalPlan] : null;
+
   return (
     <div className="sss-fade-in space-y-6">
       {/* HERO con Pase 3D Ondeante */}
-      <PrioritySlab label="Prio+ · Temas Vivos & Pase Fundador">
+      <PrioritySlab label="Prio+ · Edición 2027 · Temas Vivos">
         <div className="grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-[3px] border border-[#E9B949]/50 bg-[#E9B949]/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#E9B949]">
@@ -117,7 +201,7 @@ export function PrioPlusView({
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FDE68A]">
-                      HEXTECH EDITION
+                      EDICIÓN 2027
                     </p>
                     <p className="font-display text-[36px] font-bold leading-none text-[#FFFDF5]">
                       PRIO+ PASS
@@ -135,7 +219,7 @@ export function PrioPlusView({
                     </p>
                   </div>
                   <span className="rounded-[3px] border border-[#22D3EE]/70 bg-[#050910]/70 px-2 py-0.5 text-[10px] font-bold text-[#22D3EE]">
-                    {license?.tier === 'founder' ? '∞ VIDA' : '2026–2027'}
+                    {license?.tier === 'founder' ? '∞ VIDA' : '2027'}
                   </span>
                 </div>
               </div>
@@ -144,64 +228,99 @@ export function PrioPlusView({
         </div>
       </PrioritySlab>
 
-      {/* Planes que rompen el precio de Blitz ($3.99 / $2.67) */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="hex-panel flex flex-col justify-between rounded-[4px] p-5">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#94ADC7]">
-              Prio+ Mensual
-            </p>
-            <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#F0F6FC]">
-              $1.99 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">/ mes</span>
-            </p>
-            <p className="mt-1 text-[12px] text-[#34D399]">50% más barato que Blitz ($3.99)</p>
-            <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Todos los Temas Vivos SSS</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 0% banners en App y Web</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Control Android QR Pro</li>
-            </ul>
+      {/* Planes con botones de compra directa */}
+      <div className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="hex-panel flex flex-col justify-between gap-4 rounded-[4px] p-5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#94ADC7]">
+                Prio+ Mensual
+              </p>
+              <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#F0F6FC]">
+                $1.99 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">/ mes</span>
+              </p>
+              <p className="mt-1 text-[12px] text-[#34D399]">50% más barato que Blitz ($3.99)</p>
+              <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Todos los Temas Vivos SSS</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 0% banners en App y Web</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Control Android QR Pro</li>
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectPlan('monthly')}
+              className="hex-btn-ghost w-full rounded-[3px] py-2.5 text-[13px] font-bold"
+            >
+              Comprar Prio+ ($1.99/mes)
+            </button>
+          </div>
+
+          <div className="hex-slab relative flex flex-col justify-between gap-4 overflow-hidden rounded-[4px] border border-[#22D3EE]/60 p-5 shadow-[0_0_32px_-12px_rgba(34,211,238,0.45)]">
+            <div className="absolute right-3 top-3 rounded-[2px] bg-[#22D3EE] px-2 py-0.5 text-[10px] font-bold uppercase text-[#050910]">
+              Más Popular
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+                Prio+ Anual
+              </p>
+              <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#F0F6FC]">
+                $1.25 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">/ mes</span>
+              </p>
+              <p className="mt-1 text-[12px] text-[#22D3EE]">$14.99 facturado al año · Ahorra 37%</p>
+              <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Todo lo de Prio+ Mensual</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Autopsia e historial ilimitado</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Acceso anticipado a novedades</li>
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectPlan('annual')}
+              className="hex-btn-primary sss-shimmer-btn w-full rounded-[3px] py-2.5 text-[13px] font-bold"
+            >
+              Elegir Prio+ Anual ($14.99)
+            </button>
+          </div>
+
+          <div className="hex-panel flex flex-col justify-between gap-4 rounded-[4px] border border-[#E9B949]/60 p-5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
+                Pase Fundador (100 cupos)
+              </p>
+              <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#E9B949]">
+                $19 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">único</span>
+              </p>
+              <p className="mt-1 text-[12px] text-[#FDE68A]">Prio+ de por vida · Un solo pago</p>
+              <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Sin cuotas mensuales nunca</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Insignia dorada Fundador</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Apoyas el desarrollo indie</li>
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectPlan('founder')}
+              className="hex-btn-gold sss-shimmer-btn w-full rounded-[3px] py-2.5 text-[13px] font-bold"
+            >
+              Obtener Pase Fundador ($19)
+            </button>
           </div>
         </div>
 
-        <div className="hex-slab relative flex flex-col justify-between overflow-hidden rounded-[4px] border border-[#22D3EE]/60 p-5 shadow-[0_0_32px_-12px_rgba(34,211,238,0.45)]">
-          <div className="absolute right-3 top-3 rounded-[2px] bg-[#22D3EE] px-2 py-0.5 text-[10px] font-bold uppercase text-[#050910]">
-            Más Popular
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
-              Prio+ Anual
-            </p>
-            <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#F0F6FC]">
-              $1.25 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">/ mes</span>
-            </p>
-            <p className="mt-1 text-[12px] text-[#22D3EE]">$14.99 facturado al año · Ahorra 37%</p>
-            <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Todo lo de Prio+ Mensual</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Autopsia e historial ilimitado</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Acceso anticipado a novedades</li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="hex-panel flex flex-col justify-between rounded-[4px] border border-[#E9B949]/60 p-5">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
-              Pase Fundador (100 cupos)
-            </p>
-            <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#E9B949]">
-              $19 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">único</span>
-            </p>
-            <p className="mt-1 text-[12px] text-[#FDE68A]">Prio+ de por vida · Un solo pago</p>
-            <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Sin cuotas mensuales nunca</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Insignia dorada Fundador</li>
-              <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Apoyas el desarrollo indie</li>
-            </ul>
-          </div>
+        {/* Tira de métodos de pago globales */}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[4px] border border-white/[0.08] bg-[#060C18]/70 px-4 py-2 text-[11.5px] text-[#94ADC7]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
+          <span>Pago seguro global:</span>
+          <strong className="text-[#F0F6FC]">Visa</strong>·
+          <strong className="text-[#F0F6FC]">Mastercard</strong>·
+          <strong className="text-[#F0F6FC]">Apple Pay</strong>·
+          <strong className="text-[#F0F6FC]">Google Pay</strong>·
+          <strong className="text-[#F0F6FC]">PayPal</strong>
+          <span className="text-[#6E859E]">(procesado por Lemon Squeezy en 130+ países)</span>
         </div>
       </div>
 
-      {/* Estudio de Temas Vivos (Vista previa instantánea!) */}
+      {/* Estudio de Temas Vivos */}
       <section className="hex-panel rounded-[4px] p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -257,7 +376,7 @@ export function PrioPlusView({
         </div>
       </section>
 
-      {/* Activación de Licencia (Lemon Squeezy / Fundador) */}
+      {/* Activación de Licencia */}
       <section className="hex-panel rounded-[4px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -265,7 +384,7 @@ export function PrioPlusView({
             <div>
               <h3 className="text-[14px] font-bold text-[#F0F6FC]">Activar clave Prio+ / Fundador</h3>
               <p className="text-[12px] text-[#94ADC7]">
-                Validación automática global compatible con Lemon Squeezy (Visa, Mastercard, Apple Pay, PayPal).
+                ¿Ya tienes tu clave? Pégala aquí para desbloquear tu cuenta en 2 segundos.
               </p>
             </div>
           </div>
@@ -282,6 +401,7 @@ export function PrioPlusView({
           ) : (
             <form onSubmit={(e) => void handleActivate(e)} className="flex flex-wrap items-center gap-2">
               <input
+                ref={licenseInputRef}
                 type="text"
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
@@ -304,6 +424,73 @@ export function PrioPlusView({
           </p>
         )}
       </section>
+
+      {/* Modal de Checkout dentro de la App */}
+      {checkoutModalPlan && selectedPlanInfo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#02050B]/76 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Checkout Prio+"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setCheckoutModalPlan(null);
+          }}
+        >
+          <div className="hex-slab sss-fade-in w-full max-w-[460px] rounded-[6px] border border-[#22D3EE]/45 p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#E9B949]">
+                  CHECKOUT SEGURO · PRIO+
+                </p>
+                <h3 className="font-display text-[32px] font-bold leading-none text-[#F0F6FC]">
+                  {selectedPlanInfo.name}
+                </h3>
+                <p className="mt-1 text-[15px] font-bold text-[#22D3EE]">{selectedPlanInfo.price}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutModalPlan(null)}
+                aria-label="Cerrar"
+                className="rounded-[3px] border border-white/[0.14] p-1 text-[#94ADC7] hover:text-[#F0F6FC]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-[12.5px] text-[#CBD5E1]">{selectedPlanInfo.detail}</p>
+
+            <div className="mt-4 space-y-1.5 rounded-[4px] border border-white/[0.08] bg-[#050A14]/75 p-3 text-[12px] text-[#94ADC7]">
+              <p className="font-bold text-[#F0F6FC]">Cómo funciona el pago (3 pasos):</p>
+              <p>1. Paga de forma segura con Visa, Mastercard, Apple Pay o PayPal.</p>
+              <p>2. Recibes tu clave <code className="text-[#E9B949]">PRIO-XXXX</code> al instante en tu correo.</p>
+              <p>3. Pégala aquí en Prio y tu cuenta se desbloquea en 2 segundos.</p>
+            </div>
+
+            <p className="mt-3 text-[11.5px] text-[#E9B949]">
+              El enlace directo de cobro se activará en cuanto el administrador conecte su tienda de Lemon Squeezy en Railway.
+            </p>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <a
+                href={`${siteCfg.cloudUrl}/#precios`}
+                target="_blank"
+                rel="noreferrer"
+                className="hex-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-[3px] px-4 py-2 text-[12.5px] font-bold"
+              >
+                Abrir portal oficial
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={focusLicenseInput}
+                className="hex-btn-gold flex-1 rounded-[3px] px-4 py-2 text-[12.5px] font-bold"
+              >
+                Ya tengo mi clave
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

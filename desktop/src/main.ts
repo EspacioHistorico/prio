@@ -29,6 +29,7 @@ if (!hasSingleInstance) {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let splashWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let serverHost: ServerHost | null = null;
 let overlayController: OverlayController | null = null;
@@ -368,6 +369,39 @@ function createTray(): void {
   updateTrayMenu();
 }
 
+function createSplashWindow(): void {
+  if (splashWindow && !splashWindow.isDestroyed()) return;
+  splashWindow = new BrowserWindow({
+    width: 560,
+    height: 330,
+    frame: false,
+    resizable: false,
+    movable: true,
+    center: true,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    backgroundColor: '#04070E',
+    icon: getIconPath(),
+    title: 'Iniciando Prio',
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  void splashWindow.loadFile(path.resolve(__dirname, '../assets/splash.html'));
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+  });
+}
+
+function closeSplashWindow(): void {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    splashWindow.close();
+  }
+  splashWindow = null;
+}
+
 function createMainWindow(): void {
   const workAreas = screen.getAllDisplays().map((d) => d.workArea);
   const bounds = ensureOnScreen(desktopState, workAreas);
@@ -395,6 +429,7 @@ function createMainWindow(): void {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
+    setTimeout(() => closeSplashWindow(), 320);
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
@@ -451,6 +486,7 @@ app.on('before-quit', (event) => {
   overlayController = null;
   tabHudController?.stop();
   tabHudController = null;
+  closeSplashWindow();
   if (!serverHost || isQuitting) {
     if (serverHost) {
       void serverHost.stop();
@@ -474,6 +510,7 @@ void app.whenReady().then(async () => {
   if (!hasSingleInstance) return;
   Menu.setApplicationMenu(null);
   desktopState = loadDesktopState(stateFilePath());
+  createSplashWindow();
 
   const dataDir = getDataDir();
   if (app.isPackaged && !fs.existsSync(path.join(dataDir, 'config.json')) && !desktopState.firstImportPrompted) {
@@ -508,6 +545,7 @@ void app.whenReady().then(async () => {
   try {
     const res = await serverHost.start();
     if (res.mode === 'port_conflict') {
+      closeSplashWindow();
       dialog.showErrorBox(
         'Prio — Puerto 4747 ocupado',
         'Otro programa usa el puerto 4747. Ciérralo y vuelve a abrir Prio.'
@@ -517,6 +555,7 @@ void app.whenReady().then(async () => {
       return;
     }
   } catch (err) {
+    closeSplashWindow();
     dialog.showErrorBox(
       'Prio — No se pudo iniciar',
       err instanceof Error ? err.message : 'Error inesperado al iniciar el servidor.'

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciando Prio</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #04070e;
+        color: #f0f6fc;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+      .shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(34, 211, 238, 0.42);
+        overflow: hidden;
+      }
+      .bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.46;
+      }
+      .vignette {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 42%, rgba(4, 7, 14, 0.25), rgba(4, 7, 14, 0.92));
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .topbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2.5px;
+        background: linear-gradient(90deg, #22d3ee, #38bdf8, #e9b949);
+        box-shadow: 0 0 18px rgba(34, 211, 238, 0.7);
+      }
+      .content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+      }
+      .logo-wrap {
+        width: 78px;
+        height: 78px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 42px -6px rgba(34, 211, 238, 0.65);
+        animation: pulse 2.2s ease-in-out infinite;
+      }
+      .logo-wrap img {
+        width: 74px;
+        height: 74px;
+        border-radius: 14px;
+      }
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.045); }
+      }
+      h1 {
+        font-size: 38px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        line-height: 1;
+        text-shadow: 0 0 22px rgba(34, 211, 238, 0.4);
+      }
+      .badge {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: #e9b949;
+        border: 1px solid rgba(233, 185, 73, 0.55);
+        background: rgba(233, 185, 73, 0.12);
+        padding: 3px 10px;
+        border-radius: 3px;
+      }
+      .progress-track {
+        margin-top: 16px;
+        width: 310px;
+        height: 4px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+      .progress-bar {
+        width: 44%;
+        height: 100%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #22d3ee, #38bdf8, #e9b949);
+        box-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
+        animation: slide 1.45s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(250%); }
+      }
+      .status {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #94adc7;
+        letter-spacing: 0.03em;
+      }
+      .foot {
+        position: absolute;
+        bottom: 12px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        color: #64748b;
+        text-transform: uppercase;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <img src="./prio-sss-backdrop.jpg" alt="" class="bg" />
+      <div class="vignette"></div>
+      <canvas id="c"></canvas>
+      <div class="topbar"></div>
+
+      <div class="content">
+        <div class="logo-wrap">
+          <img src="./icon.png" alt="Prio" />
+        </div>
+        <h1>PRIO</h1>
+        <span class="badge">EDICIÓN 2027 · 0% ADS</span>
+
+        <div class="progress-track">
+          <div class="progress-bar"></div>
+        </div>
+        <p class="status" id="st">Iniciando motor táctico...</p>
+      </div>
+
+      <div class="foot">League of Legends Companion · Hextech SSS</div>
+    </div>
+
+    <script>
+      const msgs = [
+        'Iniciando motor táctico...',
+        'Conectando con Prio Cloud...',
+        'Preparando 173 campeones Pro & OTP...',
+        'Activando overlays seguros...'
+      ];
+      let idx = 0;
+      const st = document.getElementById('st');
+      setInterval(() => {
+        idx = (idx + 1) % msgs.length;
+        if (st) st.textContent = msgs[idx];
+      }, 1100);
+
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const w = (canvas.width = window.innerWidth);
+      const h = (canvas.height = window.innerHeight);
+      const colors = ['#22d3ee', '#38bdf8', '#e9b949', '#fde68a'];
+      const pts = Array.from({ length: 30 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 0.8 + Math.random() * 1.8,
+        vy: -0.22 - Math.random() * 0.4,
+        vx: (Math.random() - 0.5) * 0.2,
+        a: 0.25 + Math.random() * 0.55,
+        c: colors[Math.floor(Math.random() * colors.length)],
+      }));
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of pts) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -6) { p.y = h + 6; p.x = Math.random() * w; }
+          ctx.globalAlpha = p.a;
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    </script>
+  </body>
+</html>

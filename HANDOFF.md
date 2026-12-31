@@ -2,6 +2,17 @@
 
 > Última actualización: **2026-12-31** por **Antigravity**
 
+## Sprint 15 — **COMPLETO** (Instalador Hextech 1-Clic + Splash Screen SSS Animada + Compra Directa en `Prio+` · Edición 2027)
+- **Instalador Windows Hextech 1-clic (`desktop/electron-builder.yml`, `desktop/build/installer.nsh`, `desktop/assets/installerSidebar.bmp`, `desktop/assets/installerHeader.bmp`):**
+  - Arte 24-bit BMP Hextech obsidiana generado con emblema PRIO, **`EDICIÓN 2027`**, **`0% ADS · 173 PRO`** y barra cian→oro.
+  - `oneClick: true` + `runAfterFinish: true` (adiós al viejo asistente gris `< Atrás | Siguiente >`).
+- **Splash Screen SSS sin bordes animada (`desktop/assets/splash.html`, `desktop/src/main.ts`):** ventana `560×330` oscura con fondo Hextech, emblema pulsante, partículas 60fps y barra energética cian→oro que aparece al instante mientras inicia el servidor local y se cierra suavemente en `ready-to-show`.
+- **Compra Directa dentro de `Prio+` (`server/src/index.ts`, `client/src/components/PrioPlusView.tsx`):**
+  - Proxy local `GET /api/cloud/site-config` conectado a Railway.
+  - Botones de compra en las 3 tarjetas (**`$1.99/mes`**, **`$14.99/año`**, **`$19 Fundador`**) + tira de métodos globales (**Visa · Mastercard · Apple Pay · Google Pay · PayPal** vía Lemon Squeezy).
+  - Si los links de Lemon Squeezy están activos en Railway abre el checkout directo; si aún no están configurados abre un modal frosted glass dentro de la app con guía de 3 pasos, link al portal oficial y salto rápido a activar clave.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · `219/219` tests · `desktop:build` (`Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK).
+
 ## Sprint 14 — **COMPLETO** (Motor de Fondos Vivos 60fps + Auto-Pausa en Partida + Pase 3D `Prio+` + Licencias Lemon Squeezy)
 - **Motor de Fondos Vivos SSS (`client/src/components/AmbientBackdrop.tsx`):** Canvas 60fps ultraligero con chispas Hextech y fuegos artificiales discretos en márgenes (ventana Año Nuevo dic 28 – ene 3). **Auto-pausa automática al entrar en partida (`0 FPS` de impacto)**, en `document.hidden` y con `prefers-reduced-motion`.
 - **5 Temas Vivos SSS (`shared/types.ts`, `server/src/config.ts`, `server/src/security.ts`, `PrioPlusView.tsx`):** `Hextech Obsidiana`, `Noxus Carmesí`, `Arcane Piltover`, `Vacío Púrpura` y `Jonia Esmeralda`, con toggles en vivo (`Partículas 60fps` y `Evento de temporada`) y cuenta regresiva de Año Nuevo en `StatusBar.tsx`.

@@ -576,6 +576,48 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     res.json({ ok: true, cloud: getCloudConnectionStatus() });
   });
 
+  app.get('/api/cloud/site-config', async (_req, res) => {
+    const baseUrl = getCloudBaseUrl();
+    const fallbackUrl = baseUrl || 'https://cloud-meta-worker-production.up.railway.app';
+    if (!baseUrl) {
+      res.json({
+        ok: true,
+        cloudUrl: fallbackUrl,
+        checkoutMonthlyUrl: '',
+        checkoutAnnualUrl: '',
+        checkoutFounderUrl: '',
+      });
+      return;
+    }
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const r = await fetch(`${baseUrl}/api/site-config.json`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = (await r.json()) as {
+        checkoutMonthlyUrl?: string;
+        checkoutAnnualUrl?: string;
+        checkoutFounderUrl?: string;
+      };
+      res.json({
+        ok: true,
+        cloudUrl: fallbackUrl,
+        checkoutMonthlyUrl: d.checkoutMonthlyUrl || '',
+        checkoutAnnualUrl: d.checkoutAnnualUrl || '',
+        checkoutFounderUrl: d.checkoutFounderUrl || '',
+      });
+    } catch {
+      res.json({
+        ok: true,
+        cloudUrl: fallbackUrl,
+        checkoutMonthlyUrl: '',
+        checkoutAnnualUrl: '',
+        checkoutFounderUrl: '',
+      });
+    }
+  });
+
   app.get('/api/cloud/scout', async (req, res) => {
     const rawRegion = String(req.query.region || config.region || 'LA2').toUpperCase();
     const region = (['LA1', 'LA2', 'BR1', 'NA1', 'EUW1', 'KR'].includes(rawRegion)
