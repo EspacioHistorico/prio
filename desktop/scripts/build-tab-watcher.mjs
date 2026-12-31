@@ -9,6 +9,11 @@ const srcPath = path.join(desktopDir, 'native', 'TabWatcher.cs');
 const distDir = path.join(desktopDir, 'dist');
 const outPath = path.join(distDir, 'tab-watcher.exe');
 
+if (process.platform !== 'win32') {
+  console.log('[build-tab-watcher] Plataforma no-Windows — omitiendo tab-watcher.exe.');
+  process.exit(0);
+}
+
 const cscCandidates = [
   'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
   'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe',

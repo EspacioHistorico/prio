@@ -47,8 +47,13 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   positions: {},
 };
 
+export const DEFAULT_LOL_INSTALL_PATH =
+  process.platform === 'darwin'
+    ? '/Applications/League of Legends.app/Contents/LoL'
+    : 'C:\\Riot Games\\League of Legends';
+
 export const DEFAULT_CONFIG: UserConfig = {
-  lolInstallPath: 'C:\\Riot Games\\League of Legends',
+  lolInstallPath: DEFAULT_LOL_INSTALL_PATH,
   riotApiKey: '',
   region: 'LA2',
   summonerName: '',

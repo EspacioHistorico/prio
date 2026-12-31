@@ -10,6 +10,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 8080);
 const RIOT_API_KEY = (process.env.RIOT_API_KEY || '').trim();
 const PRIO_DOWNLOAD_URL = (process.env.PRIO_DOWNLOAD_URL || '').trim();
+const PRIO_DOWNLOAD_MAC_URL = (process.env.PRIO_DOWNLOAD_MAC_URL || '').trim();
 const RIOT_VERIFY_TOKEN = (process.env.RIOT_VERIFY_TOKEN || '').trim();
 const POLAR_ORGANIZATION_ID = (
   process.env.POLAR_ORGANIZATION_ID || 'ba3bea43-0481-4e7a-ab53-8ae1b6697404'
@@ -707,6 +708,7 @@ const server = http.createServer(async (req, res) => {
       version: '0.1.0',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
+      downloadMacUrl: PRIO_DOWNLOAD_MAC_URL,
       paymentProvider: 'polar',
       checkoutMonthlyUrl: PRIO_CHECKOUT_MONTHLY,
       checkoutAnnualUrl: PRIO_CHECKOUT_ANNUAL,

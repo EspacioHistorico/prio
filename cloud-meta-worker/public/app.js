@@ -311,16 +311,39 @@
         const b = document.getElementById('btn-checkout-founder');
         if (b) { b.href = cfg.checkoutFounderUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
       }
+      const isMac = /mac/i.test(navigator.userAgent || '');
+      const dlBtn = document.getElementById('download-main-btn');
+      const macBtn = document.getElementById('download-mac-btn');
+      const heroBtn = document.getElementById('hero-download-btn');
+      const noteEl = document.getElementById('download-note');
       if (cfg.downloadUrl && cfg.downloadUrl.startsWith('http')) {
-        const dlBtn = document.getElementById('download-main-btn');
-        const heroBtn = document.getElementById('hero-download-btn');
         dlBtn.href = cfg.downloadUrl;
-        dlBtn.textContent = `Descargar Prio Setup v${cfg.version || '0.1.0'} (.exe)`;
-        heroBtn.href = cfg.downloadUrl;
-        document.getElementById('download-note').textContent =
-          'Descarga directa oficial para Windows 10/11 (64-bit).';
+        dlBtn.textContent = `Descargar Prio v${cfg.version || '0.1.0'} (.exe)`;
+        if (!isMac && heroBtn) heroBtn.href = cfg.downloadUrl;
+      }
+      if (macBtn && cfg.downloadMacUrl && cfg.downloadMacUrl.startsWith('http')) {
+        macBtn.href = cfg.downloadMacUrl;
+        macBtn.textContent = `Descargar Prio v${cfg.version || '0.1.0'} (.dmg)`;
+        if (isMac && heroBtn) {
+          heroBtn.href = cfg.downloadMacUrl;
+          heroBtn.textContent = 'Descargar Prio para macOS';
+        }
+      }
+      if (noteEl && (cfg.downloadUrl || cfg.downloadMacUrl)) {
+        noteEl.textContent =
+          'Descarga directa oficial con auto-actualización integrada.';
       }
     }
+
+    // Selector interactivo de los 5 Reinos Vivos en la web
+    document.querySelectorAll('[data-realm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-realm]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const realm = btn.getAttribute('data-realm') || 'hextech';
+        document.documentElement.setAttribute('data-realm', realm);
+      });
+    });
 
     if (newsRes.status === 'fulfilled' && Array.isArray(newsRes.value?.articles)) {
       allNews = newsRes.value.articles;

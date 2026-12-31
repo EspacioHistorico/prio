@@ -1,0 +1,76 @@
+name: Build & Release Prio (Windows + macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+          npm --prefix desktop ci
+
+      - name: Run tests
+        run: npm --prefix server run test
+
+      - name: Build client & server
+        run: |
+          npm --prefix client run build
+          npm --prefix server run build
+
+      - name: Build desktop & publish NSIS installer
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run build
+          npx electron-builder --win nsis --x64 --config electron-builder.yml --publish always
+
+  build-macos:
+    name: Build macOS (.dmg + .zip)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+          npm --prefix desktop ci
+
+      - name: Build client & server
+        run: |
+          npm --prefix client run build
+          npm --prefix server run build
+
+      - name: Build desktop & publish macOS DMG/ZIP
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run build
+          npx electron-builder --mac dmg zip --config electron-builder.yml --publish always

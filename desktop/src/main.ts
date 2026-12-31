@@ -16,6 +16,7 @@ import path from 'node:path';
 import { OverlayController } from './overlay.js';
 import { PRIO_URL, PRIO_VERSION, ServerHost } from './serverHost.js';
 import { TabHudController } from './tabHud.js';
+import { checkForUpdatesManual, initAutoUpdater } from './updater.js';
 import {
   ensureOnScreen,
   loadDesktopState,
@@ -58,6 +59,9 @@ function getClientDir(): string {
 }
 
 function getIconPath(): string {
+  if (process.platform !== 'win32') {
+    return path.resolve(__dirname, '../assets/icon.png');
+  }
   const ico = path.resolve(__dirname, '../assets/icon.ico');
   if (fs.existsSync(ico)) return ico;
   return path.resolve(__dirname, '../assets/icon.png');
@@ -227,6 +231,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle('prio:open-checkout', (event, rawUrl: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     return openPolarCheckoutWindow(String(rawUrl || ''));
+  });
+
+  ipcMain.handle('prio:check-updates', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return checkForUpdatesManual();
   });
 }
 
@@ -418,6 +427,20 @@ function updateTrayMenu(): void {
       },
     },
     {
+      label: 'Buscar actualizaciones',
+      click: () => {
+        void checkForUpdatesManual().then((res) => {
+          if (!res.updateAvailable) {
+            dialog.showMessageBox({
+              type: res.ok ? 'info' : 'warning',
+              title: 'Prio — Actualizaciones',
+              message: res.message,
+            });
+          }
+        });
+      },
+    },
+    {
       label: 'Importar datos de una carpeta anterior',
       click: () => {
         void importPreviousDataInteractive().then((res) => {
@@ -540,7 +563,7 @@ function createMainWindow(): void {
     event.preventDefault();
     persistBounds();
     mainWindow?.hide();
-    if (!desktopState.trayNoticeShown && tray) {
+    if (!desktopState.trayNoticeShown && tray && process.platform === 'win32') {
       desktopState.trayNoticeShown = true;
       saveDesktopState(stateFilePath(), desktopState);
       tray.displayBalloon({
@@ -641,5 +664,6 @@ void app.whenReady().then(async () => {
 
   createTray();
   createMainWindow();
+  initAutoUpdater(() => mainWindow);
   startChampSelectWindowWatcher();
 });

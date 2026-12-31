@@ -1025,3 +1025,84 @@ a {
   .hero { padding: 42px 0 28px; }
   .download-card { padding: 22px; }
 }
+
+/* === v4: Selector de 5 Reinos Vivos + Win/Mac Download + SmartScreen === */
+[data-realm="noxus"] { --cyan: #ff3b5c; --gold: #f97316; --bg: #0e0407; }
+[data-realm="piltover"] { --cyan: #f5c451; --gold: #38bdf8; --bg: #0a080f; }
+[data-realm="void"] { --cyan: #c084fc; --gold: #ec4899; --bg: #080412; }
+[data-realm="ionia"] { --cyan: #10b981; --gold: #f9a8d4; --bg: #040e0b; }
+
+.realm-strip {
+  margin-top: 22px;
+  padding: 18px 20px;
+}
+
+.realm-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.realm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.realm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 12, 22, 0.72);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.realm-btn:hover {
+  border-color: var(--cyan);
+}
+
+.realm-btn.active {
+  border-color: var(--cyan);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 18px -6px var(--cyan);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.s-hex { background: linear-gradient(135deg, #22d3ee, #e9b949); }
+.s-nox { background: linear-gradient(135deg, #ff3b5c, #f97316); }
+.s-pil { background: linear-gradient(135deg, #f5c451, #38bdf8); }
+.s-voi { background: linear-gradient(135deg, #c084fc, #ec4899); }
+.s-ion { background: linear-gradient(135deg, #10b981, #f9a8d4); }
+
+.dl-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.smartscreen-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(233, 185, 73, 0.35);
+  background: rgba(233, 185, 73, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e2ecf8;
+}

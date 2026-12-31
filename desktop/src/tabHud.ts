@@ -145,6 +145,7 @@ export class TabHudController {
   }
 
   private startWatcher(): void {
+    if (process.platform !== 'win32') return;
     if (this.watcher) return;
     const exePath = this.getWatcherPath();
     if (!fs.existsSync(exePath)) {

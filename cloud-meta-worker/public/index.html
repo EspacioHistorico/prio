@@ -382,6 +382,20 @@
         <p class="muted" style="text-align:center;margin-top:14px;font-size:13px">
           Pago seguro global: <strong>Visa · Mastercard · Apple Pay · Google Pay</strong> · Procesado por <strong>Polar</strong> en 130+ países · Entrega instantánea de clave Prio+
         </p>
+
+        <div class="realm-strip glass-card">
+          <div class="realm-strip-head">
+            <span class="eyebrow" style="margin:0">PRUEBA LOS 5 REINOS VIVOS SSS</span>
+            <span class="muted" style="font-size:12.5px">Toca un reino para ver cómo se transforma Prio en vivo</span>
+          </div>
+          <div class="realm-buttons" role="group" aria-label="Selector de reinos">
+            <button type="button" class="realm-btn active" data-realm="hextech"><span class="swatch s-hex"></span>Hextech (Gratis)</button>
+            <button type="button" class="realm-btn" data-realm="noxus"><span class="swatch s-nox"></span>Noxus Carmesí</button>
+            <button type="button" class="realm-btn" data-realm="piltover"><span class="swatch s-pil"></span>Arcane Piltover</button>
+            <button type="button" class="realm-btn" data-realm="void"><span class="swatch s-voi"></span>Vacío Púrpura</button>
+            <button type="button" class="realm-btn" data-realm="ionia"><span class="swatch s-ion"></span>Jonia Esmeralda</button>
+          </div>
+        </div>
       </section>
 
       <!-- DESCARGA -->
@@ -390,25 +404,34 @@
           <div class="slab-topbar"></div>
           <div class="download-inner">
             <div>
-              <p class="eyebrow">WINDOWS 10 / 11 · X64</p>
+              <p class="eyebrow">WINDOWS 10 / 11 &amp; MACOS (APPLE SILICON / INTEL)</p>
               <h2 class="section-title">Instala Prio en 30 segundos</h2>
               <p class="section-desc">
                 Se conecta automáticamente a tu cliente de League of Legends y a Prio Cloud. Sin cuentas obligatorias, sin API Keys y sin anuncios.
               </p>
               <ul class="download-specs">
                 <li><strong>Versión:</strong> <span id="dl-version">0.1.0</span></li>
-                <li><strong>Tamaño:</strong> ~118 MB</li>
-                <li><strong>Requisitos:</strong> Windows 10/11 64-bit</li>
+                <li><strong>Auto-Update:</strong> Integrado</li>
+                <li><strong>Plataformas:</strong> Windows 10/11 &amp; macOS</li>
                 <li><strong>Precio:</strong> Gratis para siempre</li>
               </ul>
             </div>
             <div class="download-cta">
-              <a id="download-main-btn" href="#legal" class="btn btn-gold btn-lg shimmer">
-                Próxima descarga pública (v0.1.0)
-              </a>
+              <div class="dl-btn-stack">
+                <a id="download-main-btn" href="#legal" class="btn btn-gold btn-lg shimmer">
+                  Descargar Prio para Windows (.exe)
+                </a>
+                <a id="download-mac-btn" href="#legal" class="btn btn-ghost btn-lg">
+                  Descargar para macOS (.dmg)
+                </a>
+              </div>
               <p class="download-note" id="download-note">
-                Sube el instalador a GitHub Releases y configura <code>PRIO_DOWNLOAD_URL</code> en Railway para activar la descarga directa.
+                Sube el instalador a GitHub Releases y configura <code>PRIO_DOWNLOAD_URL</code> / <code>PRIO_DOWNLOAD_MAC_URL</code> en Railway para activar las descargas directas.
               </p>
+              <div class="smartscreen-note">
+                <strong>¿Windows muestra “protegió su PC”?</strong> Es normal en apps indie nuevas antes de la firma digital:
+                <br />1. Pulsa <strong>Más información</strong> → 2. Pulsa <strong>Ejecutar de todas formas</strong>.
+              </div>
             </div>
           </div>
         </div>

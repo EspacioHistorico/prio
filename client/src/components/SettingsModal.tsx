@@ -42,6 +42,13 @@ declare global {
       setMainPinned?: (pinned: boolean) => Promise<boolean>;
       previewTabHud?: () => Promise<{ ok: boolean; message: string }>;
       openCheckout?: (url: string) => Promise<{ ok: boolean; message?: string }>;
+      checkForUpdates?: () => Promise<{
+        ok: boolean;
+        currentVersion: string;
+        latestVersion: string;
+        updateAvailable: boolean;
+        message: string;
+      }>;
     };
   }
 }
@@ -1030,7 +1037,7 @@ export function SettingsModal({
                     />
                     Iniciar con Windows
                   </label>
-                  <div>
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -1042,6 +1049,23 @@ export function SettingsModal({
                     >
                       Importar datos de una carpeta anterior
                     </button>
+                    {window.prioDesktop?.checkForUpdates && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDesktopNotice('Buscando actualizaciones...');
+                          void window.prioDesktop
+                            ?.checkForUpdates?.()
+                            .then((r) => setDesktopNotice(r.message))
+                            .catch(() =>
+                              setDesktopNotice('No se pudo comprobar actualizaciones.')
+                            );
+                        }}
+                        className="hex-btn-primary min-h-[36px] rounded-[4px] px-3.5 text-[12.5px] font-bold"
+                      >
+                        Buscar actualizaciones
+                      </button>
+                    )}
                   </div>
                   {desktopNotice && (
                     <p className="text-[12.5px] text-[#F0F6FC]">{desktopNotice}</p>
