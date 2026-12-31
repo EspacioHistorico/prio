@@ -170,6 +170,39 @@ export default function App() {
     }
   };
 
+  const isLicenseActive = Boolean(snapshot?.config.license?.active);
+  const effectiveTheme: AppThemeId =
+    previewTheme ?? (isLicenseActive ? (snapshot?.config.theme ?? 'hextech') : 'hextech');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveTheme;
+  }, [effectiveTheme]);
+
+  useEffect(() => {
+    if (!previewTheme) {
+      setPreviewSecondsLeft(0);
+      return;
+    }
+    setPreviewSecondsLeft(8);
+    const interval = setInterval(() => {
+      setPreviewSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setPreviewTheme(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [previewTheme]);
+
+  useEffect(() => {
+    if (isLicenseActive && previewTheme) {
+      setPreviewTheme(null);
+    }
+  }, [isLicenseActive, previewTheme]);
+
   if (!snapshot) {
     return (
       <div className="hex-canvas flex min-h-screen flex-col items-center justify-center gap-2 bg-[#06090F] text-[#F0F6FC]">
@@ -205,39 +238,6 @@ export default function App() {
     activeTab === 'draft'
       ? snapshot.champSelect?.playerRole || explorerAmbient.role || snapshot.config.primaryRole
       : snapshot.config.primaryRole;
-
-  const isLicenseActive = Boolean(snapshot?.config.license?.active);
-  const effectiveTheme: AppThemeId =
-    previewTheme ?? (isLicenseActive ? (snapshot?.config.theme ?? 'hextech') : 'hextech');
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = effectiveTheme;
-  }, [effectiveTheme]);
-
-  useEffect(() => {
-    if (!previewTheme) {
-      setPreviewSecondsLeft(0);
-      return;
-    }
-    setPreviewSecondsLeft(8);
-    const interval = setInterval(() => {
-      setPreviewSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          setPreviewTheme(null);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [previewTheme]);
-
-  useEffect(() => {
-    if (isLicenseActive && previewTheme) {
-      setPreviewTheme(null);
-    }
-  }, [isLicenseActive, previewTheme]);
 
   const THEME_LABELS: Record<AppThemeId, string> = {
     hextech: 'Hextech Obsidiana',
