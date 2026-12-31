@@ -30,6 +30,7 @@ if (!hasSingleInstance) {
 
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
+let checkoutWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let serverHost: ServerHost | null = null;
 let overlayController: OverlayController | null = null;
@@ -222,6 +223,85 @@ function registerIpcHandlers(): void {
     applyMainWindowPinState();
     return Boolean(isMainPinned);
   });
+
+  ipcMain.handle('prio:open-checkout', (event, rawUrl: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return openPolarCheckoutWindow(String(rawUrl || ''));
+  });
+}
+
+function openPolarCheckoutWindow(rawUrl: string): { ok: boolean; message?: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { ok: false, message: 'URL de pago inválida.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  const allowedHost =
+    host === 'buy.polar.sh' || host === 'polar.sh' || host.endsWith('.polar.sh');
+  if (parsed.protocol !== 'https:' || !allowedHost) {
+    return { ok: false, message: 'URL de pago no autorizada.' };
+  }
+
+  if (checkoutWindow && !checkoutWindow.isDestroyed()) {
+    void checkoutWindow.loadURL(parsed.toString());
+    if (checkoutWindow.isMinimized()) checkoutWindow.restore();
+    checkoutWindow.show();
+    checkoutWindow.focus();
+    return { ok: true };
+  }
+
+  checkoutWindow = new BrowserWindow({
+    width: 560,
+    height: 760,
+    minWidth: 440,
+    minHeight: 620,
+    parent: mainWindow || undefined,
+    center: true,
+    backgroundColor: '#0A0D14',
+    title: 'Prio+ — Pago Seguro con Polar',
+    icon: getIconPath(),
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  });
+
+  checkoutWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const popupUrl = new URL(url);
+      if (popupUrl.protocol === 'https:') {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            autoHideMenuBar: true,
+            width: 520,
+            height: 680,
+            webPreferences: {
+              contextIsolation: true,
+              sandbox: true,
+              nodeIntegration: false,
+              webSecurity: true,
+            },
+          },
+        };
+      }
+    } catch {
+      // deny malformed URL
+    }
+    return { action: 'deny' };
+  });
+
+  checkoutWindow.on('closed', () => {
+    checkoutWindow = null;
+  });
+
+  void checkoutWindow.loadURL(parsed.toString());
+  return { ok: true };
 }
 
 function applyMainWindowPinState(): void {
@@ -486,6 +566,10 @@ app.on('before-quit', (event) => {
   overlayController = null;
   tabHudController?.stop();
   tabHudController = null;
+  if (checkoutWindow && !checkoutWindow.isDestroyed()) {
+    checkoutWindow.close();
+  }
+  checkoutWindow = null;
   closeSplashWindow();
   if (!serverHost || isQuitting) {
     if (serverHost) {

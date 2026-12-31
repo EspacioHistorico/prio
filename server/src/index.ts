@@ -576,6 +576,13 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     res.json({ ok: true, cloud: getCloudConnectionStatus() });
   });
 
+  const DEFAULT_CHECKOUT_MONTHLY =
+    'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX';
+  const DEFAULT_CHECKOUT_ANNUAL =
+    'https://buy.polar.sh/polar_cl_Lkx73Xt5alJ3f9tpZdgafD69G8yewL2MzW6hi2GUT6a';
+  const DEFAULT_CHECKOUT_FOUNDER =
+    'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M';
+
   app.get('/api/cloud/site-config', async (_req, res) => {
     const baseUrl = getCloudBaseUrl();
     const fallbackUrl = baseUrl || 'https://cloud-meta-worker-production.up.railway.app';
@@ -583,9 +590,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       res.json({
         ok: true,
         cloudUrl: fallbackUrl,
-        checkoutMonthlyUrl: '',
-        checkoutAnnualUrl: '',
-        checkoutFounderUrl: '',
+        paymentProvider: 'polar',
+        checkoutMonthlyUrl: DEFAULT_CHECKOUT_MONTHLY,
+        checkoutAnnualUrl: DEFAULT_CHECKOUT_ANNUAL,
+        checkoutFounderUrl: DEFAULT_CHECKOUT_FOUNDER,
       });
       return;
     }
@@ -596,6 +604,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       clearTimeout(timer);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = (await r.json()) as {
+        paymentProvider?: string;
         checkoutMonthlyUrl?: string;
         checkoutAnnualUrl?: string;
         checkoutFounderUrl?: string;
@@ -603,17 +612,19 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       res.json({
         ok: true,
         cloudUrl: fallbackUrl,
-        checkoutMonthlyUrl: d.checkoutMonthlyUrl || '',
-        checkoutAnnualUrl: d.checkoutAnnualUrl || '',
-        checkoutFounderUrl: d.checkoutFounderUrl || '',
+        paymentProvider: d.paymentProvider || 'polar',
+        checkoutMonthlyUrl: d.checkoutMonthlyUrl || DEFAULT_CHECKOUT_MONTHLY,
+        checkoutAnnualUrl: d.checkoutAnnualUrl || DEFAULT_CHECKOUT_ANNUAL,
+        checkoutFounderUrl: d.checkoutFounderUrl || DEFAULT_CHECKOUT_FOUNDER,
       });
     } catch {
       res.json({
         ok: true,
         cloudUrl: fallbackUrl,
-        checkoutMonthlyUrl: '',
-        checkoutAnnualUrl: '',
-        checkoutFounderUrl: '',
+        paymentProvider: 'polar',
+        checkoutMonthlyUrl: DEFAULT_CHECKOUT_MONTHLY,
+        checkoutAnnualUrl: DEFAULT_CHECKOUT_ANNUAL,
+        checkoutFounderUrl: DEFAULT_CHECKOUT_FOUNDER,
       });
     }
   });
@@ -684,7 +695,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         tier?: 'free' | 'plus' | 'founder';
         holderEmail?: string | null;
         keyMasked?: string | null;
-        source?: 'lemon_squeezy' | 'founder_local' | 'free';
+        source?: 'polar' | 'lemon_squeezy' | 'founder_local' | 'free';
         message?: string;
       };
 
@@ -702,7 +713,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         holderEmail: data.holderEmail ?? null,
         keyMasked: data.keyMasked || masked,
         validatedAt: new Date().toISOString(),
-        source: data.source || 'lemon_squeezy',
+        source: data.source || 'polar',
       };
       saveConfig(config);
       pushToast(

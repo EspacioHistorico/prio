@@ -11,16 +11,30 @@ const PORT = Number(process.env.PORT || 8080);
 const RIOT_API_KEY = (process.env.RIOT_API_KEY || '').trim();
 const PRIO_DOWNLOAD_URL = (process.env.PRIO_DOWNLOAD_URL || '').trim();
 const RIOT_VERIFY_TOKEN = (process.env.RIOT_VERIFY_TOKEN || '').trim();
-const PRIO_CHECKOUT_MONTHLY = (process.env.PRIO_CHECKOUT_MONTHLY || '').trim();
-const PRIO_CHECKOUT_ANNUAL = (process.env.PRIO_CHECKOUT_ANNUAL || '').trim();
-const PRIO_CHECKOUT_FOUNDER = (process.env.PRIO_CHECKOUT_FOUNDER || '').trim();
+const POLAR_ORGANIZATION_ID = (
+  process.env.POLAR_ORGANIZATION_ID || 'ba3bea43-0481-4e7a-ab53-8ae1b6697404'
+).trim();
+const POLAR_FOUNDER_BENEFIT_ID = (
+  process.env.POLAR_FOUNDER_BENEFIT_ID || 'e36e41c5-bf91-480e-8d88-310b41fbd5a6'
+).trim();
+const PRIO_CHECKOUT_MONTHLY = (
+  process.env.PRIO_CHECKOUT_MONTHLY ||
+  'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX'
+).trim();
+const PRIO_CHECKOUT_ANNUAL = (
+  process.env.PRIO_CHECKOUT_ANNUAL ||
+  'https://buy.polar.sh/polar_cl_Lkx73Xt5alJ3f9tpZdgafD69G8yewL2MzW6hi2GUT6a'
+).trim();
+const PRIO_CHECKOUT_FOUNDER = (
+  process.env.PRIO_CHECKOUT_FOUNDER ||
+  'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M'
+).trim();
 const PRIO_FOUNDER_KEYS = new Set(
   (process.env.PRIO_FOUNDER_KEYS || '')
     .split(',')
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean)
 );
-const LEMONSQUEEZY_STORE_ID = (process.env.LEMONSQUEEZY_STORE_ID || '').trim();
 const REFRESH_MS = 30 * 60 * 1000;
 const SCOUT_CACHE_MS = 5 * 60 * 1000;
 
@@ -605,37 +619,57 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 2. Validación oficial con Lemon Squeezy
+    // 2. Validación oficial con Polar.sh
     try {
-      const form = new URLSearchParams({ license_key: licenseKey });
-      if (parsed.instanceName) form.set('instance_name', String(parsed.instanceName).slice(0, 48));
-      const lsRes = await fetchWithTimeout(
-        'https://api.lemonsqueezy.com/v1/licenses/validate',
+      const polarRes = await fetchWithTimeout(
+        'https://api.polar.sh/v1/customer-portal/license-keys/validate',
         {
           method: 'POST',
           headers: {
             Accept: 'application/json',
-            'Content-Type': 'application/x-www-form-urlencoded',
+            'Content-Type': 'application/json',
           },
-          body: form.toString(),
+          body: JSON.stringify({
+            key: licenseKey,
+            organization_id: POLAR_ORGANIZATION_ID,
+          }),
         },
         7000
       );
-      const ls = await lsRes.json();
-      const storeOk =
-        !LEMONSQUEEZY_STORE_ID ||
-        String(ls?.meta?.store_id || '') === LEMONSQUEEZY_STORE_ID;
-      if (ls?.valid && storeOk) {
-        const nameHint = `${ls?.meta?.product_name || ''} ${ls?.meta?.variant_name || ''}`.toLowerCase();
-        const tier = /(founder|fundador|lifetime|vida)/.test(nameHint) ? 'founder' : 'plus';
+      if (polarRes.ok) {
+        const polar = await polarRes.json();
+        if (polar?.status === 'granted') {
+          const isFounder =
+            (POLAR_FOUNDER_BENEFIT_ID && polar.benefit_id === POLAR_FOUNDER_BENEFIT_ID) ||
+            licenseKey.toUpperCase().startsWith('PRIOF');
+          const tier = isFounder ? 'founder' : 'plus';
+          sendJson(req, res, 200, {
+            ok: true,
+            valid: true,
+            tier,
+            holderEmail: polar?.customer?.email || null,
+            keyMasked: polar?.display_key || keyMasked,
+            source: 'polar',
+            message: isFounder
+              ? 'Pase Fundador verificado en Polar.'
+              : 'Prio+ verificado en Polar.',
+          }, 'no-store');
+          return;
+        }
         sendJson(req, res, 200, {
           ok: true,
-          valid: true,
-          tier,
-          holderEmail: ls?.meta?.customer_email || null,
-          keyMasked,
-          source: 'lemon_squeezy',
-          message: tier === 'founder' ? 'Pase Fundador verificado.' : 'Prio+ verificado.',
+          valid: false,
+          tier: 'free',
+          message: 'Clave de licencia inválida, revocada o expirada.',
+        }, 'no-store');
+        return;
+      }
+      if (polarRes.status === 404 || polarRes.status === 400 || polarRes.status === 422) {
+        sendJson(req, res, 200, {
+          ok: true,
+          valid: false,
+          tier: 'free',
+          message: 'Clave de licencia inválida, revocada o expirada.',
         }, 'no-store');
         return;
       }
@@ -643,7 +677,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         valid: false,
         tier: 'free',
-        message: ls?.error || 'Clave de licencia inválida o expirada.',
+        message: 'No se pudo validar con Polar. Intenta en unos segundos.',
       }, 'no-store');
       return;
     } catch {
@@ -651,7 +685,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         valid: false,
         tier: 'free',
-        message: 'No se pudo validar con Lemon Squeezy. Intenta en unos minutos.',
+        message: 'No se pudo validar con Polar. Intenta en unos segundos.',
       }, 'no-store');
       return;
     }
@@ -673,6 +707,7 @@ const server = http.createServer(async (req, res) => {
       version: '0.1.0',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
+      paymentProvider: 'polar',
       checkoutMonthlyUrl: PRIO_CHECKOUT_MONTHLY,
       checkoutAnnualUrl: PRIO_CHECKOUT_ANNUAL,
       checkoutFounderUrl: PRIO_CHECKOUT_FOUNDER,

@@ -16,4 +16,5 @@ contextBridge.exposeInMainWorld('prioDesktop', {
   getMainPinned: () => ipcRenderer.invoke('prio:main-pin-get'),
   setMainPinned: (pinned: boolean) => ipcRenderer.invoke('prio:main-pin-set', Boolean(pinned)),
   previewTabHud: () => ipcRenderer.invoke('prio:tab-hud-preview'),
+  openCheckout: (url: string) => ipcRenderer.invoke('prio:open-checkout', String(url || '')),
 });

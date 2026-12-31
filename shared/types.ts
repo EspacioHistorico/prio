@@ -499,7 +499,7 @@ export interface LicenseStatus {
   holderEmail?: string | null;
   keyMasked?: string | null;
   validatedAt?: string | null;
-  source?: 'lemon_squeezy' | 'founder_local' | 'free';
+  source?: 'polar' | 'lemon_squeezy' | 'founder_local' | 'free';
 }
 
 export interface UserConfig {

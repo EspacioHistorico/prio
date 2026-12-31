@@ -60,9 +60,9 @@ export function PrioPlusView({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [siteCfg, setSiteCfg] = useState<SiteConfig>({
     cloudUrl: 'https://cloud-meta-worker-production.up.railway.app',
-    checkoutMonthlyUrl: '',
-    checkoutAnnualUrl: '',
-    checkoutFounderUrl: '',
+    checkoutMonthlyUrl: 'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX',
+    checkoutAnnualUrl: 'https://buy.polar.sh/polar_cl_Lkx73Xt5alJ3f9tpZdgafD69G8yewL2MzW6hi2GUT6a',
+    checkoutFounderUrl: 'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M',
   });
   const [checkoutModalPlan, setCheckoutModalPlan] = useState<PlanId | null>(null);
   const licenseInputRef = useRef<HTMLInputElement | null>(null);
@@ -74,9 +74,15 @@ export function PrioPlusView({
         if (!d) return;
         setSiteCfg({
           cloudUrl: d.cloudUrl || 'https://cloud-meta-worker-production.up.railway.app',
-          checkoutMonthlyUrl: d.checkoutMonthlyUrl || '',
-          checkoutAnnualUrl: d.checkoutAnnualUrl || '',
-          checkoutFounderUrl: d.checkoutFounderUrl || '',
+          checkoutMonthlyUrl:
+            d.checkoutMonthlyUrl ||
+            'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX',
+          checkoutAnnualUrl:
+            d.checkoutAnnualUrl ||
+            'https://buy.polar.sh/polar_cl_Lkx73Xt5alJ3f9tpZdgafD69G8yewL2MzW6hi2GUT6a',
+          checkoutFounderUrl:
+            d.checkoutFounderUrl ||
+            'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M',
         });
       })
       .catch(() => {});
@@ -107,10 +113,14 @@ export function PrioPlusView({
           : siteCfg.checkoutFounderUrl;
 
     if (url && url.startsWith('http')) {
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if (typeof window !== 'undefined' && window.prioDesktop?.openCheckout) {
+        void window.prioDesktop.openCheckout(url);
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
       setMsg({
         ok: true,
-        text: 'Checkout seguro abierto en tu navegador. Al pagar recibirás tu clave por correo — pégala aquí abajo para activar Prio+ al instante.',
+        text: 'Ventana de pago seguro abierta. Al terminar verás tu clave PRIO-... en pantalla — cópiala y pégala aquí abajo para activar Prio+ al instante.',
       });
       focusLicenseInput();
       return;
@@ -316,7 +326,7 @@ export function PrioPlusView({
           <strong className="text-[#F0F6FC]">Apple Pay</strong>·
           <strong className="text-[#F0F6FC]">Google Pay</strong>·
           <strong className="text-[#F0F6FC]">PayPal</strong>
-          <span className="text-[#6E859E]">(procesado por Lemon Squeezy en 130+ países)</span>
+          <span className="text-[#6E859E]">(procesado por Polar en 130+ países)</span>
         </div>
       </div>
 
@@ -467,7 +477,7 @@ export function PrioPlusView({
             </div>
 
             <p className="mt-3 text-[11.5px] text-[#E9B949]">
-              El enlace directo de cobro se activará en cuanto el administrador conecte su tienda de Lemon Squeezy en Railway.
+              El enlace directo de cobro seguro de Polar está listo. Si la ventana no se abrió, usa el botón de abajo.
             </p>
 
             <div className="mt-5 flex flex-wrap gap-2">

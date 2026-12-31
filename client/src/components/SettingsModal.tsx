@@ -40,6 +40,7 @@ declare global {
       getMainPinned?: () => Promise<boolean>;
       setMainPinned?: (pinned: boolean) => Promise<boolean>;
       previewTabHud?: () => Promise<{ ok: boolean; message: string }>;
+      openCheckout?: (url: string) => Promise<{ ok: boolean; message?: string }>;
     };
   }
 }
