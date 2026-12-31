@@ -26,6 +26,11 @@ import {
   type ChampionMeta,
 } from './championMeta.js';
 import { sanitizeMetaForActivePatch } from './metaValidator.js';
+import {
+  buildChampionBuildCatalog,
+  findBuildOptionInCatalog,
+  serializeBuildOption,
+} from './proBuildsEngine.js';
 import { getCachedLcuRecommendedRunes } from '../services/liveRuneSyncService.js';
 import {
   getBestCountersForEnemy,
@@ -486,6 +491,19 @@ export function analyzeDraft(
 
     const livePatch = getPatchVersion();
     const riotLivePages = rawMeta.key > 0 ? getCachedLcuRecommendedRunes(rawMeta.key, playerRole, livePatch) : [];
+    const buildCatalogRaw = buildChampionBuildCatalog({
+      rawMeta,
+      activeMeta: meta,
+      role: playerRole,
+      enemyMeta: detectedEnemyMeta,
+      riotLivePages,
+      patch: livePatch,
+    });
+    const manualChosen = manualVariants?.[rawMeta.key];
+    const selectedCatalogOpt = findBuildOptionInCatalog(buildCatalogRaw, manualChosen);
+    const activeBuildId = selectedCatalogOpt?.id ?? buildCatalogRaw[0]?.id;
+    const effectiveMeta = selectedCatalogOpt ? selectedCatalogOpt.metaPatch : meta;
+
     const liveRiotPage = riotLivePages.find(
       (p) => p.selectedPerkIds[0] !== meta.defaultRunes.selectedPerkIds[0]
     );
@@ -501,29 +519,38 @@ export function analyzeDraft(
         runePage: liveRiotPage,
       });
     }
-    const manualChosen = manualVariants?.[rawMeta.key];
     if (manualChosen === 'riot_live' && liveRiotPage) {
       effectiveVariantId = 'riot_live';
     }
     const activeVariant = effectiveVariantId ? variants.find((v) => v.id === effectiveVariantId) : undefined;
     const isManualNonDefault = Boolean(manualChosen && effectiveVariantId);
-    const rawRunePage = activeVariant
+    const rawRunePage = selectedCatalogOpt
       ? {
-          ...activeVariant.runePage,
-          name: isManualNonDefault ? activeVariant.runePage.name : `Prio - ${rawMeta.name}`,
+          ...selectedCatalogOpt.runePage,
+          name: manualChosen ? selectedCatalogOpt.runePage.name : `Prio - ${rawMeta.name}`,
         }
-      : {
-          ...meta.defaultRunes,
-          name: `Prio - ${rawMeta.name}`,
-        };
+      : activeVariant
+        ? {
+            ...activeVariant.runePage,
+            name: isManualNonDefault ? activeVariant.runePage.name : `Prio - ${rawMeta.name}`,
+          }
+        : {
+            ...effectiveMeta.defaultRunes,
+            name: `Prio - ${rawMeta.name}`,
+          };
     const runePage = adaptRunePageForMatchup(rawRunePage, rawMeta.name, detectedEnemyMeta);
 
-    const spellChoice = chooseMatchupSpellPair({
-      championId: rawMeta.key,
-      role: playerRole,
-      config,
-      enemyMeta: detectedEnemyMeta,
-    });
+    const spellChoice = selectedCatalogOpt?.recommendedSpellPair
+      ? {
+          pair: selectedCatalogOpt.recommendedSpellPair,
+          reason: `Hechizos de ${selectedCatalogOpt.proTag || selectedCatalogOpt.label}.`,
+        }
+      : chooseMatchupSpellPair({
+          championId: rawMeta.key,
+          role: playerRole,
+          config,
+          enemyMeta: detectedEnemyMeta,
+        });
     const effectiveFlashKey = config.flashKey === 'D' || config.flashKey === 'F' ? config.flashKey : 'F';
     const resolvedSpell = resolveSpells({
       desiredPair: spellChoice.pair,
@@ -562,11 +589,13 @@ export function analyzeDraft(
       personal,
       personalBonus,
       variantId: effectiveVariantId,
+      activeBuildId,
+      buildCatalog: buildCatalogRaw.map(serializeBuildOption),
       variants,
-      damageType: meta.damageType,
-      tags: [...meta.tags],
+      damageType: effectiveMeta.damageType,
+      tags: [...effectiveMeta.tags],
       counterVs,
-      buildPreview: buildItemPreview(meta, extraCounterIds),
+      buildPreview: buildItemPreview(effectiveMeta, extraCounterIds),
     };
   };
 
@@ -658,5 +687,50 @@ export function analyzeDraft(
     availableForRole,
     lockedPick,
     summary,
+  };
+}
+
+export function buildSingleChampionDraftView(params: {
+  championRef: string | number;
+  role?: Role | null;
+  config: UserConfig;
+  enemyRef?: string | number | null;
+  selectedBuildId?: string | null;
+}): {
+  recommendation: DraftRecommendation;
+  role: Role;
+  enemyLaner: { champId: number; champName: string; championKey: string; iconUrl: string } | null;
+} | null {
+  const rawMeta = resolveChampion(params.championRef, { warn: false });
+  if (!rawMeta) return null;
+  const role: Role =
+    params.role && ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(params.role)
+      ? params.role
+      : rawMeta.roles[0] || params.config.primaryRole || 'MIDDLE';
+  const enemyMeta = params.enemyRef ? resolveChampion(params.enemyRef, { warn: false }) : null;
+
+  const cs: ChampSelectState = {
+    phase: 'PLANNING',
+    subPhase: 'PICK',
+    playerRole: role,
+    sessionKey: `explorer-${rawMeta.key}-${role}`,
+    playerSpells: null,
+    playerLock: { championId: rawMeta.key, locked: true },
+    bans: [],
+    allies: [{ championId: rawMeta.key, championName: rawMeta.name, role, isPlayer: true }],
+    enemies: enemyMeta ? [{ championId: enemyMeta.key, championName: enemyMeta.name, role }] : [],
+  };
+  const manualVariants: Record<number, string> = {};
+  if (params.selectedBuildId) {
+    manualVariants[rawMeta.key] = params.selectedBuildId;
+  }
+  const analysis = analyzeDraft(cs, params.config, [], manualVariants, enemyMeta?.key ?? null);
+  const rec = analysis.lockedPick;
+  if (!rec) return null;
+
+  return {
+    recommendation: rec,
+    role,
+    enemyLaner: analysis.detectedEnemyLaner ?? null,
   };
 }

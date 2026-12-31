@@ -38,7 +38,7 @@ import { LiveEventLedger } from './connectors/liveEvents.js';
 import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
-import { analyzeDraft } from './engines/draftEngine.js';
+import { analyzeDraft, buildSingleChampionDraftView } from './engines/draftEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
@@ -531,6 +531,31 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/champions', (_req, res) => {
     res.json(getChampionCatalog());
+  });
+
+  app.get('/api/champions/:ref/builds', (req, res) => {
+    const rawRef = decodeURIComponent(req.params.ref || '').trim();
+    const numeric = /^\d+$/.test(rawRef) ? Number(rawRef) : rawRef;
+    const roleParam = typeof req.query.role === 'string' ? (req.query.role.toUpperCase() as Role) : null;
+    const enemyParam = typeof req.query.enemy === 'string' && req.query.enemy.trim()
+      ? (/^\d+$/.test(req.query.enemy.trim()) ? Number(req.query.enemy.trim()) : req.query.enemy.trim())
+      : null;
+    const variantParam = typeof req.query.variant === 'string' && req.query.variant.trim()
+      ? req.query.variant.trim()
+      : null;
+
+    const result = buildSingleChampionDraftView({
+      championRef: numeric,
+      role: roleParam,
+      config,
+      enemyRef: enemyParam,
+      selectedBuildId: variantParam,
+    });
+    if (!result) {
+      res.status(404).json({ ok: false, code: 'INVALID_INPUT', message: 'Campeón no encontrado.' });
+      return;
+    }
+    res.json({ ok: true, ...result });
   });
 
   app.post('/api/draft/variant', async (req, res) => {

@@ -16,6 +16,10 @@ import {
   type ChampionMeta,
 } from '../engines/championMeta.js';
 import { sanitizeMetaForActivePatch } from '../engines/metaValidator.js';
+import {
+  buildChampionBuildCatalog,
+  findBuildOptionInCatalog,
+} from '../engines/proBuildsEngine.js';
 import { getCachedLcuRecommendedRunes } from './liveRuneSyncService.js';
 import {
   buildPrioItemSet,
@@ -208,22 +212,37 @@ export function buildLoadoutPreview(params: {
   if (!resolved) return null;
 
   const { meta: rawValidatedMeta, variantLabel } = resolved;
-  const meta = sanitizeMetaForActivePatch(rawValidatedMeta).meta;
+  const baseMeta = sanitizeMetaForActivePatch(rawValidatedMeta).meta;
   const enemyInfo = detectEnemyLanerMeta(champSelect, role, params.manualEnemyChampionId);
   const enemyMeta = enemyInfo.meta;
 
-  const manualVariantId = manualVariants[meta.key];
+  const livePatch = getPatchVersion();
+  const riotLivePages = getCachedLcuRecommendedRunes(baseMeta.key, role, livePatch);
+  const manualVariantId = manualVariants[baseMeta.key];
+  const fullCatalog = buildChampionBuildCatalog({
+    rawMeta: resolveChampion(baseMeta.key, { warn: false }) || baseMeta,
+    activeMeta: baseMeta,
+    role,
+    enemyMeta,
+    riotLivePages,
+    patch: livePatch,
+  });
+  const selectedOpt = findBuildOptionInCatalog(fullCatalog, manualVariantId);
+  const meta = selectedOpt ? selectedOpt.metaPatch : baseMeta;
+
   const riotLivePage =
     manualVariantId === 'riot_live'
-      ? getCachedLcuRecommendedRunes(meta.key, role, getPatchVersion())[0]
+      ? riotLivePages[0]
       : undefined;
 
-  const baseRunePage = riotLivePage
-    ? { ...riotLivePage, name: `Prio - ${meta.name} (Riot En Vivo)` }
-    : {
-        ...meta.defaultRunes,
-        name: variantLabel ? `Prio - ${meta.name} (${variantLabel})` : `Prio - ${meta.name}`,
-      };
+  const baseRunePage = selectedOpt
+    ? selectedOpt.runePage
+    : riotLivePage
+      ? { ...riotLivePage, name: `Prio - ${meta.name} (Riot En Vivo)` }
+      : {
+          ...meta.defaultRunes,
+          name: variantLabel ? `Prio - ${meta.name} (${variantLabel})` : `Prio - ${meta.name}`,
+        };
   const runePage = adaptRunePageForMatchup(baseRunePage, meta.name, enemyMeta);
 
   const spellChoice = chooseMatchupSpellPair({

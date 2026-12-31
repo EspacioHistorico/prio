@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   AppMode,
   AppSnapshot,
+  ChampionCatalogEntry,
+  DraftRecommendation,
   LoadoutPart,
   LoadoutPreview,
   PartResult,
+  Role,
   RunePagePayload,
   SimulatorScenario,
   UpdateConfigRequest,
@@ -198,6 +201,47 @@ export function usePrio() {
     }
   }, []);
 
+  const fetchChampionsCatalog = useCallback(async (): Promise<ChampionCatalogEntry[]> => {
+    try {
+      const res = await fetch('/api/champions');
+      if (!res.ok) return [];
+      return (await res.json()) as ChampionCatalogEntry[];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const fetchChampionBuilds = useCallback(
+    async (
+      championRef: string | number,
+      opts?: { role?: Role; enemy?: string | number | null; variant?: string | null }
+    ): Promise<{
+      recommendation: DraftRecommendation;
+      role: Role;
+      enemyLaner: { champId: number; champName: string; championKey: string; iconUrl: string } | null;
+    } | null> => {
+      try {
+        const params = new URLSearchParams();
+        if (opts?.role) params.set('role', opts.role);
+        if (opts?.enemy) params.set('enemy', String(opts.enemy));
+        if (opts?.variant) params.set('variant', opts.variant);
+        const qs = params.toString();
+        const res = await fetch(
+          `/api/champions/${encodeURIComponent(String(championRef))}/builds${qs ? `?${qs}` : ''}`
+        );
+        if (!res.ok) return null;
+        return (await res.json()) as {
+          recommendation: DraftRecommendation;
+          role: Role;
+          enemyLaner: { champId: number; champName: string; championKey: string; iconUrl: string } | null;
+        };
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
   const fetchLoadoutPreview = useCallback(async (): Promise<LoadoutPreview | null> => {
     try {
       const res = await fetch('/api/loadout/preview');
@@ -258,6 +302,8 @@ export function usePrio() {
     setDraftVariant,
     setDraftRole,
     setDraftEnemy,
+    fetchChampionsCatalog,
+    fetchChampionBuilds,
     fetchLoadoutPreview,
     importLoadout,
     restoreItemSets,

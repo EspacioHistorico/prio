@@ -2,6 +2,7 @@ import type { RunePagePayload } from '../../../shared/types';
 
 interface RuneVisualPanelProps {
   runePage: RunePagePayload;
+  compact?: boolean;
 }
 
 interface RuneNode {
@@ -218,7 +219,7 @@ function PerkIcon({
   );
 }
 
-export function RuneVisualPanel({ runePage }: RuneVisualPanelProps) {
+export function RuneVisualPanel({ runePage, compact = false }: RuneVisualPanelProps) {
   const primary = RUNE_TREES[runePage.primaryStyleId];
   const secondary = RUNE_TREES[runePage.subStyleId];
   const selectedIds = runePage.selectedPerkIds || [];
@@ -235,47 +236,48 @@ export function RuneVisualPanel({ runePage }: RuneVisualPanelProps) {
   }
 
   return (
-    <div className="rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 p-3.5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] pb-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22D3EE]">
-          Árbol de Runas · {runePage.keystoneName}
+    <div className={`rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 ${compact ? 'p-2.5' : 'p-3.5'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] ${compact ? 'mb-2 pb-1.5' : 'mb-3 pb-2'}`}>
+        <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+          Runas · {runePage.keystoneName}
         </span>
-        <span className="text-[11px] text-[#8BA0B8]">{runePage.secondaryName}</span>
+        <span className="text-[10.5px] text-[#8BA0B8]">{runePage.secondaryName}</span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={`grid sm:grid-cols-2 ${compact ? 'gap-2.5' : 'gap-4'}`}>
         {/* Árbol primario */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-2">
+        <div className={compact ? 'space-y-1.5' : 'space-y-2.5'}>
+          <div className="flex items-center gap-1.5">
             <img
               src={`${DDRAGON_PERK_BASE}${primary.icon}`}
               alt={primary.name}
-              className="h-5 w-5 object-contain"
+              className="h-4 w-4 object-contain"
             />
-            <span className="text-[12px] font-bold uppercase tracking-[0.06em]" style={{ color: primary.color }}>
+            <span className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: primary.color }}>
               {primary.name}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-1.5 rounded-[2px] border border-[#1B2A3E]/80 bg-[#0B1422] px-2.5 py-2">
+          <div className={`flex items-center justify-between gap-1 rounded-[2px] border border-[#1B2A3E]/80 bg-[#0B1422] ${compact ? 'px-2 py-1.5' : 'px-2.5 py-2'}`}>
             {primary.keystones.map((k) => (
               <PerkIcon
                 key={k.id}
                 node={k}
                 active={selectedSet.has(k.id)}
-                size="lg"
+                size={compact ? 'md' : 'lg'}
                 accentColor={primary.color}
               />
             ))}
           </div>
 
           {primary.rows.map((row, idx) => (
-            <div key={idx} className="flex items-center justify-around gap-1.5 px-1">
+            <div key={idx} className="flex items-center justify-around gap-1 px-0.5">
               {row.map((n) => (
                 <PerkIcon
                   key={n.id}
                   node={n}
                   active={selectedSet.has(n.id)}
+                  size={compact ? 'sm' : 'md'}
                   accentColor={primary.color}
                 />
               ))}
@@ -284,38 +286,39 @@ export function RuneVisualPanel({ runePage }: RuneVisualPanelProps) {
         </div>
 
         {/* Árbol secundario + Fragmentos */}
-        <div className="space-y-2.5 border-t border-[#1B2A3E] pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-          <div className="flex items-center gap-2">
+        <div className={`border-t border-[#1B2A3E] pt-2 sm:border-l sm:border-t-0 sm:pt-0 ${compact ? 'space-y-1.5 sm:pl-2.5' : 'space-y-2.5 sm:pl-4'}`}>
+          <div className="flex items-center gap-1.5">
             <img
               src={`${DDRAGON_PERK_BASE}${secondary.icon}`}
               alt={secondary.name}
-              className="h-5 w-5 object-contain"
+              className="h-4 w-4 object-contain"
             />
-            <span className="text-[12px] font-bold uppercase tracking-[0.06em]" style={{ color: secondary.color }}>
+            <span className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: secondary.color }}>
               {secondary.name}
             </span>
           </div>
 
           {secondary.rows.map((row, idx) => (
-            <div key={idx} className="flex items-center justify-around gap-1.5 px-1">
+            <div key={idx} className="flex items-center justify-around gap-1 px-0.5">
               {row.map((n) => (
                 <PerkIcon
                   key={n.id}
                   node={n}
                   active={selectedSet.has(n.id)}
+                  size={compact ? 'sm' : 'md'}
                   accentColor={secondary.color}
                 />
               ))}
             </div>
           ))}
 
-          <div className="border-t border-[#1B2A3E] pt-2">
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8BA0B8]">
+          <div className="border-t border-[#1B2A3E] pt-1.5">
+            <p className="mb-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#8BA0B8]">
               Fragmentos
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {STAT_SHARD_ROWS.map((row, rIdx) => (
-                <div key={rIdx} className="flex items-center justify-around gap-1.5">
+                <div key={rIdx} className="flex items-center justify-around gap-1">
                   {row.map((sh) => (
                     <PerkIcon
                       key={`${rIdx}-${sh.id}`}

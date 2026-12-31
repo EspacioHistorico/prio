@@ -14,6 +14,21 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 7 — **COMPLETO** (Suite Universal 173/173 Campeones + Builds Pro & OTP Desbloqueadas + Cockpit Compacto Estilo Blitz-Hextech)
+- **Motor Universal de Builds (`server/src/engines/proBuildsEngine.ts`, `shared/types.ts`):**
+  - **100% de los 173 campeones** tienen mínimo **4–6 builds válidas** en Parche `16.24.1`: **`META`**, **`WR+` (Alternativa)**, **`VS` (Anti-rival)**, **`PRO` / `OTP` (100% desbloqueadas, sin paywall)** y **`RIOT LIVE`**.
+  - **Base curada de 55+ campeones icónicos (`SIGNATURE_PRO_BUILDS`):** Faker, Chovy, Zeus, Canyon, Oner, Gumayusi, Viper, Ruler, Keria, Bin, 369, Kiin, ShowMaker, ON, Mikyx, Agurin, iPav, Alan234, Pink Ward, ChaseShaco, Zed99, Onzed, Dariking, Pz Zzang, Dzukill, AloisNL, Thebausffs, xPetu, Makkro, RatIRL, Gosu, HusumLOL, Heisendong, etc. + respaldo automático `KR Challenger` / `OTP Solo Q` para el resto de los 173 campeones.
+  - Todos los ítems y runas de las 173 colecciones están validados contra `ddragon-16-24-1.json` y `sanitizeMetaForActivePatch`.
+- **API Universal (`server/src/index.ts`, `draftEngine.ts`, `loadoutService.ts`):**
+  - Nuevo endpoint `GET /api/champions/:ref/builds?role=...&enemy=...&variant=...` (funciona dentro y fuera de Champ Select para cualquiera de los 173 campeones).
+  - Al elegir cualquier build **`PRO` / `OTP` / `WR+` / `VS`**, se actualizan al instante las **Runas**, **Build**, **Hechizos** y el **Set de Tienda de LoL**.
+- **Cockpit Compacto de 3 Columnas (`ProBuildsCockpit.tsx`, `DraftView.tsx`, `RuneVisualPanel.tsx`, `usePrio.ts`, `App.tsx`):**
+  - Buscador universal de **173 campeones** (disponible incluso en Lobby), selector de Rol y Rival de línea.
+  - **Columna Izquierda:** `BUILDS` con insignia **`PRO & OTP LIBRE`**, filtros `TODAS | META | WIN | PRO` y tarjetas clicables con iconos core.
+  - **Columna Central:** accesos rápidos de piedra angular + árbol visual de runas en modo `compact` + `ORDEN DE HABILIDADES (1–18)`.
+  - **Columna Derecha:** `HECHIZOS` (`D`/`F`), build completa con **`META PARCHE 16.24.1`**, botón `Importar runas` y `COMBOS`.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`201/201` tests pasando** (23 archivos, incluido `universal-pro-builds.test.ts` validando los **173/173 campeones**) · QA visual en navegador (`1280×800`, `0` desborde horizontal, `0` errores de consola) · instalador **`Prio Setup 0.1.0.exe`**.
+
 ## Sprint 6 — **COMPLETO** (Meta Builds Temporada 2026 Parche 16.24 / 26.24 + Multi-Variantes Estilo Blitz + Hechizos por Campeón + Sincronización Viva LCU)
 - **Teemo y 35+ campeones actualizados al meta real de Parche `16.24.1` (`26.24`):**
   - **Teemo Top:** `Ataque Intensificado` (`8005`) + `Navaja de Statikk (3087)` → `El Tormento de Liandry (6653)` → `Maldad (3118)` → `Lumbría (4645)` + `Botas de Rapidez (3009)` + **`Ignición + Destello`** (respetando `Flash` en `F`). Incluye **3 variantes seleccionables estilo Blitz**: `AP / Empuje (Meta)`, `Setas / Cosecha` (`Cosecha Oscura` `8128` + `8140` + `8106`) y `On-Hit / Híbrido` (`Statikk` + `Nashor` + `Ocaso y Alba` `2510`).

@@ -594,6 +594,25 @@ export interface DraftBuildPreviewItem {
   iconUrl: string;
 }
 
+export type BuildOptionCategory = 'meta' | 'winrate' | 'matchup' | 'pro' | 'otp' | 'riot_live';
+
+export interface DraftBuildOption {
+  id: string;
+  label: string;
+  category: BuildOptionCategory;
+  badge: string; // ej. 'META', 'WR+', 'PRO', 'OTP', 'VS MALPHITE', 'RIOT LIVE'
+  subtitle: string; // ej. 'Statikk + Liandry · Empuje Top'
+  proTag?: string; // ej. 'Faker · T1 LCK' o 'iPav · NA OTP'
+  region?: string; // ej. 'KR', 'EUW', 'NA', 'CN', 'LCK', 'LEC'
+  damageType: 'AD' | 'AP' | 'MIXED';
+  runePage: RunePagePayload;
+  coreItems: DraftBuildPreviewItem[];
+  bootsItem: DraftBuildPreviewItem | null;
+  starters: DraftBuildPreviewItem[];
+  situational: DraftBuildPreviewItem[];
+  recommendedSpellPair?: [number, number];
+}
+
 export interface DraftBuildPreview {
   starters: DraftBuildPreviewItem[];
   core: DraftBuildPreviewItem[];
@@ -619,6 +638,8 @@ export interface DraftRecommendation {
   personal: ChampionPersonalStats | null;
   personalBonus: number;
   variantId?: string;
+  activeBuildId?: string;
+  buildCatalog?: DraftBuildOption[];
   variants: {
     id: string;
     label: string;
