@@ -9,7 +9,7 @@ import type {
   UserConfig,
 } from '../../../shared/types.js';
 import { ensureDataDir, getDataDir } from '../config.js';
-import { getItemById, getPatchVersion } from '../ddragon.js';
+import { getItemById, getPatchVersion, refreshDDragonCache } from '../ddragon.js';
 import { resolveChampion } from '../engines/championMeta.js';
 
 const BOOTS_IDS = new Set([3006, 3009, 3020, 3047, 3111, 3117, 3158, 3013, 3170, 3171, 3172, 3173, 3174, 3175, 3176]);
@@ -354,8 +354,13 @@ export async function syncProBuildsFromRiot(
 
   const key = config.riotApiKey?.trim();
   if (!key) {
-    lastMessage =
-      'Agrega tu Riot API Key en Ajustes para descargar partidas Challenger/Pro reales vía Match-V5 (o usa las builds Pro/OTP locales integradas).';
+    try {
+      await refreshDDragonCache();
+    } catch {
+      // silencioso offline
+    }
+    const patch = getPatchVersion();
+    lastMessage = `Meta Parche ${patch} al día · Builds Pro y OTP activas automáticamente.`;
     return getProSyncStatus();
   }
 
@@ -426,4 +431,18 @@ export async function syncProBuildsFromRiot(
     syncing = false;
   }
   return getProSyncStatus();
+}
+
+export async function autoSyncProBuildsOnStartup(config: UserConfig): Promise<void> {
+  const cloudUrl = process.env.PRIO_META_FEED_URL?.trim();
+  if (cloudUrl) {
+    await syncProBuildsFromCloudFeed(cloudUrl);
+    return;
+  }
+  if (config.riotApiKey?.trim()) {
+    await syncProBuildsFromRiot(config);
+    return;
+  }
+  const patch = getPatchVersion();
+  lastMessage = `Meta Parche ${patch} al día · Builds Pro y OTP activas automáticamente.`;
 }

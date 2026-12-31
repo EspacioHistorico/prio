@@ -210,20 +210,27 @@ export function ProBuildsCockpit({
           )}
         </div>
 
-        {/* Rastreo Pro en Tiempo Real + Enlaces directos a trackers globales */}
-        <div className="mt-2.5 space-y-2 border-t border-[#1B2A3E] pt-2">
-          <button
-            type="button"
-            onClick={() => void handleSyncPros()}
-            disabled={syncingPros}
-            className="hex-btn-ghost w-full rounded-[2px] py-1 text-[10.5px] font-bold uppercase tracking-[0.04em] disabled:opacity-50"
-          >
-            {syncingPros ? 'Sincronizando Match-V5...' : '↻ Sincronizar Pros (Riot API)'}
-          </button>
+        {/* Auto-sync silencioso + Enlaces directos a trackers globales */}
+        <div className="mt-2.5 space-y-1.5 border-t border-[#1B2A3E] pt-2">
+          <div className="flex items-center justify-between gap-2 text-[10px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#34D399]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+              Auto-sync Parche {metaPatch}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleSyncPros()}
+              disabled={syncingPros}
+              title="Actualizar builds ahora"
+              className="rounded-[2px] border border-[#1E3048] px-1.5 py-0.5 text-[9.5px] font-bold text-[#94ADC7] hover:border-[#22D3EE] hover:text-[#22D3EE] disabled:opacity-50"
+            >
+              {syncingPros ? 'Actualizando...' : '↻ Actualizar'}
+            </button>
+          </div>
           {proStatus && proStatus.lastMessage && (
             <p className="text-[9.5px] leading-snug text-[#94ADC7]">{proStatus.lastMessage}</p>
           )}
-          <div className="flex flex-wrap items-center gap-1.5 text-[9.5px]">
+          <div className="flex flex-wrap items-center gap-1 text-[9.5px]">
             <span className="text-[#8BA0B8]">Ver en vivo:</span>
             {[
               ['DPM', `https://dpm.lol/es/champions/${recommendation.championKey}/build`],

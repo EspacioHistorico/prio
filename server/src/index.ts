@@ -47,7 +47,11 @@ import { evaluateReactiveLiveCoach } from './engines/liveCoachReactiveEngine.js'
 import { evaluateProStrategist } from './engines/proStrategistEngine.js';
 import { createBrainMemory, evaluateBrain } from './engines/tacticalBrainEngine.js';
 import { buildTierList } from './engines/tierListEngine.js';
-import { getProSyncStatus, syncProBuildsFromRiot } from './services/proSyncService.js';
+import {
+  autoSyncProBuildsOnStartup,
+  getProSyncStatus,
+  syncProBuildsFromRiot,
+} from './services/proSyncService.js';
 import { MobileCompanionBridge } from './services/mobileCompanionService.js';
 import {
   isAllowedWsUpgrade,
@@ -1498,6 +1502,9 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
         if (startBackground) {
           void refreshDDragonCache().then(() => {
+            if (!isStopping) broadcast();
+            return autoSyncProBuildsOnStartup(config);
+          }).then(() => {
             if (!isStopping) broadcast();
           });
           lcuSocket.start();

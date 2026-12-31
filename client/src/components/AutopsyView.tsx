@@ -105,7 +105,7 @@ export function AutopsyView({
             disabled={busy}
             className="hex-btn-primary min-h-[40px] rounded-[2px] px-5 text-[14px] disabled:opacity-50"
           >
-            {canFetch ? 'Abrir última partida' : 'Configurar Riot API Key'}
+            {canFetch ? 'Abrir última partida' : 'Abre LoL para leer tu partida'}
           </button>
         </div>
       </PrioritySlab>
