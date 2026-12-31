@@ -446,6 +446,64 @@ export function applyDemoBrainCase(
   return live;
 }
 
+export type DemoPhaseOverride = 'auto' | 'early' | 'mid' | 'late';
+
+export const VALID_DEMO_PHASES: readonly DemoPhaseOverride[] = [
+  'auto',
+  'early',
+  'mid',
+  'late',
+];
+
+export function applyDemoPhaseOverride(
+  live: LiveGameState,
+  phase: DemoPhaseOverride
+): LiveGameState {
+  if (phase === 'auto') return live;
+
+  const targetTime = phase === 'early' ? 480 : phase === 'mid' ? 1080 : 1740;
+  const targetLv = phase === 'early' ? 6 : phase === 'mid' ? 11 : 15;
+  const targetCs = phase === 'early' ? 58 : phase === 'mid' ? 135 : 215;
+
+  const next: LiveGameState = {
+    ...live,
+    gameTime: targetTime,
+    activePlayer: {
+      ...live.activePlayer,
+      level: targetLv,
+      cs: targetCs,
+      csPerMin: Number((targetCs / Math.max(1, targetTime / 60)).toFixed(1)),
+    },
+    allies: live.allies.map((a) => ({
+      ...a,
+      level: a.position === 'UTILITY' ? Math.max(4, targetLv - 2) : targetLv,
+      creepScore: a.position === 'UTILITY' ? Math.round(targetCs * 0.2) : targetCs,
+    })),
+    enemies: live.enemies.map((e) => ({
+      ...e,
+      level: e.position === 'UTILITY' ? Math.max(4, targetLv - 2) : targetLv,
+      creepScore: e.position === 'UTILITY' ? Math.round(targetCs * 0.2) : targetCs,
+    })),
+  };
+
+  if (next.telemetry) {
+    // Keep Baron buff active if we jumped into late/baron_activo scenario
+    const hasBaron = next.telemetry.barons.some((b) => b.by === 'ally');
+    if (hasBaron && phase === 'late') {
+      next.telemetry = {
+        ...next.telemetry,
+        barons: next.telemetry.barons.map((b) =>
+          b.by === 'ally' ? { ...b, time: targetTime - 40 } : b
+        ),
+      };
+    } else if (hasBaron && phase === 'early') {
+      next.telemetry = { ...next.telemetry, barons: [] };
+    }
+  }
+
+  return next;
+}
+
 export function buildSimulatedProfile(config: UserConfig): PlayerProfile {
   const champ = resolveChampion(config.championPool[0] || 'Ahri', { warn: false });
   const now = Date.now();

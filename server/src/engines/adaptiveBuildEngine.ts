@@ -98,8 +98,8 @@ export function computeAdaptiveBuild(
   let enemyArmorItems = 0;
   let enemyMrItems = 0;
 
-  const enemyThreats: EnemyThreat[] = live.enemies
-    .map((e): EnemyThreat | null => {
+  const scoredThreats = live.enemies
+    .map((e) => {
       const meta = resolveChampion(e.championName);
       if (!meta) return null;
       const effectiveDamage = inferLiveVariantDamage(meta, e.items);
@@ -140,27 +140,37 @@ export function computeAdaptiveBuild(
       }
 
       return {
-        championName: meta.name,
-        kda: `${e.kills}/${e.deaths}/${e.assists}`,
-        level: e.level,
-        threatScore,
-        threatLevel,
-        damageType: effectiveDamage,
-        coverage: meta.coverage || 'curated',
-        reason,
-        keyItems: e.items
-          .filter((i) => i.itemId > 0)
-          .slice(0, 4)
-          .map((i) => ({
-            ...i,
-            iconUrl: i.iconUrl || getItemIconUrl(i.itemId),
-          })),
-        iconUrl: e.iconUrl || getChampionIconUrl(meta.id),
-      } satisfies EnemyThreat;
+        rawScore,
+        kills: e.kills,
+        threat: {
+          championName: meta.name,
+          kda: `${e.kills}/${e.deaths}/${e.assists}`,
+          level: e.level,
+          threatScore,
+          threatLevel,
+          damageType: effectiveDamage,
+          coverage: meta.coverage || 'curated',
+          reason,
+          keyItems: e.items
+            .filter((i) => i.itemId > 0)
+            .slice(0, 4)
+            .map((i) => ({
+              ...i,
+              iconUrl: i.iconUrl || getItemIconUrl(i.itemId),
+            })),
+          iconUrl: e.iconUrl || getChampionIconUrl(meta.id),
+        } satisfies EnemyThreat,
+      };
     })
-    .filter((t): t is EnemyThreat => t !== null);
+    .filter((t): t is NonNullable<typeof t> => t !== null);
 
-  enemyThreats.sort((a, b) => b.threatScore - a.threatScore);
+  scoredThreats.sort(
+    (a, b) =>
+      b.rawScore - a.rawScore ||
+      b.kills - a.kills ||
+      b.threat.level - a.threat.level
+  );
+  const enemyThreats: EnemyThreat[] = scoredThreats.map((s) => s.threat);
 
   const totalWeight = Math.max(1, adWeight + apWeight);
   const adPct = Math.round((adWeight / totalWeight) * 100);

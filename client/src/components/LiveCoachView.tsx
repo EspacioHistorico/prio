@@ -1,24 +1,28 @@
 import { useState } from 'react';
 import { getChampionCounterplay } from '../../../shared/championCoaching';
+import { PrioritySlab } from './PrioritySlab';
+import { ProStrategistPanel } from './ProStrategistPanel';
 import type {
   AdaptiveBuildAdvice,
   AppMode,
   ChampionComboGuide,
   LiveCoachAlert,
   LiveGameState,
+  ProStrategistSnapshot,
   TacticalBrainSnapshot,
 } from '../../../shared/types';
-import { PrioritySlab } from './PrioritySlab';
 
 interface LiveCoachViewProps {
   liveGame: LiveGameState | null;
   adaptiveBuild: AdaptiveBuildAdvice | null;
   brain?: TacticalBrainSnapshot | null;
+  proStrategist?: ProStrategistSnapshot | null;
   liveCoachAlerts?: LiveCoachAlert[];
   comboGuide?: ChampionComboGuide | null;
   mode: AppMode;
   onAdjustGold: (payload: { delta?: number; gold?: number }) => void;
   onSelectBrainCase?: (brainCase: string) => void;
+  onSelectDemoPhase?: (phase: 'auto' | 'early' | 'mid' | 'late') => void;
 }
 
 const DEMO_BRAIN_CASES: { id: string; label: string }[] = [
@@ -41,11 +45,13 @@ export function LiveCoachView({
   liveGame,
   adaptiveBuild,
   brain,
+  proStrategist = null,
   liveCoachAlerts = [],
   comboGuide = null,
   mode,
   onAdjustGold,
   onSelectBrainCase,
+  onSelectDemoPhase,
 }: LiveCoachViewProps) {
   const [selectedOptionId, setSelectedOptionId] = useState<'spike' | 'respuesta' | 'flexible'>('spike');
   const [activeDemoCase, setActiveDemoCase] = useState<string | null>(null);
@@ -476,6 +482,15 @@ export function LiveCoachView({
           </div>
         )}
       </div>
+
+      {/* === ESTRATEGA PRO · EARLY / MID / LATE + FORMACIONES === */}
+      {proStrategist && (
+        <ProStrategistPanel
+          strategist={proStrategist}
+          mode={mode}
+          onSelectDemoPhase={onSelectDemoPhase}
+        />
+      )}
 
       {/* === DEBAJO DEL PLIEGUE === */}
       <div className="grid gap-5 pt-1 lg:grid-cols-12">

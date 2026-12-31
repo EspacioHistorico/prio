@@ -103,6 +103,18 @@ export function usePrio() {
     }
   }, []);
 
+  const selectDemoPhase = useCallback(async (phase: 'auto' | 'early' | 'mid' | 'late') => {
+    const res = await fetch('/api/simulator/phase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phase }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { ok?: boolean; snapshot?: AppSnapshot };
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }, []);
+
   const updateConfig = useCallback(async (partial: UpdateConfigRequest) => {
     const res = await fetch('/api/config', {
       method: 'POST',
@@ -227,6 +239,7 @@ export function usePrio() {
     setMode,
     adjustSimulatedGold,
     selectDemoBrainCase,
+    selectDemoPhase,
     updateConfig,
     importRunes,
     analyzeLatestMatch,

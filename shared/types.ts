@@ -357,6 +357,7 @@ export interface TabHudSnapshot {
     epicKnown?: boolean;
   };
   brain?: TacticalBrainSnapshot | null;
+  formation?: { code: string; name: string; roleDuty: string } | null;
   comboGuide?: ChampionComboGuide | null;
   liveAlerts?: LiveCoachAlert[];
   practiceCoach?: {
@@ -1032,6 +1033,58 @@ export interface UpdateConfigRequest extends Partial<UserConfig> {
   clearRiotApiKey?: boolean;
 }
 
+export type ProFormationId =
+  | 'lane_control_112'
+  | 'lane_stabilize_safe'
+  | 'split_140'
+  | 'split_131'
+  | 'group_50_objective'
+  | 'baron_push_131'
+  | 'crossmap_comeback'
+  | 'base_defense_05';
+
+export interface FormationLaneSlot {
+  lane: 'TOP' | 'MID' | 'BOT' | 'JUNGLE';
+  alliesCount: number;
+  label: string;
+  isPlayerHere: boolean;
+}
+
+export interface PhasePlaybookCard {
+  phase: GamePhaseLabel;
+  timeRange: string;
+  title: string;
+  objectiveFocus: string;
+  wavesRule: string;
+  mapRule: string;
+  fightRule: string;
+  roleDuty: string;
+}
+
+export interface ProStrategistSnapshot {
+  activePhase: GamePhaseLabel;
+  gameMinutes: number;
+  gameState: 'ahead' | 'even' | 'behind';
+  mode: TabHudMode;
+  role: Role;
+  stateVerdict: string;
+  formation: {
+    id: ProFormationId;
+    code: string;
+    name: string;
+    why: string;
+    lanes: FormationLaneSlot[];
+  };
+  currentPlaybook: PhasePlaybookCard;
+  allPhases: {
+    early: PhasePlaybookCard;
+    mid: PhasePlaybookCard;
+    late: PhasePlaybookCard;
+  };
+  nextPhasePreview: string;
+  proCoachTip: string;
+}
+
 export interface AppSnapshot {
   mode: AppMode;
   simulatorScenario: SimulatorScenario;
@@ -1048,6 +1101,7 @@ export interface AppSnapshot {
   profile: PlayerProfile | null;
   loadout: LoadoutExecutionState | null;
   tacticalBrain?: TacticalBrainSnapshot | null;
+  proStrategist?: ProStrategistSnapshot | null;
   liveCoachAlerts?: LiveCoachAlert[];
   playerComboGuide?: ChampionComboGuide | null;
   overlayHint?: OverlayHint;

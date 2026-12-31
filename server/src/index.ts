@@ -44,6 +44,7 @@ import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
 import { buildTabHudSnapshot } from './engines/tabStrategyEngine.js';
 import { evaluateReactiveLiveCoach } from './engines/liveCoachReactiveEngine.js';
+import { evaluateProStrategist } from './engines/proStrategistEngine.js';
 import { createBrainMemory, evaluateBrain } from './engines/tacticalBrainEngine.js';
 import {
   isAllowedWsUpgrade,
@@ -60,12 +61,15 @@ import {
 } from './services/loadoutService.js';
 import {
   applyDemoBrainCase,
+  applyDemoPhaseOverride,
   buildSimulatedAutopsy,
   buildSimulatedChampSelect,
   buildSimulatedGameplanLobby,
   buildSimulatedLiveGame,
   VALID_DEMO_BRAIN_CASES,
+  VALID_DEMO_PHASES,
   type DemoBrainCase,
+  type DemoPhaseOverride,
 } from './simulator/scenarios.js';
 import { BrainRuntime, computeMatchupForLiveGame } from './state/brainRuntime.js';
 import {
@@ -109,6 +113,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   const liveEventLedger = new LiveEventLedger();
   const brainRuntime = new BrainRuntime();
   let demoBrainCase: DemoBrainCase | null = null;
+  let demoPhaseOverride: DemoPhaseOverride = 'auto';
   let lastGoodLiveAt = 0;
 
   let config: UserConfig = loadConfig();
@@ -182,9 +187,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           ? buildSimulatedGameplanLobby(config)
           : buildSimulatedChampSelect(config);
       const baseSimLive = buildSimulatedLiveGame(config, simulatedGold);
-      const simLive = demoBrainCase
+      const patchedSimLive = demoBrainCase
         ? applyDemoBrainCase(baseSimLive, demoBrainCase)
         : baseSimLive;
+      const simLive = applyDemoPhaseOverride(patchedSimLive, demoPhaseOverride);
       const simAutopsy = buildSimulatedAutopsy(config);
 
       const phaseMap: Record<SimulatorScenario, ClientPhase> = {
@@ -199,6 +205,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       const simLiveMeta = resolveChampion(simLive.activePlayer.championName, { warn: false });
       const simLiveVariantId = simLiveMeta ? liveSession.manualDraftVariants[simLiveMeta.key] : undefined;
       const simHudMode = config.overlay.tabHudMode === 'team' ? 'team' : 'soloq';
+      const simMatchup = computeMatchupForLiveGame(simLive);
       const simBrainLevel = resolveBrainLevel();
       const simBrain =
         simBrainLevel === 'off'
@@ -208,13 +215,20 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
                 live: simLive,
                 mode: simHudMode,
                 role: simCs.playerRole,
-                matchup: computeMatchupForLiveGame(simLive),
+                matchup: simMatchup,
                 level: simBrainLevel,
               },
               createBrainMemory()
             ).snapshot;
 
       const simReactive = evaluateReactiveLiveCoach(simLive, simCs.playerRole);
+      const simStrategist = evaluateProStrategist({
+        live: simLive,
+        role: simCs.playerRole,
+        mode: simHudMode,
+        brain: simBrain,
+        matchup: simMatchup,
+      });
 
       return {
         mode,
@@ -241,6 +255,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           personalStats: simDraftStats,
         }),
         tacticalBrain: simBrain,
+        proStrategist: simStrategist,
         liveCoachAlerts: simReactive.alerts,
         playerComboGuide: simReactive.comboGuide,
         autopsy: simAutopsy,
@@ -291,6 +306,17 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       : null;
 
     const liveReactive = liveGame ? evaluateReactiveLiveCoach(liveGame, effectiveRole) : null;
+    const liveHudMode = config.overlay.tabHudMode === 'team' ? 'team' : 'soloq';
+    const liveBrainSnap = brainRuntime.current();
+    const liveStrategist = liveGame
+      ? evaluateProStrategist({
+          live: liveGame,
+          role: effectiveRole,
+          mode: liveHudMode,
+          brain: liveBrainSnap,
+          matchup: computeMatchupForLiveGame(liveGame),
+        })
+      : null;
 
     return {
       mode,
@@ -303,7 +329,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       gameplan,
       liveGame,
       adaptiveBuild,
-      tacticalBrain: brainRuntime.current(),
+      tacticalBrain: liveBrainSnap,
+      proStrategist: liveStrategist,
       liveCoachAlerts: liveReactive?.alerts ?? [],
       playerComboGuide: liveReactive?.comboGuide ?? null,
       autopsy: cachedLiveAutopsy,
@@ -636,6 +663,27 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     broadcast();
     const snapshot = buildSnapshot();
     res.json({ ok: true, case: demoBrainCase, tacticalBrain: snapshot.tacticalBrain, snapshot });
+  });
+
+  app.post('/api/simulator/phase', (req, res) => {
+    const rawPhase = req.body?.phase;
+    if (
+      typeof rawPhase !== 'string' ||
+      !(VALID_DEMO_PHASES as readonly string[]).includes(rawPhase)
+    ) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Fase de demo inválida.',
+      });
+      return;
+    }
+    demoPhaseOverride = rawPhase as DemoPhaseOverride;
+    mode = 'simulator';
+    userChoseMode = true;
+    broadcast();
+    const snapshot = buildSnapshot();
+    res.json({ ok: true, phase: demoPhaseOverride, proStrategist: snapshot.proStrategist, snapshot });
   });
 
   app.post('/api/config', (req, res) => {

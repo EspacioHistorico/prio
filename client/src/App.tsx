@@ -30,6 +30,7 @@ export default function App() {
     setMode,
     adjustSimulatedGold,
     selectDemoBrainCase,
+    selectDemoPhase,
     updateConfig,
     importRunes,
     analyzeLatestMatch,
@@ -314,11 +315,13 @@ export default function App() {
             liveGame={snapshot.liveGame}
             adaptiveBuild={snapshot.adaptiveBuild}
             brain={snapshot.tacticalBrain ?? null}
+            proStrategist={snapshot.proStrategist ?? null}
             liveCoachAlerts={snapshot.liveCoachAlerts ?? []}
             comboGuide={snapshot.playerComboGuide ?? null}
             mode={snapshot.mode}
             onAdjustGold={(payload) => void adjustSimulatedGold(payload)}
             onSelectBrainCase={(brainCase) => void selectDemoBrainCase(brainCase)}
+            onSelectDemoPhase={(phase) => void selectDemoPhase(phase)}
           />
         )}
 

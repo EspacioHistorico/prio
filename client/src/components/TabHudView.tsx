@@ -199,6 +199,14 @@ export function TabHudView() {
                         También: {data.brain.alternatives.map((a) => a.title).join(' · ')}
                       </p>
                     )}
+                    {data.formation && (
+                      <p className="truncate border-t border-[#1B2A3E] pt-1 text-[11px] leading-tight text-[#D6E2F0]">
+                        <span className="mr-1.5 rounded-[2px] bg-[#22D3EE]/20 px-1 py-0.5 text-[10px] font-bold text-[#22D3EE]">
+                          {data.formation.code}
+                        </span>
+                        {data.formation.roleDuty}
+                      </p>
+                    )}
                   </>
                 )}
               </>

@@ -11,6 +11,7 @@ import { mapPosition } from '../connectors/lcu.js';
 import { getChampionIconUrl, getItemById } from '../ddragon.js';
 import { resolveChampion } from './championMeta.js';
 import { evaluateReactiveLiveCoach } from './liveCoachReactiveEngine.js';
+import { evaluateProStrategist } from './proStrategistEngine.js';
 import { buildOverlaySnapshot } from './overlayBuilder.js';
 import { computePowerDiff, selectWinCondition } from './winCondition.js';
 
@@ -40,6 +41,7 @@ function buildNeutralTabHudSnapshot(
       epicKnown: false,
     },
     brain: null,
+    formation: null,
     comboGuide: null,
     liveAlerts: [],
     practiceCoach: null,
@@ -589,6 +591,10 @@ export function buildTabHudSnapshot(
         }
       : null;
 
+  const strategist =
+    snapshot.proStrategist ??
+    evaluateProStrategist({ live, role: effectiveRole, mode: hudMode, brain });
+
   return {
     phase: snapshot.phase,
     enabled: Boolean(snapshot.config.overlay.tabHudEnabled),
@@ -610,6 +616,11 @@ export function buildTabHudSnapshot(
       epicKnown: live.telemetry?.epicFeed === 'seen',
     },
     brain,
+    formation: {
+      code: strategist.formation.code,
+      name: strategist.formation.name,
+      roleDuty: strategist.currentPlaybook.roleDuty,
+    },
     comboGuide: reactive.comboGuide,
     liveAlerts: reactive.alerts,
     practiceCoach: reactive.practiceCoach,
