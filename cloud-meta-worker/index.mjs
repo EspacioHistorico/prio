@@ -165,6 +165,7 @@ async function refreshAllRegions() {
           records.push({
             id: `cloud_${matchId}_${me.championId}`,
             championId: me.championId,
+            championName: me.championName || '',
             role,
             playerName: me.riotIdGameName || `Challenger #${i + 1}`,
             region: r.tag,

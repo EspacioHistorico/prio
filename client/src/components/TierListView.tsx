@@ -157,6 +157,19 @@ export function TierListView({ patchVersion, onSelectChampion }: TierListViewPro
                   </td>
                   <td className="px-3 py-2 text-[11.5px] text-[#D6E2F0] tabular-nums">
                     {e.buildsCount} <span className="text-[#E9B949]">({e.proCount} Pro/OTP)</span>
+                    {typeof e.winRate === 'number' && (
+                      <span
+                        className={`ml-2 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold ${
+                          e.winRate >= 52
+                            ? 'border-[#34D399]/50 bg-[#34D399]/12 text-[#34D399]'
+                            : e.winRate < 49
+                              ? 'border-[#FB7185]/50 bg-[#FB7185]/12 text-[#FB7185]'
+                              : 'border-[#22D3EE]/40 bg-[#22D3EE]/10 text-[#22D3EE]'
+                        }`}
+                      >
+                        {e.winRate.toFixed(1)}% WR
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <span className="rounded-[2px] border border-[#22D3EE]/50 bg-[#22D3EE]/10 px-2 py-1 text-[11px] font-bold text-[#22D3EE]">

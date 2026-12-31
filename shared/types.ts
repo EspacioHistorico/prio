@@ -694,6 +694,9 @@ export interface TierListEntry {
   buildsCount: number;
   proCount: number;
   tag: string;
+  winRate?: number;
+  pickRate?: number;
+  sampleGames?: number;
 }
 
 export interface LiveBenchmarks {

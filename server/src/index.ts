@@ -60,6 +60,11 @@ import {
   getProSyncStatus,
   syncProBuildsFromRiot,
 } from './services/proSyncService.js';
+import {
+  getCloudConnectionStatus,
+  scoutPlayersViaCloud,
+  syncCloudTierStats,
+} from './services/cloudMetaClient.js';
 import { MobileCompanionBridge } from './services/mobileCompanionService.js';
 import {
   isAllowedWsUpgrade,
@@ -564,6 +569,24 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/pro-builds/status', (_req, res) => {
     res.json({ ok: true, status: getProSyncStatus() });
+  });
+
+  app.get('/api/cloud/status', (_req, res) => {
+    res.json({ ok: true, cloud: getCloudConnectionStatus() });
+  });
+
+  app.get('/api/cloud/scout', async (req, res) => {
+    const rawRegion = String(req.query.region || config.region || 'LA2').toUpperCase();
+    const region = (['LA1', 'LA2', 'BR1', 'NA1', 'EUW1', 'KR'].includes(rawRegion)
+      ? rawRegion
+      : config.region || 'LA2') as UserConfig['region'];
+    const names = String(req.query.names || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    const players = await scoutPlayersViaCloud(region, names);
+    res.json({ ok: true, region, players });
   });
 
   app.post('/api/pro-builds/sync', async (_req, res) => {
@@ -1609,7 +1632,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         if (startBackground) {
           void refreshDDragonCache().then(() => {
             if (!isStopping) broadcast();
-            return autoSyncProBuildsOnStartup(config);
+            return Promise.all([
+              autoSyncProBuildsOnStartup(config),
+              syncCloudTierStats(),
+            ]);
           }).then(() => {
             if (!isStopping) broadcast();
           });

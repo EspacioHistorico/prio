@@ -2,6 +2,21 @@
 
 > Última actualización: **2026-12-31** por **Antigravity**
 
+## Sprint 12 — **COMPLETO** (Prio Cloud 24/7 en Railway + Conexión Real del Cliente)
+- **Servicio desplegado en vivo en Railway (Plan Hobby \$5/mes):**
+  - **Proyecto:** `prio-cloud-meta` (`d4206ad5-c20e-41a9-8aca-e1297a5150f2`)
+  - **Servicio:** `cloud-meta-worker` (`7b8534d7-a8f7-4760-9ef1-c7edb7aead29`)
+  - **Entorno:** `production` (`98e76744-c96e-4222-8fa5-b5ea68678dd5`)
+  - **URL pública HTTPS:** `https://cloud-meta-worker-production.up.railway.app` (`HTTP 200` verificado en `/health`, `/pro-builds.json`, `/tier-list.json` y `/api/scout`)
+  - **Dashboard:** `https://railway.com/project/d4206ad5-c20e-41a9-8aca-e1297a5150f2/service/7b8534d7-a8f7-4760-9ef1-c7edb7aead29`
+- **Integración automática en el cliente (`0` API keys para jugadores):**
+  - `server/src/services/cloudMetaClient.ts`: `DEFAULT_PRIO_CLOUD_URL` apuntando a Railway, `syncCloudTierStats()`, `scoutPlayersViaCloud()` con caché de 5 min y fallback silencioso offline.
+  - `server/src/services/proSyncService.ts`: normalizador de registros compactos de Cloud Worker v2 a `LiveProMatchBuild` con `runePage` de 9 perks (`Prio - ...`) y auto-sync silencioso al arrancar.
+  - `server/src/engines/tierListEngine.ts` + `client/src/components/TierListView.tsx`: muestra `WR%` real cuando Cloud tiene muestras.
+  - Nuevas rutas locales: `GET /api/cloud/status` y `GET /api/cloud/scout`.
+- **Único paso pendiente del usuario:** abrir el Dashboard de Railway → pestaña **Variables** → añadir `RIOT_API_KEY` (usando `docs/RIOT_COMPLIANCE.md` para pedir la Production Key gratuita a Riot). En cuanto la agregue, Railway se redespliega solo y todos los clientes de Prio reciben builds Pro reales, Tier List con WR% real y Scouting 9 jugadores en vivo.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · `sprint12-cloud.test.ts` 4/4 · suite completa + `desktop:build` (`Prio Setup 0.1.0.exe`).
+
 ## Sprint 11 — **COMPLETO** (Super-Pack Local + Cloud Meta Worker v2)
 - **Activador 1-clic de Sin Bordes (`server/src/connectors/gameCfg.ts`, `App.tsx`, `SettingsModal.tsx`):** `enableLolBorderlessMode` respalda `Config/game.cfg.prio-backup` (una sola vez, nunca sobrescribe), cambia `WindowMode=2` de forma atómica (`POST /api/system/enable-borderless`, rechazando con `409` si hay partida en vivo).
 - **Timers legales de Objetivos Épicos + Tracker clicable de Hechizos Enemigos (`server/src/engines/epicTimersEngine.ts`, `LiveCoachView.tsx`, `TabHudView.tsx`, `MobileDeckView.tsx`):**

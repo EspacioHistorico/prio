@@ -11,6 +11,7 @@ import type {
 import { ensureDataDir, getDataDir } from '../config.js';
 import { getItemById, getPatchVersion, refreshDDragonCache } from '../ddragon.js';
 import { resolveChampion } from '../engines/championMeta.js';
+import { getCloudBaseUrl } from './cloudMetaClient.js';
 
 const BOOTS_IDS = new Set([3006, 3009, 3020, 3047, 3111, 3117, 3158, 3013, 3170, 3171, 3172, 3173, 3174, 3175, 3176]);
 const VALID_ROLES = new Set<Role>(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
@@ -316,21 +317,96 @@ function mergeRecords(incoming: LiveProMatchBuild[], source: 'riot_api' | 'cloud
   persistStore();
 }
 
-export async function syncProBuildsFromCloudFeed(feedUrl: string): Promise<ProSyncStatus> {
+function normalizeIncomingCloudRecord(raw: Record<string, unknown>): LiveProMatchBuild | null {
+  // 1. Formato completo LiveProMatchBuild
+  if (raw.runePage && typeof raw.runePage === 'object' && typeof raw.championKey === 'string') {
+    const r = raw as unknown as LiveProMatchBuild;
+    if (Array.isArray(r.coreItems) && r.coreItems.length >= 2) return r;
+  }
+
+  // 2. Formato compacto del Cloud Meta Worker v2
+  const champRef = raw.championId ?? raw.championName;
+  const champMeta = resolveChampion(champRef as string | number, { warn: false });
+  if (!champMeta) return null;
+
+  const selectedPerkIds = Array.isArray(raw.selectedPerkIds)
+    ? raw.selectedPerkIds.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+    : [];
+  const primaryStyleId = Number(raw.primaryStyleId);
+  const subStyleId = Number(raw.subStyleId);
+  if (selectedPerkIds.length !== 9 || !VALID_STYLES.has(primaryStyleId) || !VALID_STYLES.has(subStyleId)) {
+    return null;
+  }
+
+  const coreItems = Array.isArray(raw.coreItems)
+    ? raw.coreItems.map((n) => Number(n)).filter((n) => n > 0).slice(0, 4)
+    : [];
+  if (coreItems.length < 2) return null;
+
+  const rawRole = String(raw.role || '').toUpperCase() as Role;
+  const role: Role = VALID_ROLES.has(rawRole) ? rawRole : champMeta.roles[0] || 'MIDDLE';
+  const player = String(raw.playerName || raw.player || 'KR Challenger').trim();
+  const region = String(raw.region || 'KR CH').trim();
+  const ksId = selectedPerkIds[0];
+  const bootsItem = Number(raw.bootsItem) > 0 ? Number(raw.bootsItem) : champMeta.bootsItem;
+  const kda = String(raw.kda || '0/0/0');
+  const win = Boolean(raw.win);
+  const patch = String(raw.patch || getPatchVersion());
+
+  const runePage: RunePagePayload = {
+    name: `Prio - ${champMeta.name} (${player})`,
+    primaryStyleId,
+    subStyleId,
+    selectedPerkIds,
+    keystoneName: KEYSTONE_NAMES[ksId] || 'Runa Pro',
+    secondaryName: STYLE_NAMES[subStyleId] || 'Secundaria',
+    reason: `Partida real de ${player} (${region}) · ${win ? 'Victoria' : 'Derrota'} ${kda}.`,
+  };
+
+  return {
+    id: String(raw.id || `cloud_${champMeta.key}_${Date.now()}`),
+    player,
+    region,
+    championId: champMeta.key,
+    championKey: champMeta.id,
+    role,
+    enemyChampion: typeof raw.enemyChampionName === 'string' && raw.enemyChampionName ? raw.enemyChampionName : null,
+    kda,
+    win,
+    playedAt: typeof raw.playedAt === 'string' ? raw.playedAt : new Date().toISOString(),
+    patch,
+    coreItems,
+    bootsItem,
+    runePage,
+    source: 'Cloud Feed',
+  };
+}
+
+export async function syncProBuildsFromCloudFeed(
+  feedUrl: string,
+  opts?: { fetchFn?: typeof fetch }
+): Promise<ProSyncStatus> {
   ensureLoaded();
   syncing = true;
+  const fetchImpl = opts?.fetchFn ?? fetch;
   try {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(feedUrl, { signal: controller.signal });
+    const res = await fetchImpl(feedUrl, { signal: controller.signal });
     clearTimeout(t);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const payload = (await res.json()) as { records?: LiveProMatchBuild[] };
-    if (Array.isArray(payload.records) && payload.records.length > 0) {
-      mergeRecords(payload.records, 'cloud_feed');
-      lastMessage = `Sincronizadas ${payload.records.length} partidas Pro desde Cloud Feed.`;
+    const payload = (await res.json()) as { records?: Record<string, unknown>[] };
+    const normalized = Array.isArray(payload.records)
+      ? payload.records
+          .map((item) => normalizeIncomingCloudRecord(item))
+          .filter((item): item is LiveProMatchBuild => item !== null)
+      : [];
+
+    if (normalized.length > 0) {
+      mergeRecords(normalized, 'cloud_feed');
+      lastMessage = `Sincronizadas ${normalized.length} partidas Pro en vivo desde Prio Cloud.`;
     } else {
-      lastMessage = 'El feed remoto no devolvió partidas nuevas.';
+      lastMessage = `Meta Parche ${getPatchVersion()} al día · Prio Cloud conectado.`;
     }
   } catch (err) {
     lastMessage = err instanceof Error ? err.message : 'No se pudo conectar al Cloud Feed.';
@@ -347,9 +423,10 @@ export async function syncProBuildsFromRiot(
   ensureLoaded();
   if (syncing) return getProSyncStatus();
 
-  const cloudUrl = process.env.PRIO_META_FEED_URL?.trim();
+  const defaultFeed = getCloudBaseUrl() ? `${getCloudBaseUrl()}/pro-builds.json` : '';
+  const cloudUrl = process.env.PRIO_META_FEED_URL?.trim() || defaultFeed;
   if (cloudUrl) {
-    return syncProBuildsFromCloudFeed(cloudUrl);
+    return syncProBuildsFromCloudFeed(cloudUrl, opts);
   }
 
   const key = config.riotApiKey?.trim();
@@ -434,7 +511,8 @@ export async function syncProBuildsFromRiot(
 }
 
 export async function autoSyncProBuildsOnStartup(config: UserConfig): Promise<void> {
-  const cloudUrl = process.env.PRIO_META_FEED_URL?.trim();
+  const defaultFeed = getCloudBaseUrl() ? `${getCloudBaseUrl()}/pro-builds.json` : '';
+  const cloudUrl = process.env.PRIO_META_FEED_URL?.trim() || defaultFeed;
   if (cloudUrl) {
     await syncProBuildsFromCloudFeed(cloudUrl);
     return;

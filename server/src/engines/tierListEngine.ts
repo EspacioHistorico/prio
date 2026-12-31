@@ -2,6 +2,7 @@ import type { Role, TierListEntry } from '../../../shared/types.js';
 import { getChampionIconUrl, getItemById, getItemIconUrl, getPatchVersion } from '../ddragon.js';
 import { getChampionCatalog, resolveChampion } from './championMeta.js';
 import { buildChampionBuildCatalog } from './proBuildsEngine.js';
+import { getCloudTierStat } from '../services/cloudMetaClient.js';
 
 const S_PLUS_BY_ROLE: Record<Role, Set<string>> = {
   TOP: new Set(['Aatrox', 'Darius', 'Teemo', 'Garen', 'Malphite', 'Jax', 'Camille', 'Sett']),
@@ -49,9 +50,12 @@ export function buildTierList(roleFilter?: Role | 'ALL'): TierListEntry[] {
       patch,
     });
     const proCount = builds.filter((b) => b.category === 'pro' || b.category === 'otp').length;
+    const cloudStat = getCloudTierStat(meta.key, role);
 
     let tier: TierListEntry['tier'] = 'B';
-    if (S_PLUS_BY_ROLE[role]?.has(meta.id)) {
+    if (cloudStat && cloudStat.games >= 5) {
+      tier = cloudStat.tier;
+    } else if (S_PLUS_BY_ROLE[role]?.has(meta.id)) {
       tier = 'S+';
     } else if (S_TIER_EXTRA.has(meta.id)) {
       tier = 'S';
@@ -88,6 +92,9 @@ export function buildTierList(roleFilter?: Role | 'ALL'): TierListEntry[] {
       buildsCount: builds.length,
       proCount,
       tag,
+      winRate: cloudStat?.winRate,
+      pickRate: cloudStat?.pickRate,
+      sampleGames: cloudStat?.games,
     });
   }
 
