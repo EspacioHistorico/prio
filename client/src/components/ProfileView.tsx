@@ -91,6 +91,8 @@ interface ProfileViewProps {
   onSync: () => void;
   onRetry: () => void;
   onSwitchToDemo: () => void;
+  onNavigateTab?: (tab: 'draft' | 'tierlist') => void;
+  onOpenSettings?: () => void;
 }
 
 type ProfileSubTab = 'overview' | 'pool' | 'lab' | 'lp';
@@ -263,6 +265,8 @@ export function ProfileView({
   onSync,
   onRetry,
   onSwitchToDemo,
+  onNavigateTab,
+  onOpenSettings,
 }: ProfileViewProps) {
   const [subTab, setSubTab] = useState<ProfileSubTab>('overview');
   const [poolRoleFilter, setPoolRoleFilter] = useState<'ALL' | Role>('ALL');
@@ -330,29 +334,90 @@ export function ProfileView({
     return lpSeries.points.reduce((best, p) => (p.score > best.score ? p : best), lpSeries.points[0]);
   }, [lpSeries.points]);
 
-  // Estado vacío sin LoL y sin datos
+  // Hub de bienvenida comercial cuando LoL está cerrado y aún no hay partidas guardadas
   if (mode === 'live' && !lcuConnected && !profile && matches.length === 0 && !loading) {
     return (
-      <div className="space-y-6">
-        <PrioritySlab label="Estado del sistema">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display text-[38px] font-bold leading-none text-[#F0F6FC] sm:text-[44px]">
-                Abre LoL para leer tus partidas.
-              </h2>
-              <p className="mt-2 text-[15px] text-[#94ADC7]">
-                Cuando inicies el cliente de League of Legends, Prio cargará tu perfil, rango, historial LP, Champion Pool y Pool Lab sin anuncios.
-              </p>
-            </div>
+      <div className="sss-fade-in space-y-5">
+        <PrioritySlab label="Prio listo · Conexión automática">
+          <div className="space-y-2">
+            <h2 className="font-display text-[40px] font-bold leading-none text-[#F0F6FC] sm:text-[48px]">
+              Listo para tu próxima partida.
+            </h2>
+            <p className="max-w-2xl text-[15px] text-[#94ADC7]">
+              Abre League of Legends y Prio conectará tu perfil, rango, runas, hechizos, tienda y overlays automáticamente. Mientras tanto puedes explorar:
+            </p>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <button
               type="button"
-              onClick={onSwitchToDemo}
-              className="hex-btn-primary min-h-[42px] rounded-[2px] px-5 text-[14px]"
+              onClick={() => onNavigateTab?.('draft')}
+              className="hex-panel-interactive flex flex-col justify-between gap-2 rounded-[4px] p-4 text-left"
             >
-              Ver demo
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+                  100% Gratis
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#22D3EE]" />
+              </div>
+              <div>
+                <p className="text-[15px] font-bold text-[#F0F6FC]">173 Builds Pro &amp; OTP</p>
+                <p className="mt-0.5 text-[12px] text-[#94ADC7]">
+                  Explora runas, ítems y matchups de todos los campeones.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('tierlist')}
+              className="hex-panel-interactive flex flex-col justify-between gap-2 rounded-[4px] p-4 text-left"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
+                  Tiempo Real
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#E9B949]" />
+              </div>
+              <div>
+                <p className="text-[15px] font-bold text-[#F0F6FC]">Tier List Challenger en Vivo</p>
+                <p className="mt-0.5 text-[12px] text-[#94ADC7]">
+                  Winrate real de KR, EUW, NA, LAS y BR en el parche {patchVersion}.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenSettings?.()}
+              className="hex-panel-interactive flex flex-col justify-between gap-2 rounded-[4px] p-4 text-left"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#34D399]">
+                  Personaliza
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#34D399]" />
+              </div>
+              <div>
+                <p className="text-[15px] font-bold text-[#F0F6FC]">Hechizos, Overlays y QR</p>
+                <p className="mt-0.5 text-[12px] text-[#94ADC7]">
+                  Ajusta tu tecla Destello, panel Tab y segunda pantalla Android.
+                </p>
+              </div>
             </button>
           </div>
         </PrioritySlab>
+
+        <p className="text-center text-[12px] text-[#8BA0B8]">
+          ¿Quieres ver una simulación sin abrir LoL?{' '}
+          <button
+            type="button"
+            onClick={onSwitchToDemo}
+            className="font-semibold text-[#22D3EE] hover:underline"
+          >
+            Abrir simulador
+          </button>
+        </p>
       </div>
     );
   }

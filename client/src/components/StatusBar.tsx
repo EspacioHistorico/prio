@@ -29,21 +29,21 @@ function PrioEmblem() {
       <polygon
         points="16,2 28,9 28,23 16,30 4,23 4,9"
         fill="#080E18"
-        stroke="#E9B949"
+        stroke="var(--t-gold)"
         strokeWidth="1.75"
       />
       <polygon
         points="16,4.8 25.5,10.3 25.5,21.7 16,27.2 6.5,21.7 6.5,10.3"
         fill="none"
-        stroke="#22D3EE"
-        strokeOpacity="0.35"
+        stroke="var(--t-accent)"
+        strokeOpacity="0.45"
         strokeWidth="0.9"
       />
       <path
         d="M11.5 23V9.5H17.6C20.2 9.5 21.8 11 21.8 13.4C21.8 15.8 20.2 17.3 17.6 17.3H14.5V23H11.5ZM14.5 14.8H17.2C18.3 14.8 18.9 14.3 18.9 13.4C18.9 12.5 18.3 12 17.2 12H14.5V14.8Z"
         fill="#F0F6FC"
       />
-      <polygon points="16.5,19 22,19 19.5,23 16.5,23" fill="#22D3EE" />
+      <polygon points="16.5,19 22,19 19.5,23 16.5,23" fill="var(--t-accent)" />
     </svg>
   );
 }
@@ -98,7 +98,7 @@ export function StatusBar({
   }, [canPin]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050912]/72 backdrop-blur-2xl shadow-[0_8px_32px_-12px_rgba(0,0,0,0.85)]">
+    <header className="theme-header sticky top-0 z-30 border-b backdrop-blur-2xl shadow-[0_8px_32px_-12px_rgba(0,0,0,0.85)]">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         {/* Marca Hextech */}
         <div className="flex items-center gap-2.5">
@@ -181,35 +181,6 @@ export function StatusBar({
 
         {/* Controles */}
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex rounded-[3px] border border-[#1E3048] bg-[#0A111C] p-0.5"
-            role="group"
-            aria-label="Modo de datos"
-          >
-            <button
-              type="button"
-              onClick={() => onToggleMode('live')}
-              className={`min-h-[34px] rounded-[2px] px-3 text-[13px] font-bold transition ${
-                mode === 'live'
-                  ? 'bg-gradient-to-r from-[#22D3EE] to-[#0EA5E9] text-[#050910] shadow-[0_0_12px_-2px_rgba(34,211,238,0.55)]'
-                  : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
-              }`}
-            >
-              En vivo
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleMode('simulator')}
-              className={`min-h-[34px] rounded-[2px] px-3 text-[13px] font-bold transition ${
-                mode === 'simulator'
-                  ? 'bg-gradient-to-r from-[#E9B949] to-[#F59E0B] text-[#06090F] shadow-[0_0_12px_-2px_rgba(233,185,73,0.45)]'
-                  : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
-              }`}
-            >
-              Demo
-            </button>
-          </div>
-
           <button
             type="button"
             onClick={onToggleZen}
@@ -269,15 +240,26 @@ export function StatusBar({
         </div>
       </div>
 
-      {/* Franja fija en modo Demo */}
+      {/* Franja fija solo si el usuario activó el simulador manualmente */}
       {mode === 'simulator' && (
-        <div className="border-t border-[#E9B949]/30 bg-gradient-to-r from-[#0B111B]/90 via-[#1C180E]/90 to-[#0B111B]/90 px-4 py-1.5 text-center text-[12px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
-          Modo Demo activo · Estos datos son simulados
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[#E9B949]/30 bg-gradient-to-r from-[#0B111B]/90 via-[#1C180E]/90 to-[#0B111B]/90 px-4 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#E9B949]">
+          <span>Simulador interactivo activo · Datos de prueba</span>
+          <button
+            type="button"
+            onClick={() => onToggleMode('live')}
+            className="rounded-[2px] border border-[#E9B949]/60 bg-[#E9B949]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FDE68A] transition hover:bg-[#E9B949]/25"
+          >
+            Volver a modo real
+          </button>
         </div>
       )}
       <div
         aria-hidden="true"
-        className="pointer-events-none h-[1px] w-full bg-gradient-to-r from-transparent via-[#22D3EE]/35 to-transparent"
+        className="pointer-events-none h-[1px] w-full"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent, rgba(var(--t-accent-rgb), 0.45), transparent)',
+        }}
       />
     </header>
   );

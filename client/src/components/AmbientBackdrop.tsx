@@ -56,50 +56,61 @@ export function normalizeSplashKey(raw: string | null | undefined): string | nul
 
 const THEME_PALETTE: Record<
   AppThemeId,
-  { orb1: string; orb2: string; sparks: string[]; gridColor: string }
+  { orb1: string; orb2: string; orb3: string; vignetteTint: string; sparks: string[]; gridColor: string }
 > = {
   hextech: {
-    orb1: 'rgba(34, 211, 238, 0.17)',
-    orb2: 'rgba(233, 185, 73, 0.14)',
+    orb1: 'rgba(34, 211, 238, 0.2)',
+    orb2: 'rgba(233, 185, 73, 0.16)',
+    orb3: 'rgba(14, 165, 233, 0.1)',
+    vignetteTint: 'rgba(4, 7, 14, 0.93)',
     sparks: ['#22d3ee', '#38bdf8', '#e9b949', '#fde68a'],
-    gridColor: 'rgba(34, 211, 238, 0.032)',
+    gridColor: 'rgba(34, 211, 238, 0.04)',
   },
   noxus: {
-    orb1: 'rgba(244, 63, 94, 0.19)',
-    orb2: 'rgba(249, 115, 22, 0.14)',
-    sparks: ['#fb7185', '#ef4444', '#f97316', '#fde047'],
-    gridColor: 'rgba(244, 63, 94, 0.035)',
+    orb1: 'rgba(255, 59, 92, 0.3)',
+    orb2: 'rgba(249, 115, 22, 0.24)',
+    orb3: 'rgba(185, 28, 28, 0.2)',
+    vignetteTint: 'rgba(14, 4, 7, 0.93)',
+    sparks: ['#ff3b5c', '#ef4444', '#f97316', '#fde047'],
+    gridColor: 'rgba(255, 59, 92, 0.055)',
   },
   piltover: {
-    orb1: 'rgba(233, 185, 73, 0.2)',
-    orb2: 'rgba(56, 189, 248, 0.16)',
-    sparks: ['#e9b949', '#f59e0b', '#38bdf8', '#fef08a'],
-    gridColor: 'rgba(233, 185, 73, 0.036)',
+    orb1: 'rgba(245, 196, 81, 0.28)',
+    orb2: 'rgba(56, 189, 248, 0.22)',
+    orb3: 'rgba(217, 119, 6, 0.16)',
+    vignetteTint: 'rgba(12, 9, 6, 0.92)',
+    sparks: ['#f5c451', '#fb923c', '#38bdf8', '#fef08a'],
+    gridColor: 'rgba(245, 196, 81, 0.052)',
   },
   void: {
-    orb1: 'rgba(168, 85, 247, 0.22)',
-    orb2: 'rgba(236, 72, 153, 0.13)',
-    sparks: ['#c084fc', '#a855f7', '#f472b6', '#22d3ee'],
-    gridColor: 'rgba(192, 132, 252, 0.036)',
+    orb1: 'rgba(192, 132, 252, 0.32)',
+    orb2: 'rgba(236, 72, 153, 0.22)',
+    orb3: 'rgba(109, 40, 217, 0.22)',
+    vignetteTint: 'rgba(8, 4, 18, 0.94)',
+    sparks: ['#c084fc', '#a855f7', '#f472b6', '#818cf8'],
+    gridColor: 'rgba(192, 132, 252, 0.055)',
   },
   ionia: {
-    orb1: 'rgba(52, 211, 153, 0.19)',
-    orb2: 'rgba(244, 114, 182, 0.14)',
-    sparks: ['#34d399', '#2dd4bf', '#f9a8d4', '#fde68a'],
-    gridColor: 'rgba(52, 211, 153, 0.034)',
+    orb1: 'rgba(16, 185, 129, 0.28)',
+    orb2: 'rgba(249, 168, 212, 0.24)',
+    orb3: 'rgba(45, 212, 191, 0.16)',
+    vignetteTint: 'rgba(4, 14, 11, 0.93)',
+    sparks: ['#34d399', '#2dd4bf', '#f9a8d4', '#fbcfe8'],
+    gridColor: 'rgba(16, 185, 129, 0.048)',
   },
 };
 
 function isNewYearWindow(): boolean {
   const now = new Date();
-  const m = now.getMonth(); // 11 = dic, 0 = ene
+  const m = now.getMonth();
   const d = now.getDate();
   return (m === 11 && d >= 28) || (m === 0 && d <= 3);
 }
 
 /**
- * Full-viewport atmospheric SSS backdrop with 60fps Canvas embers & seasonal fireworks.
- * Auto-pauses automatically during live LoL matches (0 FPS impact) and never mounts on overlays.
+ * Full-viewport atmospheric SSS backdrop with realm-specific wallpaper transform,
+ * volumetric orbs, and unique 60fps Canvas effects per theme.
+ * Auto-pauses automatically during live LoL matches (0 FPS impact).
  */
 export function AmbientBackdrop({
   championKey,
@@ -149,22 +160,45 @@ export function AmbientBackdrop({
     };
     window.addEventListener('resize', onResize);
 
-    const embers = Array.from({ length: 46 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: 0.7 + Math.random() * 1.9,
-      vx: (Math.random() - 0.5) * 0.22,
-      vy: -0.14 - Math.random() * 0.36,
-      alpha: 0.18 + Math.random() * 0.5,
-      color: palette.sparks[Math.floor(Math.random() * palette.sparks.length)],
-    }));
+    const particleCount = theme === 'noxus' ? 64 : theme === 'ionia' ? 52 : 48;
+    const particles = Array.from({ length: particleCount }, () => {
+      const isPetal = theme === 'ionia' && Math.random() > 0.42;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: isPetal ? 3 + Math.random() * 3.5 : 0.9 + Math.random() * 2.2,
+        vx:
+          theme === 'noxus'
+            ? 0.28 + Math.random() * 0.48
+            : theme === 'ionia' && isPetal
+              ? 0.35 + Math.random() * 0.55
+              : (Math.random() - 0.5) * 0.28,
+        vy:
+          theme === 'ionia' && isPetal
+            ? 0.42 + Math.random() * 0.65
+            : theme === 'noxus'
+              ? -0.55 - Math.random() * 0.9
+              : -0.18 - Math.random() * 0.42,
+        alpha: 0.25 + Math.random() * 0.55,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.04,
+        phase: Math.random() * Math.PI * 2,
+        isPetal,
+        color: isPetal
+          ? Math.random() > 0.5
+            ? '#f9a8d4'
+            : '#fbcfe8'
+          : palette.sparks[Math.floor(Math.random() * palette.sparks.length)],
+      };
+    });
 
+    const rings: { x: number; y: number; r: number; maxR: number; color: string }[] = [];
     const sparks: { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: string }[] = [];
     const allowFireworks = seasonal && isNewYearWindow();
     let nextBurstAt = performance.now() + 900;
+    let nextRingAt = performance.now() + 600;
 
     const spawnBurst = () => {
-      // Disparar solo en márgenes izquierdo/derecho para no distraer el centro
       const leftSide = Math.random() > 0.5;
       const cx = leftSide
         ? width * (0.06 + Math.random() * 0.16)
@@ -195,21 +229,84 @@ export function AmbientBackdrop({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Chispas ambientales flotantes
-      for (const p of embers) {
-        p.x += p.vx;
+      // Void expanding rift rings
+      if (theme === 'void' && now >= nextRingAt && rings.length < 4) {
+        rings.push({
+          x: width * (0.15 + Math.random() * 0.7),
+          y: height * (0.15 + Math.random() * 0.65),
+          r: 8,
+          maxR: 130 + Math.random() * 90,
+          color: Math.random() > 0.5 ? '#c084fc' : '#f472b6',
+        });
+        nextRingAt = now + 1800 + Math.random() * 1600;
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const ring = rings[i];
+        ring.r += 0.65;
+        if (ring.r >= ring.maxR) {
+          rings.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = (1 - ring.r / ring.maxR) * 0.24;
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Realm particles
+      for (const p of particles) {
+        p.phase += 0.03;
+        p.x += p.vx + (p.isPetal ? Math.sin(p.phase) * 0.45 : 0);
         p.y += p.vy;
-        if (p.y < -8) {
-          p.y = height + 8;
+        p.rot += p.vRot;
+
+        if (p.y < -16) {
+          p.y = height + 14;
+          p.x = Math.random() * width;
+        } else if (p.y > height + 16) {
+          p.y = -14;
           p.x = Math.random() * width;
         }
-        if (p.x < -8) p.x = width + 8;
-        if (p.x > width + 8) p.x = -8;
+        if (p.x > width + 16) p.x = -14;
+        if (p.x < -16) p.x = width + 14;
+
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
+
+        if (theme === 'ionia' && p.isPetal) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r, p.r * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (theme === 'piltover') {
+          // Cristales/rombos hextech dorados
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.PI / 4 + p.rot * 0.4);
+          ctx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2);
+          ctx.restore();
+        } else if (theme === 'noxus') {
+          // Brasas ardientes con pequeña estela diagonal
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = p.alpha * 0.35;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = Math.max(0.8, p.r * 0.7);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 8, p.y - p.vy * 8);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Fuegos artificiales sutiles de temporada (Año Nuevo)
@@ -245,7 +342,7 @@ export function AmbientBackdrop({
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
     };
-  }, [shouldAnimate, palette, seasonal]);
+  }, [shouldAnimate, palette, seasonal, theme]);
 
   const showChampion = Boolean(splashKey && failedKey !== splashKey);
   const splashUrl = showChampion
@@ -262,14 +359,16 @@ export function AmbientBackdrop({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#04070E]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none transition-colors duration-500"
+      style={{ backgroundColor: 'var(--t-bg)' }}
     >
-      {/* Bespoke 4K Hextech Obsidian Wallpaper base layer */}
+      {/* Bespoke 4K Hextech Obsidian Wallpaper transformed per realm */}
       <img
         src="/prio-sss-backdrop.jpg"
         alt=""
-        className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
-          showChampion && loadedKey === splashKey ? 'opacity-[0.24]' : 'opacity-[0.58]'
+        style={{ filter: 'var(--t-wallpaper-filter)' }}
+        className={`absolute inset-0 h-full w-full object-cover object-center transition-[opacity,filter] duration-700 ${
+          showChampion && loadedKey === splashKey ? 'opacity-[0.3]' : 'opacity-[0.68]'
         }`}
       />
 
@@ -289,20 +388,24 @@ export function AmbientBackdrop({
 
       {/* Theme-reactive volumetric glow orbs */}
       <div
-        className="absolute -left-[12%] -top-[18%] h-[680px] w-[880px] rounded-full blur-[120px] transition-colors duration-700"
+        className="absolute -left-[12%] -top-[18%] h-[740px] w-[960px] rounded-full blur-[120px] transition-all duration-700"
         style={{ background: `radial-gradient(circle, ${palette.orb1} 0%, transparent 70%)` }}
       />
       <div
-        className="absolute -right-[10%] top-[6%] h-[620px] w-[780px] rounded-full blur-[130px] transition-colors duration-700"
+        className="absolute -right-[10%] top-[6%] h-[680px] w-[860px] rounded-full blur-[130px] transition-all duration-700"
         style={{ background: `radial-gradient(circle, ${palette.orb2} 0%, transparent 70%)` }}
       />
+      <div
+        className="absolute bottom-[-16%] left-[24%] h-[520px] w-[820px] rounded-full blur-[140px] transition-all duration-700"
+        style={{ background: `radial-gradient(circle, ${palette.orb3} 0%, transparent 70%)` }}
+      />
 
-      {/* Living 60fps Canvas embers & seasonal fireworks */}
+      {/* Living 60fps Canvas effects per realm */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
       {/* Top-fade Hextech micro-grid */}
       <div
-        className="absolute inset-0 opacity-[0.42]"
+        className="absolute inset-0 opacity-[0.48]"
         style={{
           backgroundImage: `linear-gradient(to right, ${palette.gridColor} 1px, transparent 1px), linear-gradient(to bottom, ${palette.gridColor} 1px, transparent 1px)`,
           backgroundSize: '42px 42px',
@@ -312,12 +415,11 @@ export function AmbientBackdrop({
         }}
       />
 
-      {/* Cinematic obsidian vignette */}
+      {/* Cinematic realm vignette */}
       <div
-        className="absolute inset-0"
+        className="absolute inset-0 transition-all duration-500"
         style={{
-          background:
-            'radial-gradient(120% 90% at 50% 18%, rgba(4,7,14,0.14) 0%, rgba(4,7,14,0.64) 64%, rgba(4,7,14,0.93) 100%), linear-gradient(180deg, rgba(4,7,14,0.38) 0%, rgba(4,7,14,0.62) 48%, rgba(4,7,14,0.9) 100%)',
+          background: `radial-gradient(120% 90% at 50% 18%, rgba(4,7,14,0.08) 0%, rgba(4,7,14,0.52) 64%, ${palette.vignetteTint} 100%), linear-gradient(180deg, rgba(4,7,14,0.26) 0%, rgba(4,7,14,0.52) 48%, ${palette.vignetteTint} 100%)`,
         }}
       />
     </div>

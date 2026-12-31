@@ -1,14 +1,19 @@
-import { Check, Crown, ExternalLink, KeyRound, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, Crown, ExternalLink, Eye, KeyRound, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AppThemeId, LicenseStatus, UpdateConfigRequest } from '../../../shared/types';
 import { PrioritySlab } from './PrioritySlab';
 
 interface PrioPlusViewProps {
   theme: AppThemeId;
+  savedTheme?: AppThemeId;
+  previewTheme?: AppThemeId | null;
+  previewSecondsLeft?: number;
   animatedBackground: boolean;
   seasonalEffects: boolean;
   license?: LicenseStatus;
   onUpdateConfig: (partial: UpdateConfigRequest) => Promise<void>;
+  onStartThemePreview?: (theme: AppThemeId) => void;
+  onCancelThemePreview?: () => void;
   onRefreshState?: () => void;
 }
 
@@ -39,20 +44,73 @@ const PLAN_INFO: Record<PlanId, { name: string; price: string; detail: string }>
   },
 };
 
-const THEMES: { id: AppThemeId; name: string; swatch: string; desc: string }[] = [
-  { id: 'hextech', name: 'Hextech Obsidiana', swatch: 'from-[#22D3EE] to-[#E9B949]', desc: 'Clásico oficial de Prio' },
-  { id: 'noxus', name: 'Noxus Carmesí', swatch: 'from-[#FB7185] to-[#F97316]', desc: 'Ascuas rojas y hierro oscuro' },
-  { id: 'piltover', name: 'Arcane Piltover', swatch: 'from-[#E9B949] to-[#38BDF8]', desc: 'Latón dorado y energía hex' },
-  { id: 'void', name: 'Vacío Púrpura', swatch: 'from-[#C084FC] to-[#F472B6]', desc: 'Cosmos violeta abisal' },
-  { id: 'ionia', name: 'Jonia Esmeralda', swatch: 'from-[#34D399] to-[#F9A8D4]', desc: 'Brisa jade y pétalos' },
+const THEMES: {
+  id: AppThemeId;
+  name: string;
+  swatch: string;
+  cardBg: string;
+  effectBadge: string;
+  desc: string;
+  premium: boolean;
+}[] = [
+  {
+    id: 'hextech',
+    name: 'Hextech Obsidiana',
+    swatch: 'from-[#22D3EE] to-[#E9B949]',
+    cardBg: 'linear-gradient(135deg, rgba(14,32,48,0.92), rgba(5,9,18,0.95))',
+    effectBadge: 'Chispas cian/oro',
+    desc: 'Clásico oficial de Prio',
+    premium: false,
+  },
+  {
+    id: 'noxus',
+    name: 'Noxus Carmesí',
+    swatch: 'from-[#FF3B5C] to-[#F97316]',
+    cardBg: 'linear-gradient(135deg, rgba(64,12,24,0.92), rgba(16,5,8,0.96))',
+    effectBadge: 'Brasas volcánicas',
+    desc: 'Hierro oscuro y fuego carmesí',
+    premium: true,
+  },
+  {
+    id: 'piltover',
+    name: 'Arcane Piltover',
+    swatch: 'from-[#F5C451] to-[#38BDF8]',
+    cardBg: 'linear-gradient(135deg, rgba(58,42,16,0.92), rgba(16,12,10,0.96))',
+    effectBadge: 'Cristales dorados',
+    desc: 'Latón real y energía hex',
+    premium: true,
+  },
+  {
+    id: 'void',
+    name: 'Vacío Púrpura',
+    swatch: 'from-[#C084FC] to-[#EC4899]',
+    cardBg: 'linear-gradient(135deg, rgba(48,16,74,0.92), rgba(11,5,24,0.96))',
+    effectBadge: 'Grietas del Vacío',
+    desc: 'Ondas y cosmos violeta abisal',
+    premium: true,
+  },
+  {
+    id: 'ionia',
+    name: 'Jonia Esmeralda',
+    swatch: 'from-[#10B981] to-[#F9A8D4]',
+    cardBg: 'linear-gradient(135deg, rgba(10,48,38,0.92), rgba(5,16,13,0.96))',
+    effectBadge: 'Pétalos de cerezo',
+    desc: 'Jade vivo y floración rosada',
+    premium: true,
+  },
 ];
 
 export function PrioPlusView({
   theme,
+  savedTheme,
+  previewTheme,
+  previewSecondsLeft = 0,
   animatedBackground,
   seasonalEffects,
   license,
   onUpdateConfig,
+  onStartThemePreview,
+  onCancelThemePreview,
 }: PrioPlusViewProps) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [keyInput, setKeyInput] = useState('');
@@ -335,10 +393,13 @@ export function PrioPlusView({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-[14px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
-              Estudio de Fondos Vivos SSS
+              Estudio de Reinos Vivos SSS
             </h3>
             <p className="text-[12px] text-[#94ADC7]">
-              Prueba los temas ahora mismo. Las animaciones se pausan solas al entrar a partida (0 FPS perdidos).
+              Cada tema <strong className="text-[#F0F6FC]">transforma toda la app</strong> (fondo, colores, botones y partículas 60fps).
+              {isActive
+                ? ' Tu Prio+ incluye los 5 reinos desbloqueados.'
+                : ' Toca un reino Premium para probarlo 8 segundos en vivo.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 text-[12px]">
@@ -363,24 +424,95 @@ export function PrioPlusView({
           </div>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {THEMES.map((t) => {
-            const active = theme === t.id;
+            const isPreviewing = previewTheme === t.id;
+            const isLocked = t.premium && !isActive;
+            const active = isPreviewing || (!previewTheme && (savedTheme ?? theme) === t.id);
+
+            const handleThemeClick = () => {
+              if (isLocked) {
+                onStartThemePreview?.(t.id);
+                return;
+              }
+              onCancelThemePreview?.();
+              void onUpdateConfig({ theme: t.id });
+            };
+
             return (
-              <button
+              <div
                 key={t.id}
-                type="button"
-                onClick={() => void onUpdateConfig({ theme: t.id })}
-                className={`rounded-[4px] border p-3 text-left transition ${
+                style={{ background: t.cardBg }}
+                className={`flex flex-col justify-between rounded-[5px] border p-3 transition ${
                   active
-                    ? 'border-[#22D3EE] bg-[#0C2234]/85 shadow-[0_0_18px_-6px_rgba(34,211,238,0.5)]'
-                    : 'border-white/[0.1] bg-[#070E1A]/75 hover:border-[#22D3EE]/50'
+                    ? 'border-[#22D3EE] shadow-[0_0_22px_-6px_rgba(var(--t-accent-rgb),0.65)]'
+                    : 'border-white/[0.12] hover:border-white/[0.32]'
                 }`}
               >
-                <div className={`mb-2 h-2.5 w-full rounded-[2px] bg-gradient-to-r ${t.swatch}`} />
-                <p className="text-[12.5px] font-bold text-[#F0F6FC]">{t.name}</p>
-                <p className="text-[10.5px] text-[#8BA0B8]">{t.desc}</p>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleThemeClick}
+                  className="text-left"
+                >
+                  <div className={`mb-2.5 h-3 w-full rounded-[2px] bg-gradient-to-r ${t.swatch}`} />
+                  <div className="mb-1 flex items-center justify-between gap-1">
+                    {t.premium ? (
+                      isActive ? (
+                        <span className="inline-flex items-center gap-1 rounded-[2px] bg-[#34D399]/18 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#34D399]">
+                          <Check className="h-2.5 w-2.5" /> Desbloqueado
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-[2px] bg-[#E9B949]/18 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#E9B949]">
+                          <Lock className="h-2.5 w-2.5" /> Prio+
+                        </span>
+                      )
+                    ) : (
+                      <span className="rounded-[2px] bg-white/[0.1] px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#CBD5E1]">
+                        Gratis · Incluido
+                      </span>
+                    )}
+                    {isPreviewing && (
+                      <span className="text-[10px] font-bold text-[#F0F6FC] tabular-nums">
+                        {previewSecondsLeft}s
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13px] font-bold text-[#F0F6FC]">{t.name}</p>
+                  <p className="text-[10.5px] text-[#CBD5E1]/80">{t.desc}</p>
+                  <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94ADC7]">
+                    ✦ {t.effectBadge}
+                  </p>
+                </button>
+
+                {isLocked ? (
+                  <div className="mt-3 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onStartThemePreview?.(t.id)}
+                      className="hex-btn-ghost inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] px-2 py-1 text-[10.5px] font-bold"
+                    >
+                      <Eye className="h-3 w-3" /> Probar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPlan('annual')}
+                      className="hex-btn-gold rounded-[3px] px-2 py-1 text-[10.5px] font-bold"
+                    >
+                      Prio+
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleThemeClick}
+                    className={`mt-3 w-full rounded-[3px] py-1 text-[10.5px] font-bold transition ${
+                      active ? 'hex-btn-primary' : 'hex-btn-ghost'
+                    }`}
+                  >
+                    {active ? 'Activo' : 'Aplicar tema'}
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>

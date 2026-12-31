@@ -597,22 +597,6 @@ void app.whenReady().then(async () => {
   createSplashWindow();
 
   const dataDir = getDataDir();
-  if (app.isPackaged && !fs.existsSync(path.join(dataDir, 'config.json')) && !desktopState.firstImportPrompted) {
-    desktopState.firstImportPrompted = true;
-    saveDesktopState(stateFilePath(), desktopState);
-    const choice = await dialog.showMessageBox({
-      type: 'question',
-      title: 'Bienvenido a Prio',
-      message: '¿Quieres importar tus datos de una carpeta anterior de Prio?',
-      detail: 'Se hará una copia segura; la carpeta original no se moverá ni se borrará.',
-      buttons: ['Importar carpeta', 'Empezar de cero'],
-      defaultId: 1,
-      cancelId: 1,
-    });
-    if (choice.response === 0) {
-      await importPreviousDataInteractive();
-    }
-  }
 
   setupSecurityHandlers();
   registerIpcHandlers();

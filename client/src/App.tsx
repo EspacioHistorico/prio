@@ -1,6 +1,6 @@
 import { Activity, Compass, Crown, FileSearch, Map, Swords, Trophy, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { Role, RunePagePayload, TimelineAutopsy } from '../../shared/types';
+import type { AppThemeId, Role, RunePagePayload, TimelineAutopsy } from '../../shared/types';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { AutopsyView } from './components/AutopsyView';
 import { CommandPalette } from './components/CommandPalette';
@@ -59,6 +59,8 @@ export default function App() {
   const [tierPickRequest, setTierPickRequest] = useState<{ championKey: string; role: Role; seq: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [previewTheme, setPreviewTheme] = useState<AppThemeId | null>(null);
+  const [previewSecondsLeft, setPreviewSecondsLeft] = useState(0);
   const [explorerAmbient, setExplorerAmbient] = useState<{ championKey: string | null; role: Role | null }>({
     championKey: null,
     role: null,
@@ -204,13 +206,57 @@ export default function App() {
       ? snapshot.champSelect?.playerRole || explorerAmbient.role || snapshot.config.primaryRole
       : snapshot.config.primaryRole;
 
+  const isLicenseActive = Boolean(snapshot?.config.license?.active);
+  const effectiveTheme: AppThemeId =
+    previewTheme ?? (isLicenseActive ? (snapshot?.config.theme ?? 'hextech') : 'hextech');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveTheme;
+  }, [effectiveTheme]);
+
+  useEffect(() => {
+    if (!previewTheme) {
+      setPreviewSecondsLeft(0);
+      return;
+    }
+    setPreviewSecondsLeft(8);
+    const interval = setInterval(() => {
+      setPreviewSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setPreviewTheme(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [previewTheme]);
+
+  useEffect(() => {
+    if (isLicenseActive && previewTheme) {
+      setPreviewTheme(null);
+    }
+  }, [isLicenseActive, previewTheme]);
+
+  const THEME_LABELS: Record<AppThemeId, string> = {
+    hextech: 'Hextech Obsidiana',
+    noxus: 'Noxus Carmesí',
+    piltover: 'Arcane Piltover',
+    void: 'Vacío Púrpura',
+    ionia: 'Jonia Esmeralda',
+  };
+
   return (
-    <div className="hex-canvas relative min-h-screen bg-[#04070E] text-[#F0F6FC]">
+    <div
+      data-theme={effectiveTheme}
+      className="hex-canvas relative min-h-screen text-[#F0F6FC]"
+    >
       <AmbientBackdrop
         championKey={ambientChampKey}
         role={ambientRole}
         activeTab={activeTab}
-        theme={snapshot.config.theme ?? 'hextech'}
+        theme={effectiveTheme}
         animated={snapshot.config.animatedBackground ?? true}
         seasonal={snapshot.config.seasonalEffects ?? true}
         inMatch={snapshot.phase === 'InProgress' || snapshot.connection.liveClientConnected}
@@ -230,10 +276,44 @@ export default function App() {
         onOpenPlus={() => setActiveTab('plus')}
       />
 
+      {previewTheme && (
+        <div
+          className="relative z-20 border-b px-4 py-2 backdrop-blur-xl"
+          style={{
+            backgroundColor: 'rgba(var(--t-accent-rgb), 0.16)',
+            borderBottomColor: 'rgba(var(--t-accent-rgb), 0.45)',
+          }}
+        >
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 text-[12.5px]">
+            <p className="font-semibold text-[#F0F6FC]">
+              Vista previa en vivo:{' '}
+              <strong style={{ color: 'var(--t-accent)' }}>{THEME_LABELS[previewTheme]}</strong>{' '}
+              <span className="text-[#CBD5E1]">({previewSecondsLeft}s)</span> — Desbloquéalo para siempre con Prio+.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('plus')}
+                className="hex-btn-primary rounded-[3px] px-3 py-1 text-[11.5px] font-bold"
+              >
+                Desbloquear Prio+
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewTheme(null)}
+                className="hex-btn-ghost rounded-[3px] px-2.5 py-1 text-[11.5px] font-semibold"
+              >
+                Salir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Navegación principal */}
       <nav
         aria-label="Secciones de Prio"
-        className="relative z-10 border-b border-white/[0.08] bg-[#060B16]/64 backdrop-blur-xl"
+        className="theme-nav relative z-10 border-b backdrop-blur-xl"
       >
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-1 px-4 sm:px-6">
           {TABS.map(({ id, label, icon: Icon }) => {
@@ -246,16 +326,27 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 className={`relative inline-flex min-h-[46px] items-center gap-2 px-4 text-[13.5px] font-bold uppercase tracking-[0.06em] transition sm:px-5 ${
                   active
-                    ? 'bg-gradient-to-t from-[#22D3EE]/14 to-transparent text-[#F0F6FC]'
+                    ? 'text-[#F0F6FC]'
                     : 'text-[#8BA0B8] hover:bg-white/[0.04] hover:text-[#F0F6FC]'
                 }`}
+                style={
+                  active
+                    ? {
+                        background:
+                          'linear-gradient(to top, rgba(var(--t-accent-rgb), 0.16), transparent)',
+                      }
+                    : undefined
+                }
               >
-                <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#22D3EE]' : 'text-[#6E859E]'}`} />
+                <Icon
+                  className="h-3.5 w-3.5"
+                  style={{ color: active ? 'var(--t-accent)' : '#6E859E' }}
+                />
                 {label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949] shadow-[0_0_14px_rgba(34,211,238,0.9)]"
+                    className="theme-accent-line absolute inset-x-0 bottom-0 h-[2px]"
                   />
                 )}
               </button>
@@ -265,6 +356,42 @@ export default function App() {
       </nav>
 
       <main className="relative z-10 mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+        {snapshot.config.flashKey === null && (
+          <div className="hex-panel sss-fade-in mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#22D3EE]/45 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={`https://ddragon.leagueoflegends.com/cdn/${snapshot.connection.patchVersion}/img/spell/SummonerFlash.png`}
+                alt="Destello"
+                className="h-9 w-9 shrink-0 rounded-[4px] border border-white/[0.2] object-cover"
+              />
+              <div>
+                <p className="text-[13.5px] font-bold text-[#F0F6FC]">
+                  ¡Bienvenido a Prio! ¿En qué tecla usas Destello?
+                </p>
+                <p className="text-[12px] text-[#94ADC7]">
+                  Prio respetará tu elección automáticamente en todos los roles.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void updateConfig({ flashKey: 'D' })}
+                className="hex-btn-ghost min-h-[36px] min-w-[88px] rounded-[3px] px-4 text-[13px] font-bold"
+              >
+                Tecla D
+              </button>
+              <button
+                type="button"
+                onClick={() => void updateConfig({ flashKey: 'F' })}
+                className="hex-btn-primary min-h-[36px] min-w-[88px] rounded-[3px] px-4 text-[13px] font-bold"
+              >
+                Tecla F
+              </button>
+            </div>
+          </div>
+        )}
+
         {snapshot.overlayHint?.needsBorderless &&
           !borderlessDismissed &&
           (snapshot.config.overlay.enabled || snapshot.config.overlay.tabHudEnabled) && (
@@ -319,6 +446,8 @@ export default function App() {
             onSync={() => void matchData.syncMatches()}
             onRetry={() => void matchData.retry()}
             onSwitchToDemo={() => void setMode('simulator')}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
 
@@ -465,11 +594,16 @@ export default function App() {
         )}
         {activeTab === 'plus' && (
           <PrioPlusView
-            theme={snapshot.config.theme ?? 'hextech'}
+            theme={effectiveTheme}
+            savedTheme={snapshot.config.theme ?? 'hextech'}
+            previewTheme={previewTheme}
+            previewSecondsLeft={previewSecondsLeft}
             animatedBackground={snapshot.config.animatedBackground ?? true}
             seasonalEffects={snapshot.config.seasonalEffects ?? true}
             license={snapshot.config.license}
             onUpdateConfig={updateConfig}
+            onStartThemePreview={(t) => setPreviewTheme(t)}
+            onCancelThemePreview={() => setPreviewTheme(null)}
           />
         )}
       </main>
@@ -480,6 +614,8 @@ export default function App() {
           patchVersion={snapshot.connection.patchVersion}
           overlayHint={snapshot.overlayHint}
           clientPhase={snapshot.phase}
+          mode={snapshot.mode}
+          onToggleMode={(m) => void setMode(m)}
           onSave={updateConfig}
           onRestoreItemSets={restoreItemSets}
           onRemovePrioItemSet={removePrioItemSet}

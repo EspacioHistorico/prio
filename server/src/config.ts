@@ -32,7 +32,7 @@ function normalizeOverlayAnchor(raw: unknown, hasPositions: boolean): OverlayAnc
 }
 
 export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
-  enabled: false,
+  enabled: true,
   liveBack: false,
   stayVisible: false,
   tabHudEnabled: true,
@@ -57,7 +57,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   zenMode: true,
   targetElo: 'Esmeralda',
   flashKey: null,
-  autoImportOnLock: false,
+  autoImportOnLock: true,
   importParts: { runes: true, spells: true, itemSet: true },
   spellsByRole: { ...DEFAULT_SPELLS_BY_ROLE },
   spellsByChampion: {},

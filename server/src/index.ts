@@ -139,7 +139,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   let lastGoodLiveAt = 0;
 
   let config: UserConfig = loadConfig();
-  let mode: AppMode = 'simulator';
+  let mode: AppMode = startBackground ? 'live' : 'simulator';
   let userChoseMode = false;
   let simulatorScenario: SimulatorScenario = 'live_in_game';
   let simulatedGold = 1350;
@@ -738,6 +738,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.post('/api/license/deactivate', (_req, res) => {
     config.license = { tier: 'free', active: false, source: 'free' };
+    config.theme = 'hextech';
     saveConfig(config);
     pushToast('info', 'Licencia desactivada en este equipo.');
     broadcast(true);
@@ -1113,7 +1114,13 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   app.post('/api/config', (req, res) => {
     const prevApiKey = config.riotApiKey;
     const prevTabHudMode = config.overlay.tabHudMode;
-    config = saveConfig(sanitizeConfigUpdate(req.body, config));
+    const sanitized = sanitizeConfigUpdate(req.body, config);
+    let themeLockedNotice = false;
+    if (sanitized.theme && sanitized.theme !== 'hextech' && !config.license?.active) {
+      sanitized.theme = 'hextech';
+      themeLockedNotice = true;
+    }
+    config = saveConfig(sanitized);
     if (config.riotApiKey !== prevApiKey) {
       historyService.onApiKeyChanged();
     }
@@ -1123,7 +1130,12 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         tickLiveBrain(cachedLiveGame);
       }
     }
-    pushToast('success', 'Ajustes de Prio guardados.');
+    pushToast(
+      themeLockedNotice ? 'info' : 'success',
+      themeLockedNotice
+        ? 'Los temas Premium se desbloquean con Prio+.'
+        : 'Ajustes de Prio guardados.'
+    );
     broadcast();
     res.json(buildSnapshot());
   });
