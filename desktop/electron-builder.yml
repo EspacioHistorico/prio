@@ -3,6 +3,11 @@ productName: Prio
 directories:
   output: release
   buildResources: assets
+publish:
+  - provider: github
+    owner: uribegio86-cpu
+    repo: prio
+    releaseType: release
 files:
   - dist/**
   - assets/**
@@ -31,6 +36,7 @@ win:
     - from: dist/tab-watcher.exe
       to: tab-watcher.exe
 nsis:
+  artifactName: Prio-Setup-${version}.exe
   oneClick: true
   perMachine: false
   runAfterFinish: true
@@ -45,6 +51,7 @@ nsis:
   installerSidebar: assets/installerSidebar.bmp
   include: build/installer.nsh
 mac:
+  artifactName: Prio-${version}-${arch}.${ext}
   target:
     - target: dmg
       arch:

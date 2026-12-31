@@ -10,8 +10,26 @@ permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure Release exists for tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" == v* ]]; then
+            gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$TAG" \
+                --repo "${{ github.repository }}" \
+                --title "Prio $TAG" \
+                --notes "Lanzamiento oficial de Prio $TAG para Windows y macOS (Apple Silicon & Intel)."
+          fi
+
   build-windows:
     name: Build Windows (.exe)
+    needs: prepare-release
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -46,6 +64,7 @@ jobs:
 
   build-macos:
     name: Build macOS (.dmg + .zip)
+    needs: prepare-release
     runs-on: macos-latest
     steps:
       - name: Checkout
