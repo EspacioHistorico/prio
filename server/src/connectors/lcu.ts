@@ -184,6 +184,7 @@ export interface RawChampSelectAction {
   championId?: number;
   type?: string;
   completed?: boolean;
+  isInProgress?: boolean;
 }
 
 export interface RawChampSelectSession {
@@ -250,6 +251,35 @@ export function normalizeChampSelect(
       : null;
 
   const flatActions = Array.isArray(session.actions) ? session.actions.flat() : [];
+  const myActiveAction = flatActions.find(
+    (act) =>
+      act &&
+      act.actorCellId === session.localPlayerCellId &&
+      act.isInProgress === true &&
+      !act.completed
+  );
+  const isMyTurn = Boolean(myActiveAction);
+  const myTurnType: 'ban' | 'pick' | null =
+    myActiveAction?.type === 'ban'
+      ? 'ban'
+      : myActiveAction?.type === 'pick'
+        ? 'pick'
+        : null;
+
+  const timerPhase = (session.timer?.phase || '').toUpperCase();
+  const subPhase: ChampSelectState['subPhase'] =
+    timerPhase === 'FINALIZATION'
+      ? 'FINALIZATION'
+      : timerPhase === 'PLANNING'
+        ? 'PLANNING'
+        : flatActions.some((act) => act?.isInProgress && !act.completed && act.type === 'ban')
+          ? 'BAN'
+          : flatActions.some((act) => act?.isInProgress && !act.completed && act.type === 'pick')
+            ? 'PICK'
+            : 'PLANNING';
+
+  const hoveredChampionId = me ? me.championId || me.championPickIntent || 0 : 0;
+
   const completedPick = flatActions.find(
     (act) =>
       act &&
@@ -278,6 +308,10 @@ export function normalizeChampSelect(
 
   return {
     phase: session.timer?.phase || 'PLANNING',
+    subPhase,
+    isMyTurn,
+    myTurnType,
+    hoveredChampionId,
     playerRole,
     roleAssignedByClient: assignedPos !== null,
     allies,

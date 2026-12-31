@@ -1,4 +1,6 @@
-import type { Role } from '../../../shared/types.js';
+import type { BanRecommendation, Role } from '../../../shared/types.js';
+import { getChampionIconUrl } from '../ddragon.js';
+import { getChampionsForRole, resolveChampion } from './championMeta.js';
 
 export interface CounterEntry {
   champion: string;
@@ -240,13 +242,283 @@ const COUNTERS_BY_ENEMY: Record<string, CounterEntry[]> = {
     { champion: 'Morgana', roles: ['UTILITY'], reason: 'Evitas su gancho de E con tu Escudo Negro.', counterItemIds: [3158, 3157] },
     { champion: 'Lux', roles: ['UTILITY', 'MIDDLE'], reason: 'Lo desgastas fuera del alcance de su E.', counterItemIds: [3020, 3165] },
   ],
+  fiddlesticks: [
+    { champion: 'Lee Sin', roles: ['JUNGLE'], reason: 'Lo invades temprano y cortas su W y R con tu patada.', counterItemIds: [3111, 3071] },
+    { champion: 'Warwick', roles: ['JUNGLE'], reason: 'Cortas su W con E/R y dominas los duelos 1v1 en río.', counterItemIds: [3111, 3065] },
+    { champion: 'Janna', roles: ['UTILITY'], reason: 'Tu R/Q expulsan a Fiddlesticks apenas salta con su Tormenta de Cuervos.', counterItemIds: [3158, 3107] },
+  ],
+  drmundo: [
+    { champion: 'Kled', roles: ['TOP'], reason: 'Heridas Graves integrada en Q y presión fuerte antes de nivel 11.', counterItemIds: [3047, 3071] },
+    { champion: 'Vayne', roles: ['TOP', 'BOTTOM'], reason: 'Tu W ignora toda su vida máxima y lo kiteas fácil.', counterItemIds: [3009, 3153] },
+    { champion: 'Gwen', roles: ['TOP'], reason: 'Daño verdadero porcentual que derrite a Mundo.', counterItemIds: [3111, 3115] },
+  ],
+  chogath: [
+    { champion: 'Vayne', roles: ['TOP', 'BOTTOM'], reason: 'Daño verdadero por vida máxima y esquivas su Q con voltereta.', counterItemIds: [3009, 3153] },
+    { champion: 'Fiora', roles: ['TOP'], reason: 'Devuelves su Q con W y castigas su vida con vitales.', counterItemIds: [3047, 3074] },
+  ],
+  volibear: [
+    { champion: 'Jax', roles: ['TOP', 'JUNGLE'], reason: 'Bloqueas su stun de Q y ataques con tu E.', counterItemIds: [3047, 3078] },
+    { champion: 'Teemo', roles: ['TOP'], reason: 'Ciegas su Q y lo desgastas fuera de su rango.', counterItemIds: [3009, 3116] },
+  ],
+  fiora: [
+    { champion: 'Malphite', roles: ['TOP'], reason: 'Armadura temprana + E frenan su burst de vitales.', counterItemIds: [3047, 3075] },
+    { champion: 'Poppy', roles: ['TOP', 'JUNGLE'], reason: 'Tu W corta su Q al instante y la peleas pegado a tu muro.', counterItemIds: [3047, 3075] },
+    { champion: 'Jax', roles: ['TOP'], reason: 'Bloqueas sus golpes de E/Q y escalas a la par.', counterItemIds: [3047, 3078] },
+  ],
+  camille: [
+    { champion: 'Jax', roles: ['TOP'], reason: 'Bloqueas su Q2 con E y ganas cada duelo prolongado.', counterItemIds: [3047, 3078] },
+    { champion: 'Renekton', roles: ['TOP'], reason: 'Rompes su escudo pasivo con W potenciada.', counterItemIds: [3047, 3071] },
+    { champion: 'Poppy', roles: ['TOP'], reason: 'Detienes su gancho de E en seco con tu W.', counterItemIds: [3047, 3075] },
+  ],
+  renekton: [
+    { champion: 'Malphite', roles: ['TOP'], reason: 'Sobrevives a su early y lo superas en peleas 5v5.', counterItemIds: [3047, 3110] },
+    { champion: 'Ornn', roles: ['TOP'], reason: 'Trades seguros con W y mayor utilidad de equipo.', counterItemIds: [3047, 3068] },
+    { champion: 'Illaoi', roles: ['TOP'], reason: 'Castigas cada E agresiva con tu espíritu.', counterItemIds: [3047, 3071] },
+  ],
+  ornn: [
+    { champion: 'Fiora', roles: ['TOP'], reason: 'Bloqueas su W/R2 y lo derrites con daño verdadero.', counterItemIds: [3111, 3074] },
+    { champion: 'Mordekaiser', roles: ['TOP'], reason: 'Ganas peleas largas con daño sostenido y curación.', counterItemIds: [3111, 3116] },
+  ],
+  singed: [
+    { champion: 'Teemo', roles: ['TOP'], reason: 'Lo desgastas a distancia sin perseguir su veneno.', counterItemIds: [3009, 3116] },
+    { champion: 'Garen', roles: ['TOP'], reason: 'Limpia oleadas rápido y su Q quita la ralentización de Rylai.', counterItemIds: [3009, 3071] },
+  ],
+  heimerdinger: [
+    { champion: 'Syndra', roles: ['MIDDLE'], reason: 'Lanzas sus propias torretas fuera de línea con W.', counterItemIds: [3020, 3118] },
+    { champion: 'Xerath', roles: ['MIDDLE', 'UTILITY'], reason: 'Limpias sus torretas desde rango máximo sin riesgo.', counterItemIds: [3020, 6653] },
+  ],
+  yorick: [
+    { champion: 'Jax', roles: ['TOP'], reason: 'Bloqueas los golpes de ghouls y ganas el 1v1.', counterItemIds: [3047, 3078] },
+    { champion: 'Irelia', roles: ['TOP'], reason: 'Cargas toda tu pasiva gratis matando sus ghouls con Q.', counterItemIds: [3047, 3153] },
+  ],
+  shaco: [
+    { champion: 'Lee Sin', roles: ['JUNGLE'], reason: 'Tu Q/E revelan a Shaco en invisibilidad.', counterItemIds: [3111, 3071] },
+    { champion: 'Warwick', roles: ['JUNGLE'], reason: 'Tu rastro W identifica al Shaco real y lo superas en duelo.', counterItemIds: [3047, 3074] },
+  ],
+  evelynn: [
+    { champion: 'Warwick', roles: ['JUNGLE'], reason: 'Invades su early débil y tu miedo frena su entrada.', counterItemIds: [3111, 3065] },
+    { champion: 'Lee Sin', roles: ['JUNGLE'], reason: 'Presión temprana fuerte antes de que llegue al nivel 6.', counterItemIds: [3111, 3156] },
+  ],
+  masteryi: [
+    { champion: 'Rammus', roles: ['JUNGLE'], reason: 'Armadura + provocación lo eliminan en segundos.', counterItemIds: [3047, 3075] },
+    { champion: 'Amumu', roles: ['JUNGLE'], reason: 'Doble CC en área que lo congela al salir de Q.', counterItemIds: [3047, 3075] },
+    { champion: 'Jax', roles: ['TOP', 'JUNGLE'], reason: 'Bloqueas todos sus básicos con tu E.', counterItemIds: [3047, 3143] },
+  ],
+  ekko: [
+    { champion: 'Kassadin', roles: ['MIDDLE'], reason: 'Escalas más fuerte y tu Q mitiga su burst mágico.', counterItemIds: [3111, 3102] },
+    { champion: 'Galio', roles: ['MIDDLE'], reason: 'Aguantas su combo y cortas su movilidad con W.', counterItemIds: [3111, 3152] },
+  ],
+  diana: [
+    { champion: 'Galio', roles: ['MIDDLE'], reason: 'Mitigas su daño mágico y frenas su R con provocación.', counterItemIds: [3111, 3152] },
+    { champion: 'Mordekaiser', roles: ['TOP', 'JUNGLE'], reason: 'Ganas cada intercambio prolongado al 6.', counterItemIds: [3111, 3116] },
+  ],
+  zac: [
+    { champion: 'Poppy', roles: ['JUNGLE', 'TOP'], reason: 'Tu W detiene su Honda Elástica (E) en pleno vuelo.', counterItemIds: [3111, 3075] },
+    { champion: 'Janna', roles: ['UTILITY'], reason: 'Tu Q/R lo frenan en el aire antes de que toque a tu equipo.', counterItemIds: [3158, 3107] },
+  ],
+  fizz: [
+    { champion: 'Lissandra', roles: ['MIDDLE'], reason: 'Tu R anula su R y lo castigas cuando gasta su E.', counterItemIds: [3157, 3111] },
+    { champion: 'Galio', roles: ['MIDDLE'], reason: 'Resistencia mágica alta y control inmediato.', counterItemIds: [3111, 3152] },
+  ],
+  akali: [
+    { champion: 'Galio', roles: ['MIDDLE'], reason: 'Tu provocación en área la golpea dentro de su nube.', counterItemIds: [3111, 3152] },
+    { champion: 'Vex', roles: ['MIDDLE'], reason: 'Tu miedo castiga cada dash de R y E.', counterItemIds: [3157, 3118] },
+  ],
+  orianna: [
+    { champion: 'Syndra', roles: ['MIDDLE'], reason: 'Mayor burst y rango para amenazar su posición.', counterItemIds: [3111, 3102] },
+    { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Esquivas su R con E y la borras al nivel 6.', counterItemIds: [3157, 3152] },
+  ],
+  veigar: [
+    { champion: 'Katarina', roles: ['MIDDLE'], reason: 'Saltas fuera de su jaula con E y lo castigas temprano.', counterItemIds: [3111, 3152] },
+    { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Tu E atraviesa el borde de su jaula sin recibir stun.', counterItemIds: [3157, 3152] },
+  ],
+  brand: [
+    { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Esquivas su combo con E y lo eliminas rápido.', counterItemIds: [3157, 3152] },
+    { champion: 'Xerath', roles: ['MIDDLE', 'UTILITY'], reason: 'Lo desgastas mucho antes de que entre en rango.', counterItemIds: [3020, 6653] },
+  ],
+  xerath: [
+    { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Esquivas su E y entras sobre él con facilidad.', counterItemIds: [3157, 3152] },
+    { champion: 'Zed', roles: ['MIDDLE'], reason: 'Lo alcanzas con W/R y no tiene defensa cuerpo a cuerpo.', counterItemIds: [3158, 3142] },
+  ],
+  talon: [
+    { champion: 'Malphite', roles: ['TOP', 'MIDDLE'], reason: 'Armadura temprana bloquea todo su combo de letalidad.', counterItemIds: [3047, 3110] },
+    { champion: 'Lissandra', roles: ['MIDDLE'], reason: 'CC instantáneo apenas aparece sobre ti.', counterItemIds: [3157, 3047] },
+  ],
+  sylas: [
+    { champion: 'Vex', roles: ['MIDDLE'], reason: 'Miedo automático cada vez que salta con E2 o W.', counterItemIds: [3157, 3165] },
+    { champion: 'Malzahar', roles: ['MIDDLE'], reason: 'Tu R le corta la curación y es fácil de presionar.', counterItemIds: [3020, 3165] },
+  ],
+  missfortune: [
+    { champion: 'Braum', roles: ['UTILITY'], reason: 'Tu escudo E bloquea por completo su R Balacera.', counterItemIds: [3047, 3190] },
+    { champion: 'Nautilus', roles: ['UTILITY'], reason: 'Cortas su R al instante con Q/R.', counterItemIds: [3047, 3190] },
+  ],
+  ashe: [
+    { champion: 'Sivir', roles: ['BOTTOM'], reason: 'Tu escudo E absorbe su flecha de R gratis.', counterItemIds: [3006, 3031] },
+    { champion: 'Draven', roles: ['BOTTOM'], reason: 'Ganas los intercambios tempranos con claridad.', counterItemIds: [3006, 3031] },
+  ],
+  draven: [
+    { champion: 'Caitlyn', roles: ['BOTTOM'], reason: 'Ventaja de rango y trampas bajo donde caen sus hachas.', counterItemIds: [3006, 3031] },
+    { champion: 'Nautilus', roles: ['UTILITY'], reason: 'CC directo que le impide recoger sus hachas.', counterItemIds: [3047, 3190] },
+  ],
+  samira: [
+    { champion: 'Nautilus', roles: ['UTILITY'], reason: 'Tu básico pasivo y R cortan su R en seco.', counterItemIds: [3047, 3190] },
+    { champion: 'Alistar', roles: ['UTILITY'], reason: 'Tu Q/W interrumpen su giro al instante.', counterItemIds: [3047, 3190] },
+  ],
+  pyke: [
+    { champion: 'Morgana', roles: ['UTILITY'], reason: 'Tu Escudo Negro bloquea su gancho Q y su E.', counterItemIds: [3158, 3157] },
+    { champion: 'Alistar', roles: ['UTILITY'], reason: 'Aguantas su burst y castigas cada intento de enganche.', counterItemIds: [3047, 3190] },
+  ],
+  morgana: [
+    { champion: 'Lux', roles: ['UTILITY', 'MIDDLE'], reason: 'Rompes su Escudo Negro a distancia con E y la desgastas.', counterItemIds: [3020, 3165] },
+    { champion: 'Soraka', roles: ['UTILITY'], reason: 'Ganas trades de sustain frente a su poco daño continuo.', counterItemIds: [3158, 6617] },
+  ],
+  alistar: [
+    { champion: 'Janna', roles: ['UTILITY'], reason: 'Tu Q detiene su W en el aire impidiendo el combo.', counterItemIds: [3158, 3107] },
+    { champion: 'Morgana', roles: ['UTILITY'], reason: 'Escudo Negro anula completamente su W+Q.', counterItemIds: [3158, 3157] },
+  ],
+};
+
+const META_BANS_BY_ROLE: Record<Role, { champion: string; reason: string }[]> = {
+  TOP: [
+    { champion: 'Aatrox', reason: 'Fuerte presión en línea y mucha curación en escaramuzas.' },
+    { champion: 'Darius', reason: 'Castiga muy duro errores tempranos y domina trades largos.' },
+    { champion: 'Fiora', reason: 'Excelente duelista difícil de frenar en presión lateral.' },
+    { champion: 'Tryndamere', reason: 'Presión lateral constante y R difícil de castigar en Solo Q.' },
+    { champion: 'Mordekaiser', reason: 'Aísla al carry o jungla en objetivos clave.' },
+    { champion: 'Illaoi', reason: 'Alta capacidad de ganar peleas 1v2 en línea.' },
+    { champion: 'Jax', reason: 'Escala muy fuerte y domina duelos contra básicos.' },
+    { champion: 'Kled', reason: 'Snowball agresivo en juego temprano.' },
+  ],
+  JUNGLE: [
+    { champion: 'Fiddlesticks', reason: 'Emboscadas con R desde muros sin visión muy difíciles de evitar.' },
+    { champion: 'Viego', reason: 'Resets explosivos en peleas desordenadas de Solo Q.' },
+    { champion: 'Kayn', reason: 'Gran presión en muros y escalado fuerte al transformarse.' },
+    { champion: 'Nocturne', reason: 'Castiga cualquier rotación aislada con su R global.' },
+    { champion: 'Master Yi', reason: 'Cierra peleas fácilmente si falta CC coordinado.' },
+    { champion: 'Evelynn', reason: 'Presión invisible constante a partir de nivel 6.' },
+    { champion: 'Shaco', reason: 'Muy molesto en early y emboscadas en río.' },
+    { champion: 'Warwick', reason: 'Control temprano muy alto de objetivos y duelos 1v1.' },
+  ],
+  MIDDLE: [
+    { champion: 'Zed', reason: 'Gran amenaza de burst y roaming en Solo Q.' },
+    { champion: 'Yasuo', reason: 'Muro de Viento anula habilidades clave y escala fuerte.' },
+    { champion: 'Yone', reason: 'Presión lateral y entrada peligrosa en peleas de grupo.' },
+    { champion: 'Katarina', reason: 'Resets rápidos en peleas de río si consigue ventaja temprana.' },
+    { champion: 'Ahri', reason: 'Movilidad segura y pick confiable con Encanto.' },
+    { champion: 'Fizz', reason: 'Esquiva habilidades clave con E y domina el nivel 6.' },
+    { champion: 'Sylas', reason: 'Alta curación en peleas y roba las mejores R.' },
+    { champion: 'Syndra', reason: 'Control fuerte de línea y ejecución desde rango seguro.' },
+  ],
+  BOTTOM: [
+    { champion: 'Caitlyn', reason: 'Dominio temprano por rango y presión de placas.' },
+    { champion: 'Draven', reason: 'Snowball muy agresivo desde los primeros niveles.' },
+    { champion: 'Jinx', reason: 'Hiper-carry con resets de velocidad en teamfights.' },
+    { champion: "Kai'Sa", reason: 'Gran burst aislado y supervivencia en mid/late.' },
+    { champion: 'Samira', reason: 'Muy peligrosa con soporte de enganche y resets de R.' },
+    { champion: 'Vayne', reason: 'Daño verdadero difícil de contener en juego tardío.' },
+    { champion: 'Miss Fortune', reason: 'R decisiva en pasillos de Dragón y Barón.' },
+    { champion: 'Ashe', reason: 'Iniciación global con R y ralentización constante.' },
+  ],
+  UTILITY: [
+    { champion: 'Blitzcrank', reason: 'Un solo gancho decide la fase de líneas o una pelea tardía.' },
+    { champion: 'Nautilus', reason: 'CC encadenado muy confiable sobre carries.' },
+    { champion: 'Thresh', reason: 'Gran capacidad de pick y salvación con linterna.' },
+    { champion: 'Pyke', reason: 'Roaming letal y oro compartido con ejecuciones.' },
+    { champion: 'Leona', reason: 'Iniciación agresiva y mucho aguante en línea.' },
+    { champion: 'Soraka', reason: 'Sostiene peleas enteras si falta cortacuras temprano.' },
+    { champion: 'Morgana', reason: 'Escudo Negro anula composiciones de control.' },
+    { champion: 'Lux', reason: 'Mucho desgaste y presión constante en línea.' },
+  ],
 };
 
 export function getBestCountersForEnemy(enemyName: string, role?: Role): CounterEntry[] {
   const list = COUNTERS_BY_ENEMY[norm(enemyName)] || [];
-  if (!role) return list;
-  const matched = list.filter((e) => e.roles.includes(role));
-  return matched.length > 0 ? matched : list;
+  if (list.length > 0) {
+    if (!role) return list;
+    const matched = list.filter((e) => e.roles.includes(role));
+    return matched.length > 0 ? matched : list;
+  }
+
+  // Fallback inteligente cuando el rival no está en la tabla curada
+  const enemyMeta = resolveChampion(enemyName, { warn: false });
+  if (!enemyMeta) return [];
+  const targetRole: Role = role || enemyMeta.roles[0] || 'MIDDLE';
+  const rolePool = getChampionsForRole(targetRole).filter((m) => m.key !== enemyMeta.key);
+  const picks = rolePool.filter((m) => {
+    if (enemyMeta.tags.includes('heavyHeal')) return m.tags.includes('earlyDominant') || m.tags.includes('heavyCC');
+    if (enemyMeta.archetype === 'assassin' || enemyMeta.tags.includes('dive')) return m.tags.includes('heavyCC') || m.tags.includes('frontline');
+    if (enemyMeta.tags.includes('frontline')) return m.tags.includes('antiTank') || m.tags.includes('scaling');
+    return true;
+  });
+  const chosen = (picks.length >= 3 ? picks : rolePool).slice(0, 3);
+  return chosen.map((c) => ({
+    champion: c.name,
+    roles: [targetRole],
+    reason: enemyMeta.tags.includes('heavyHeal')
+      ? `Control y burst contra la curación de ${enemyMeta.name}.`
+      : enemyMeta.archetype === 'assassin' || enemyMeta.tags.includes('dive')
+        ? `CC y aguante para frenar la entrada de ${enemyMeta.name}.`
+        : `Buen encaje de rol para disputar línea contra ${enemyMeta.name}.`,
+    counterItemIds: [c.bootsItem, enemyMeta.damageType === 'AP' ? c.mrDefItem : c.armorDefItem].filter((id) => id > 0),
+  }));
+}
+
+export function getRecommendedBans(params: {
+  role: Role;
+  focusChampions: string[];
+  unavailableNames: string[];
+  allyNames: string[];
+}): BanRecommendation[] {
+  const { role, focusChampions, unavailableNames, allyNames } = params;
+  const blocked = new Set(
+    [...unavailableNames, ...allyNames]
+      .filter(Boolean)
+      .map((n) => norm(n))
+  );
+  const seen = new Set<string>();
+  const result: BanRecommendation[] = [];
+
+  const pushBan = (
+    champName: string,
+    tag: BanRecommendation['tag'],
+    reason: string
+  ) => {
+    if (result.length >= 5) return;
+    const key = norm(champName);
+    if (!key || blocked.has(key) || seen.has(key)) return;
+    const resolved = resolveChampion(champName, { warn: false });
+    if (!resolved) return;
+    if (blocked.has(norm(resolved.name)) || blocked.has(norm(resolved.id))) return;
+    seen.add(key);
+    result.push({
+      champId: resolved.key,
+      champName: resolved.name,
+      championKey: resolved.id,
+      iconUrl: getChampionIconUrl(resolved.id),
+      tag,
+      reason,
+    });
+  };
+
+  // 1º Counters directos contra tu preselección o mains del rol
+  for (const focus of focusChampions.filter(Boolean).slice(0, 2)) {
+    const counters = COUNTERS_BY_ENEMY[norm(focus)] || [];
+    for (const c of counters) {
+      if (result.length >= 3) break;
+      pushBan(
+        c.champion,
+        'COUNTER A TU PICK',
+        `Counter contra ${focus}: ${c.reason}`
+      );
+    }
+  }
+
+  // 2º Completar hasta 5 con los baneos más fuertes del rol
+  for (const meta of META_BANS_BY_ROLE[role] || []) {
+    pushBan(meta.champion, 'META DEL ROL', meta.reason);
+  }
+
+  return result;
 }
 
 export function getMatchupCounterInfo(

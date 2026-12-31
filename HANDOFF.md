@@ -14,6 +14,17 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 5 — **COMPLETO** (Draft Pro Ranked: Mejores Baneos + Detección Rival Real + Runas y Hechizos contra-matchup)
+- **Sub-fases reales de Ranked (`shared/types.ts`, `lcu.ts`):** `subPhase` (`PLANNING` / `BAN` / `PICK` / `FINALIZATION`), `isMyTurn`, `myTurnType` y `hoveredChampionId`.
+- **70+ Counters curados + Respaldo 173 campeones + Mejores Baneos (`matchupCounters.ts`):** `getBestCountersForEnemy` con fallback inteligente por tags y `getRecommendedBans` (5 baneos: counters directos contra tu preselección/mains + amenazas meta del rol, excluyendo baneados y picks de aliados).
+- **Hechizos y Runas contra-matchup (`spellsEngine.ts`, `draftEngine.ts`, `loadoutService.ts`):**
+  - `detectEnemyLanerMeta`: manual override → posición asignada → rol primario en Ranked (cuando LoL oculta roles enemigos con `assignedPosition: ""`).
+  - `chooseMatchupSpellPair`: Ignición vs curación, Barrera vs asesino en Mid/ADC, Purificación vs CC clave en Mid, Extenuación vs all-in en Support, y Castigo obligatorio en Jungla.
+  - `adaptRunePageForMatchup`: adapta fragmentos y razón de la página (`Prio - {Champ} vs {Rival}`) antes y después de fijar.
+- **API y Estado (`sessionState.ts`, `index.ts`, `usePrio.ts`, `App.tsx`):** `POST /api/draft/enemy` para selección manual del rival de línea (`manualEnemyChampionId`).
+- **UI (`DraftView.tsx`):** banner de turno (`¡Tu turno de banear!`/`¡Tu turno de elegir!`), franja **`Mejores baneos`** (5 tarjetas `COUNTER`/`META`), barra clicable **`Rival de línea`** (`Auto` / enemigos), soporte de preselección (*hover*), y tarjeta **`Hechizos recomendados`** (`D` + `F` + razón + botón `Aplicar hechizos`).
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`191/191` tests pasando** (21 archivos, incluido `ranked-draft.test.ts`) · QA visual en navegador (`1280×800` y `440×800`, `0` errores, `0` desborde) · instalador **`Prio Setup 0.1.0.exe` (117.10 MB)** verificado con `verify-pack.mjs`.
+
 ## Sprint 4 — **COMPLETO** (Estratega Pro Autónomo `Early / Mid / Late` + Formaciones Profesionales + Mapa Táctico SVG + Fix Ranking Amenazas)
 - **Ranking de amenazas (`adaptiveBuildEngine.ts`):** ordena ahora por `rawScore` sin recortar antes del clamp `10..100` (un `Zed 8/1/3` siempre sale #1 sobre un `Aatrox 3/2/3`).
 - **`shared/types.ts` y `server/src/engines/proStrategistEngine.ts`:** motor 100% local, autónomo y gratuito (0 API keys) que evalúa fase (`early` / `mid` / `late`), estado (`ahead` / `even` / `behind`), modo (`soloq` / `team`), rol (`TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY`), composición y reloj de objetivos para seleccionar la formación pro (`1-1-2` control/contención, `1-4-0`, `1-3-1`, `1-3-1` Barón, `1-4` Remontada, `5-0` Objetivo/Alma, `0-5` Defensa base).

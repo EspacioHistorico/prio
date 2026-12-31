@@ -7,7 +7,9 @@ import type {
   DraftBuildPreviewItem,
   DraftRecommendation,
   MatchupCounterSummary,
+  RecommendedSpellPair,
   Role,
+  RunePagePayload,
   UserConfig,
 } from '../../../shared/types.js';
 import {
@@ -25,7 +27,78 @@ import {
 import {
   getBestCountersForEnemy,
   getMatchupCounterInfo,
+  getRecommendedBans,
 } from './matchupCounters.js';
+import {
+  chooseMatchupSpellPair,
+  getSpellIconUrl,
+  getSpellInfo,
+  resolveSpells,
+} from './spellsEngine.js';
+
+export function detectEnemyLanerMeta(
+  champSelect: ChampSelectState,
+  playerRole: Role,
+  manualEnemyChampionId?: number | null
+): { meta: ChampionMeta | null; manual: boolean } {
+  if (typeof manualEnemyChampionId === 'number' && manualEnemyChampionId > 0) {
+    const manualMeta = resolveChampion(manualEnemyChampionId, { warn: false });
+    if (manualMeta) return { meta: manualMeta, manual: true };
+  }
+
+  const enemySlotByRole = champSelect.enemies.find(
+    (e) => e.role === playerRole && (e.championId || e.championName)
+  );
+  if (enemySlotByRole) {
+    const meta = resolveChampion(enemySlotByRole.championId || enemySlotByRole.championName, { warn: false });
+    if (meta) return { meta, manual: false };
+  }
+
+  const enemyMetas = champSelect.enemies
+    .filter((e) => e.championId || e.championName)
+    .map((e) => resolveChampion(e.championId || e.championName, { warn: false }))
+    .filter((m): m is ChampionMeta => m !== null);
+
+  const candidatesByRole = enemyMetas.filter((m) => m.roles.includes(playerRole));
+  if (candidatesByRole.length === 1) {
+    return { meta: candidatesByRole[0], manual: false };
+  }
+  if (candidatesByRole.length > 1) {
+    const primaryMatches = candidatesByRole.filter((m) => m.roles[0] === playerRole);
+    return { meta: primaryMatches[0] || candidatesByRole[0], manual: false };
+  }
+  return { meta: null, manual: false };
+}
+
+export function adaptRunePageForMatchup(
+  basePage: RunePagePayload,
+  championName: string,
+  enemyMeta: ChampionMeta | null
+): RunePagePayload {
+  if (!enemyMeta) return basePage;
+  const perkIds = [...basePage.selectedPerkIds];
+  let reason = basePage.reason;
+  const tags = enemyMeta.tags || [];
+
+  if (tags.includes('heavyCC')) {
+    if (perkIds.length >= 9) perkIds[7] = 5013; // Tenacity & Slow Resist shard
+    reason = `Adaptado vs ${enemyMeta.name}: Tenacidad contra control de masas.`;
+  } else if (enemyMeta.archetype === 'assassin' || tags.includes('assassin') || tags.includes('earlyDominant') || tags.includes('dive')) {
+    if (perkIds.length >= 9) perkIds[8] = 5001; // HP scaling/survivability
+    reason = `Adaptado vs ${enemyMeta.name}: aguante frente a su burst temprano.`;
+  } else if (tags.includes('heavyHeal')) {
+    reason = `Adaptado vs ${enemyMeta.name}: daño corto + priorizar cortacuras temprano.`;
+  } else {
+    reason = `Adaptado vs ${enemyMeta.name} (${basePage.keystoneName}).`;
+  }
+
+  return {
+    ...basePage,
+    name: `Prio - ${championName} vs ${enemyMeta.name}`,
+    selectedPerkIds: perkIds,
+    reason,
+  };
+}
 
 export function computePersonalBonus(stats: ChampionPersonalStats | null): number {
   if (!stats || stats.games < 5) return 0;
@@ -184,7 +257,8 @@ export function analyzeDraft(
   champSelect: ChampSelectState,
   config: UserConfig,
   stats: ChampionPersonalStats[] = [],
-  manualVariants?: Record<number, string>
+  manualVariants?: Record<number, string>,
+  manualEnemyChampionId?: number | null
 ): DraftAnalysisResult {
   const playerRole = champSelect.playerRole || config.primaryRole || 'MIDDLE';
 
@@ -231,19 +305,10 @@ export function analyzeDraft(
   const compAnalysis = analyzeTeamComp(allyMetas);
   const enemyCompAnalysis = analyzeTeamComp(enemyMetas);
 
-  // Detectar rival de línea por posición o candidato único en el rol
-  let detectedEnemyMeta: ChampionMeta | null = null;
-  const enemySlotByRole = champSelect.enemies.find(
-    (e) => e.role === playerRole && (e.championId || e.championName)
-  );
-  if (enemySlotByRole) {
-    detectedEnemyMeta = resolveChampion(enemySlotByRole.championId || enemySlotByRole.championName, { warn: false });
-  } else {
-    const candidatesByRole = enemyMetas.filter((m) => m.roles.includes(playerRole));
-    if (candidatesByRole.length === 1) {
-      detectedEnemyMeta = candidatesByRole[0];
-    }
-  }
+  // Detectar rival de línea (manual → posición asignada → rol primario en Ranked)
+  const detectedInfo = detectEnemyLanerMeta(champSelect, playerRole, manualEnemyChampionId);
+  const detectedEnemyMeta = detectedInfo.meta;
+  const enemyLanerManual = detectedInfo.manual;
 
   const detectedEnemyLaner = detectedEnemyMeta
     ? {
@@ -409,12 +474,39 @@ export function analyzeDraft(
       },
     }));
     const activeVariant = variantId ? variants.find((v) => v.id === variantId) : undefined;
-    const runePage = activeVariant
+    const rawRunePage = activeVariant
       ? activeVariant.runePage
       : {
           ...meta.defaultRunes,
           name: `Prio - ${rawMeta.name}`,
         };
+    const runePage = adaptRunePageForMatchup(rawRunePage, rawMeta.name, detectedEnemyMeta);
+
+    const spellChoice = chooseMatchupSpellPair({
+      championId: rawMeta.key,
+      role: playerRole,
+      config,
+      enemyMeta: detectedEnemyMeta,
+    });
+    const effectiveFlashKey = config.flashKey === 'D' || config.flashKey === 'F' ? config.flashKey : 'F';
+    const resolvedSpell = resolveSpells({
+      desiredPair: spellChoice.pair,
+      flashKey: effectiveFlashKey,
+      currentSpells: champSelect.playerSpells,
+      role: playerRole,
+    });
+    let recommendedSpells: RecommendedSpellPair | null = null;
+    if (resolvedSpell.ok) {
+      const dMeta = getSpellInfo(resolvedSpell.spell1Id);
+      const fMeta = getSpellInfo(resolvedSpell.spell2Id);
+      if (dMeta && fMeta) {
+        recommendedSpells = {
+          d: { id: dMeta.id, name: dMeta.name, iconUrl: getSpellIconUrl(dMeta.id), key: 'D' },
+          f: { id: fMeta.id, name: fMeta.name, iconUrl: getSpellIconUrl(fMeta.id), key: 'F' },
+          reason: spellChoice.reason,
+        };
+      }
+    }
 
     return {
       champId: rawMeta.key,
@@ -429,6 +521,7 @@ export function analyzeDraft(
       rationale: finalRationale,
       winConditionTag: finalWinTag,
       runePage,
+      recommendedSpells,
       iconUrl: getChampionIconUrl(rawMeta.id),
       personal,
       personalBonus,
@@ -481,6 +574,37 @@ export function analyzeDraft(
     }
   }
 
+  let hoveredPick: DraftRecommendation | null = null;
+  if (!lockedPick && champSelect.hoveredChampionId && champSelect.hoveredChampionId > 0) {
+    const hoveredMeta = resolveChampion(champSelect.hoveredChampionId, { warn: false });
+    if (hoveredMeta) {
+      const inPool = config.championPool.some((ref) => {
+        const resolvedPool = resolveChampion(ref, { warn: false });
+        return resolvedPool?.key === hoveredMeta.key;
+      });
+      hoveredPick = buildRecommendation(hoveredMeta, inPool, false);
+    }
+  }
+
+  const poolInRoleNames = config.championPool
+    .map((ref) => resolveChampion(ref, { warn: false }))
+    .filter((m): m is ChampionMeta => Boolean(m && m.roles.includes(playerRole)))
+    .map((m) => m.name);
+
+  const focusChampions = [
+    ...(hoveredPick ? [hoveredPick.champName] : []),
+    ...poolInRoleNames,
+  ];
+  const recommendedBans = getRecommendedBans({
+    role: playerRole,
+    focusChampions,
+    unavailableNames: [
+      ...champSelect.bans,
+      ...enemyMetas.map((m) => m.name),
+    ],
+    allyNames: allyMetas.map((m) => m.name),
+  });
+
   const summary = lockedPick
     ? `Campeón fijado: ${lockedPick.champName} (encaje ${lockedPick.score}/100) — listo para preparar runas.`
     : recommendations.length > 0
@@ -491,6 +615,9 @@ export function analyzeDraft(
     compAnalysis,
     enemyCompAnalysis,
     detectedEnemyLaner,
+    enemyLanerManual,
+    recommendedBans,
+    hoveredPick,
     recommendations,
     availableForRole,
     lockedPick,

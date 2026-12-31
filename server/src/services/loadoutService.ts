@@ -22,12 +22,16 @@ import {
 } from '../engines/itemSetBuilder.js';
 import {
   ALTERNATIVE_SPELLS_BY_ROLE,
-  chooseSpellPair,
+  chooseMatchupSpellPair,
   getSpellIconUrl,
   getSpellInfo,
   importSpellsToLcu,
   resolveSpells,
 } from '../engines/spellsEngine.js';
+import {
+  adaptRunePageForMatchup,
+  detectEnemyLanerMeta,
+} from '../engines/draftEngine.js';
 import type { ItemSetService } from './itemSetService.js';
 
 export class LoadoutSessionTracker {
@@ -193,6 +197,7 @@ export function buildLoadoutPreview(params: {
   manualVariants: Record<number, string>;
   personalStats: ChampionPersonalStats[];
   manualRole?: Role | null;
+  manualEnemyChampionId?: number | null;
 }): { preview: LoadoutPreview; itemSetRaw: LcuItemSet } | null {
   const { champSelect, config, prioUid, mapId, manualVariants, personalStats } = params;
   const ref = getActivePlayerChampRef(champSelect);
@@ -201,12 +206,22 @@ export function buildLoadoutPreview(params: {
   if (!resolved) return null;
 
   const { meta, variantLabel } = resolved;
-  const runePage = {
+  const enemyInfo = detectEnemyLanerMeta(champSelect, role, params.manualEnemyChampionId);
+  const enemyMeta = enemyInfo.meta;
+
+  const baseRunePage = {
     ...meta.defaultRunes,
     name: variantLabel ? `Prio - ${meta.name} (${variantLabel})` : `Prio - ${meta.name}`,
   };
+  const runePage = adaptRunePageForMatchup(baseRunePage, meta.name, enemyMeta);
 
-  const pair = chooseSpellPair(meta.key, role, config);
+  const spellChoice = chooseMatchupSpellPair({
+    championId: meta.key,
+    role,
+    config,
+    enemyMeta,
+  });
+  const pair = spellChoice.pair;
   let spellsPreview: LoadoutPreview['spells'] = null;
   if (config.flashKey === 'D' || config.flashKey === 'F') {
     const resolvedSpells = resolveSpells({
@@ -280,6 +295,7 @@ export interface ExecuteLoadoutParams {
   manualVariants: Record<number, string>;
   personalStats: ChampionPersonalStats[];
   manualRole?: Role | null;
+  manualEnemyChampionId?: number | null;
   itemSetService: ItemSetService;
   tracker: LoadoutSessionTracker;
   deps?: {
@@ -329,6 +345,7 @@ export async function executeLoadoutImport(
     manualVariants: params.manualVariants,
     personalStats: params.personalStats,
     manualRole: params.manualRole,
+    manualEnemyChampionId: params.manualEnemyChampionId,
   });
 
   if (!built) {
@@ -392,7 +409,19 @@ export async function executeLoadoutImport(
         message: 'Respetamos tus hechizos cambiados a mano.',
       });
     } else {
-      const pair = chooseSpellPair(built.preview.championId, built.preview.role, config);
+      const enemyInfo = detectEnemyLanerMeta(
+        champSelect,
+        built.preview.role,
+        params.manualEnemyChampionId
+      );
+      const pair =
+        built.preview.spells?.pair ??
+        chooseMatchupSpellPair({
+          championId: built.preview.championId,
+          role: built.preview.role,
+          config,
+          enemyMeta: enemyInfo.meta,
+        }).pair;
       const spellRes = await importSpellsFn(config.lolInstallPath, {
         desiredPair: pair,
         flashKey: config.flashKey,

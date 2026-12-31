@@ -104,6 +104,83 @@ export function chooseSpellPair(
   return role === 'JUNGLE' ? [4, 11] : role === 'TOP' ? [4, 12] : role === 'BOTTOM' ? [4, 21] : [4, 14];
 }
 
+const CLEANSE_MATCHUPS = new Set([
+  'lux', 'morgana', 'lissandra', 'twistedfate', 'ahri', 'syndra', 'veigar', 'ashe', 'vex', 'annie',
+]);
+
+export function chooseMatchupSpellPair(params: {
+  championId: number;
+  role: Role;
+  config: Pick<UserConfig, 'spellsByChampion' | 'spellsByRole'>;
+  enemyMeta?: { name: string; id?: string; archetype?: string; tags?: string[] } | null;
+}): { pair: [number, number]; reason: string } {
+  const { championId, role, config, enemyMeta } = params;
+  const basePair = chooseSpellPair(championId, role, config);
+
+  if (role === 'JUNGLE') {
+    return {
+      pair: sanitizeRoleSpellPair([4, 11], 'JUNGLE'),
+      reason: 'Castigo obligatorio en Jungla (respetando tu tecla de Destello).',
+    };
+  }
+
+  if (enemyMeta) {
+    const tags = enemyMeta.tags || [];
+    const eNorm = (enemyMeta.id || enemyMeta.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    if (tags.includes('heavyHeal') && (role === 'TOP' || role === 'MIDDLE' || role === 'UTILITY')) {
+      return {
+        pair: sanitizeRoleSpellPair([4, 14], role),
+        reason: `Ignición corta la curación de ${enemyMeta.name} en trades largos.`,
+      };
+    }
+
+    if (role === 'MIDDLE' && CLEANSE_MATCHUPS.has(eNorm)) {
+      return {
+        pair: sanitizeRoleSpellPair([4, 1], role),
+        reason: `Purificación te libera del control de masas clave de ${enemyMeta.name}.`,
+      };
+    }
+
+    if (
+      (enemyMeta.archetype === 'assassin' || tags.includes('assassin')) &&
+      role === 'MIDDLE'
+    ) {
+      return {
+        pair: sanitizeRoleSpellPair([4, 21], role),
+        reason: `Barrera absorbe el burst rápido de ${enemyMeta.name}.`,
+      };
+    }
+
+    if (
+      (enemyMeta.archetype === 'assassin' || tags.includes('assassin') || tags.includes('dive')) &&
+      role === 'UTILITY'
+    ) {
+      return {
+        pair: sanitizeRoleSpellPair([4, 3], role),
+        reason: `Extenuación corta el all-in de ${enemyMeta.name}.`,
+      };
+    }
+
+    if (
+      (enemyMeta.archetype === 'assassin' || tags.includes('dive')) &&
+      role === 'BOTTOM'
+    ) {
+      return {
+        pair: sanitizeRoleSpellPair([4, 21], role),
+        reason: `Barrera mejora tu supervivencia contra ${enemyMeta.name}.`,
+      };
+    }
+  }
+
+  return {
+    pair: basePair,
+    reason: enemyMeta
+      ? `Hechizos estándar de ${role} contra ${enemyMeta.name}.`
+      : `Hechizos recomendados para ${role}.`,
+  };
+}
+
 export type ResolveSpellsResult =
   | {
       ok: true;

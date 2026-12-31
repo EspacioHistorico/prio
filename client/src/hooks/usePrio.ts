@@ -187,6 +187,17 @@ export function usePrio() {
     }
   }, []);
 
+  const setDraftEnemy = useCallback(async (championId: number | null) => {
+    const res = await fetch('/api/draft/enemy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ championId }),
+    });
+    if (res.ok) {
+      setSnapshot((await res.json()) as AppSnapshot);
+    }
+  }, []);
+
   const fetchLoadoutPreview = useCallback(async (): Promise<LoadoutPreview | null> => {
     try {
       const res = await fetch('/api/loadout/preview');
@@ -246,6 +257,7 @@ export function usePrio() {
     syncPoolFromLcu,
     setDraftVariant,
     setDraftRole,
+    setDraftEnemy,
     fetchLoadoutPreview,
     importLoadout,
     restoreItemSets,

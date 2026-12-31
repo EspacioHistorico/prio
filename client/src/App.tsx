@@ -37,6 +37,7 @@ export default function App() {
     syncPoolFromLcu,
     setDraftVariant,
     setDraftRole,
+    setDraftEnemy,
     fetchLoadoutPreview,
     importLoadout,
     restoreItemSets,
@@ -299,6 +300,8 @@ export default function App() {
             }
             onSelectVariant={(cid, vid) => void setDraftVariant(cid, vid)}
             onSelectRole={(role) => void setDraftRole(role)}
+            onSelectEnemy={(cid) => void setDraftEnemy(cid)}
+            onImportSpells={() => void importLoadout(['spells'])}
             onSyncPool={() => void syncPoolFromLcu()}
             lcuConnected={snapshot.connection.lcuConnected}
             summonerDisplay={snapshot.connection.summonerDisplay}

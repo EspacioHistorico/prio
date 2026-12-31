@@ -33,6 +33,8 @@ interface DraftViewProps {
   onToggleImportPart: (part: LoadoutPart) => void;
   onSelectVariant?: (championId: number, variantId: string) => void;
   onSelectRole?: (role: Role) => void;
+  onSelectEnemy?: (championId: number | null) => void;
+  onImportSpells?: () => void;
   onSyncPool?: () => void;
   lcuConnected?: boolean;
   summonerDisplay?: string;
@@ -66,6 +68,8 @@ export function DraftView({
   onToggleImportPart,
   onSelectVariant,
   onSelectRole,
+  onSelectEnemy,
+  onImportSpells,
   onSyncPool,
   lcuConnected,
   summonerDisplay,
@@ -155,11 +159,18 @@ export function DraftView({
 
   const { compAnalysis, enemyCompAnalysis, detectedEnemyLaner, recommendations, lockedPick } =
     draftAnalysis;
-  const topPick = lockedPick ?? recommendations[0];
+  const hoveredPick = draftAnalysis.hoveredPick ?? null;
+  const topPick = lockedPick ?? hoveredPick ?? recommendations[0];
   const isLockedSlab = Boolean(lockedPick);
-  const alternatives = lockedPick
-    ? recommendations.filter((r) => r.champId !== lockedPick.champId)
+  const isHoveredSlab = Boolean(!lockedPick && hoveredPick);
+  const alternatives = topPick
+    ? recommendations.filter((r) => r.champId !== topPick.champId)
     : recommendations.slice(1);
+  const subPhase = champSelect.subPhase;
+  const pickedEnemies = champSelect.enemies.filter((e) => e.championId > 0 || Boolean(e.championName));
+  const recommendedBans = draftAnalysis.recommendedBans || [];
+  const showBansProminent = subPhase === 'PLANNING' || subPhase === 'BAN' || !subPhase;
+  const showBansSection = recommendedBans.length > 0 && subPhase !== 'FINALIZATION';
 
   const renderPersonal = (rec: typeof topPick, onSlab: boolean) => {
     if (!rec.personal) return null;
@@ -242,14 +253,137 @@ export function DraftView({
         </div>
       </ChampionSplash>
 
+      {/* Barra de fase de Ranked (turno de ban/pick) + Mejores Baneos */}
+      {(champSelect.isMyTurn || subPhase === 'BAN' || subPhase === 'FINALIZATION') && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-4 py-2 text-[12.5px] font-bold uppercase tracking-[0.06em] ${
+            champSelect.isMyTurn && champSelect.myTurnType === 'ban'
+              ? 'border-[#FB7185] bg-[#24101A] text-[#FB7185]'
+              : champSelect.isMyTurn && champSelect.myTurnType === 'pick'
+                ? 'border-[#22D3EE] bg-[#0B1E2E] text-[#22D3EE]'
+                : subPhase === 'FINALIZATION'
+                  ? 'border-[#34D399]/60 bg-[#0B1E1A] text-[#34D399]'
+                  : 'border-[#E9B949]/60 bg-[#1B160C] text-[#E9B949]'
+          }`}
+        >
+          <span>
+            {champSelect.isMyTurn && champSelect.myTurnType === 'ban'
+              ? '▲ ¡Tu turno de banear!'
+              : champSelect.isMyTurn && champSelect.myTurnType === 'pick'
+                ? '◆ ¡Tu turno de elegir campeón!'
+                : subPhase === 'FINALIZATION'
+                  ? '✓ Preparación final · Revisa runas y hechizos'
+                  : 'Fase de baneo'}
+          </span>
+          {remainingSec !== null && remainingSec > 0 && (
+            <span className="tabular-nums text-[#F0F6FC]">{remainingSec} s</span>
+          )}
+        </div>
+      )}
+
+      {showBansSection && (
+        <section
+          aria-label="Mejores baneos recomendados"
+          className="hex-panel rounded-[2px] border-t-2 border-t-[#FB7185] p-3.5"
+        >
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#FB7185]">
+              Mejores baneos para {ROLE_LABEL[preview?.role || champSelect.playerRole]}
+            </h3>
+            <span className="text-[11px] text-[#94ADC7]">
+              Counters directos a tu pick + amenazas del rol
+            </span>
+          </div>
+          <div className={`grid gap-2 ${showBansProminent ? 'sm:grid-cols-2 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-5'}`}>
+            {recommendedBans.map((ban) => (
+              <div
+                key={ban.champId}
+                className={`rounded-[2px] border p-2 ${
+                  ban.tag === 'COUNTER A TU PICK'
+                    ? 'border-[#FB7185]/60 bg-[#1A0D16]/90'
+                    : 'border-[#1B2A3E] bg-[#0B121E]/90'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <img
+                    src={ban.iconUrl}
+                    alt={ban.champName}
+                    className="h-8 w-8 shrink-0 rounded-[2px] border border-[#1B2A3E] object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-bold text-[#F0F6FC]">{ban.champName}</p>
+                    <p
+                      className={`text-[9.5px] font-bold uppercase ${
+                        ban.tag === 'COUNTER A TU PICK' ? 'text-[#FB7185]' : 'text-[#E9B949]'
+                      }`}
+                    >
+                      {ban.tag === 'COUNTER A TU PICK' ? 'Counter' : 'Meta'}
+                    </p>
+                  </div>
+                </div>
+                {showBansProminent && (
+                  <p className="mt-1.5 text-[11px] leading-snug text-[#94ADC7]">{ban.reason}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Selector manual de rival de línea (clave en Ranked donde LoL oculta roles rivales) */}
+      {pickedEnemies.length > 0 && onSelectEnemy && (
+        <div className="hex-panel flex flex-wrap items-center gap-2 rounded-[2px] px-3.5 py-2.5 text-[12px]">
+          <span className="font-bold uppercase tracking-[0.08em] text-[#FB7185]">
+            Rival de línea:
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectEnemy(null)}
+            className={`rounded-[2px] border px-2 py-1 text-[11px] font-bold transition ${
+              !draftAnalysis.enemyLanerManual
+                ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
+                : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:text-[#F0F6FC]'
+            }`}
+          >
+            Auto
+          </button>
+          {pickedEnemies.map((enemy, idx) => {
+            const selected =
+              Boolean(detectedEnemyLaner) &&
+              ((enemy.championId > 0 && detectedEnemyLaner?.champId === enemy.championId) ||
+                detectedEnemyLaner?.champName === enemy.championName);
+            return (
+              <button
+                key={`vs-${enemy.championId || enemy.championName}-${idx}`}
+                type="button"
+                onClick={() => onSelectEnemy(enemy.championId > 0 ? enemy.championId : null)}
+                className={`rounded-[2px] border px-2.5 py-1 text-[11.5px] font-bold transition ${
+                  selected
+                    ? 'border-[#FB7185] bg-[#FB7185] text-[#050910]'
+                    : 'border-[#1E3048] bg-[#0B121E] text-[#D6E2F0] hover:border-[#FB7185]/60'
+                }`}
+              >
+                vs {enemy.championName || `#${enemy.championId}`}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* La Losa (única): Pro Matchup Cockpit */}
       <PrioritySlab
         label={
-          topPick.counterVs
-            ? `Counterpick vs ${topPick.counterVs.enemyName}`
-            : isLockedSlab
-              ? 'Campeón fijado'
-              : 'Sugerencia 1'
+          isLockedSlab
+            ? detectedEnemyLaner
+              ? `Campeón fijado · vs ${detectedEnemyLaner.champName}`
+              : 'Campeón fijado'
+            : isHoveredSlab
+              ? detectedEnemyLaner
+                ? `Tu preselección · vs ${detectedEnemyLaner.champName}`
+                : 'Tu preselección (Hover)'
+              : topPick.counterVs
+                ? `Counterpick vs ${topPick.counterVs.enemyName}`
+                : 'Sugerencia 1'
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -314,7 +448,11 @@ export function DraftView({
               disabled={busy || (!importParts.runes && !importParts.spells && !importParts.itemSet)}
               className="hex-btn-primary min-h-[42px] shrink-0 rounded-[2px] px-5 text-[14px] disabled:opacity-50"
             >
-              {busy ? 'Preparando...' : 'Preparar partida'}
+              {busy
+                ? 'Preparando...'
+                : detectedEnemyLaner
+                  ? `Aplicar Runas + Hechizos vs ${detectedEnemyLaner.champName}`
+                  : 'Preparar partida'}
             </button>
           ) : (
             <button
@@ -330,9 +468,52 @@ export function DraftView({
 
         {/* === PRO MATCHUP WORKBENCH (Runas Visuales | Build + Skill Order 1–18) === */}
         <div className="mt-4 grid gap-4 border-t border-[#1B2A3E] pt-4 lg:grid-cols-12">
-          {/* Izquierda: Árbol visual de runas */}
-          <div className="lg:col-span-6">
+          {/* Izquierda: Árbol visual de runas + Hechizos recomendados */}
+          <div className="space-y-3 lg:col-span-6">
             <RuneVisualPanel runePage={topPick.runePage} />
+
+            {topPick.recommendedSpells && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#22D3EE]/40 bg-[#070E18]/90 p-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-2">
+                    {[topPick.recommendedSpells.d, topPick.recommendedSpells.f].map((sp) => (
+                      <div key={sp.key} className="relative">
+                        <img
+                          src={sp.iconUrl}
+                          alt={sp.name}
+                          title={`${sp.name} (${sp.key})`}
+                          className="h-10 w-10 rounded-[2px] border border-[#E9B949]/60 object-cover"
+                        />
+                        <span className="absolute -bottom-1 -right-1 rounded-[2px] bg-[#050910] px-1 text-[10px] font-bold text-[#E9B949] ring-1 ring-[#E9B949]/60">
+                          {sp.key}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                      Hechizos recomendados
+                    </p>
+                    <p className="truncate text-[13px] font-bold text-[#F0F6FC]">
+                      {topPick.recommendedSpells.d.name} + {topPick.recommendedSpells.f.name}
+                    </p>
+                    <p className="text-[11.5px] text-[#94ADC7]">
+                      {topPick.recommendedSpells.reason}
+                    </p>
+                  </div>
+                </div>
+                {onImportSpells && isLockedSlab && (
+                  <button
+                    type="button"
+                    onClick={onImportSpells}
+                    disabled={busy}
+                    className="hex-btn-ghost shrink-0 rounded-[2px] px-3 py-1.5 text-[12px] font-bold disabled:opacity-50"
+                  >
+                    Aplicar hechizos
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Derecha: Build visual + Orden de Habilidades 1–18 */}

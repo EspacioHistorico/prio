@@ -241,7 +241,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           simCs,
           config,
           simDraftStats,
-          liveSession.manualDraftVariants
+          liveSession.manualDraftVariants,
+          liveSession.manualEnemyChampionId
         ),
         gameplan: generateGameplan30s(simLobby, config, {
           liveGame: simulatorScenario === 'live_in_game' ? simLive : null,
@@ -282,7 +283,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
           champSelect,
           config,
           liveDraftStats,
-          liveSession.manualDraftVariants
+          liveSession.manualDraftVariants,
+          liveSession.manualEnemyChampionId
         )
       : null;
     const liveGame = cachedLiveGame;
@@ -555,6 +557,24 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     res.json(buildSnapshot());
   });
 
+  app.post('/api/draft/enemy', (req, res) => {
+    const rawId = req.body?.championId;
+    if (
+      rawId !== null &&
+      rawId !== undefined &&
+      (typeof rawId !== 'number' || !Number.isFinite(rawId) || rawId < 0)
+    ) {
+      res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'championId inválido.' });
+      return;
+    }
+    liveSession = {
+      ...liveSession,
+      manualEnemyChampionId: rawId && rawId > 0 ? Math.round(rawId) : null,
+    };
+    broadcast();
+    res.json(buildSnapshot());
+  });
+
   app.post('/api/draft/role', async (req, res) => {
     const role = req.body?.role as Role | undefined;
     if (!role || !['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(role)) {
@@ -589,6 +609,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         manualVariants: liveSession.manualDraftVariants,
         personalStats: stats,
         manualRole: role,
+        manualEnemyChampionId: liveSession.manualEnemyChampionId,
         itemSetService,
         tracker: loadoutTracker,
       });
@@ -772,6 +793,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       manualVariants: liveSession.manualDraftVariants,
       personalStats: stats,
       manualRole: liveSession.manualDraftRole,
+      manualEnemyChampionId: liveSession.manualEnemyChampionId,
     });
     if (!built) {
       res.status(404).json({
@@ -808,6 +830,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       manualVariants: liveSession.manualDraftVariants,
       personalStats: stats,
       manualRole: liveSession.manualDraftRole,
+      manualEnemyChampionId: liveSession.manualEnemyChampionId,
       itemSetService,
       tracker: loadoutTracker,
     });

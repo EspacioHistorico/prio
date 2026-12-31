@@ -528,6 +528,10 @@ export interface ChampSlot {
 
 export interface ChampSelectState {
   phase: string;
+  subPhase?: 'PLANNING' | 'BAN' | 'PICK' | 'FINALIZATION';
+  isMyTurn?: boolean;
+  myTurnType?: 'ban' | 'pick' | null;
+  hoveredChampionId?: number;
   playerRole: Role;
   roleAssignedByClient?: boolean;
   allies: ChampSlot[];
@@ -538,6 +542,21 @@ export interface ChampSelectState {
   timerRemainingSec?: number;
   playerSpells: { d: number; f: number } | null;
   playerLock: { championId: number; locked: boolean };
+}
+
+export interface BanRecommendation {
+  champId: number;
+  champName: string;
+  championKey: string;
+  iconUrl: string;
+  tag: 'COUNTER A TU PICK' | 'META DEL ROL';
+  reason: string;
+}
+
+export interface RecommendedSpellPair {
+  d: { id: number; name: string; iconUrl: string; key: 'D' };
+  f: { id: number; name: string; iconUrl: string; key: 'F' };
+  reason: string;
 }
 
 export interface CompAnalysis {
@@ -604,6 +623,7 @@ export interface DraftRecommendation {
   tags?: string[];
   counterVs?: MatchupCounterSummary;
   buildPreview?: DraftBuildPreview;
+  recommendedSpells?: RecommendedSpellPair | null;
 }
 
 export interface DraftAnalysisResult {
@@ -615,6 +635,9 @@ export interface DraftAnalysisResult {
     championKey: string;
     iconUrl: string;
   } | null;
+  enemyLanerManual?: boolean;
+  recommendedBans?: BanRecommendation[];
+  hoveredPick?: DraftRecommendation | null;
   recommendations: DraftRecommendation[];
   availableForRole?: DraftRecommendation[];
   lockedPick: DraftRecommendation | null;
