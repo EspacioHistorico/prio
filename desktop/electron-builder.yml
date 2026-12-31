@@ -5,7 +5,7 @@ directories:
   buildResources: assets
 publish:
   - provider: github
-    owner: uribegio86-cpu
+    owner: EspacioHistorico
     repo: prio
     releaseType: release
 files:
