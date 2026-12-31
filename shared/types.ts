@@ -490,6 +490,18 @@ export interface OverlaySnapshot {
   } | null;
 }
 
+export type AppThemeId = 'hextech' | 'noxus' | 'piltover' | 'void' | 'ionia';
+export type LicenseTier = 'free' | 'plus' | 'founder';
+
+export interface LicenseStatus {
+  tier: LicenseTier;
+  active: boolean;
+  holderEmail?: string | null;
+  keyMasked?: string | null;
+  validatedAt?: string | null;
+  source?: 'lemon_squeezy' | 'founder_local' | 'free';
+}
+
 export interface UserConfig {
   lolInstallPath: string;
   riotApiKey: string;
@@ -505,6 +517,10 @@ export interface UserConfig {
   spellsByRole: Record<Role, [number, number]>;
   spellsByChampion: Record<string, [number, number]>;
   overlay: OverlayConfig;
+  theme?: AppThemeId;
+  animatedBackground?: boolean;
+  seasonalEffects?: boolean;
+  license?: LicenseStatus;
 }
 
 export interface RunePagePayload {

@@ -62,6 +62,10 @@ export const DEFAULT_CONFIG: UserConfig = {
   spellsByRole: { ...DEFAULT_SPELLS_BY_ROLE },
   spellsByChampion: {},
   overlay: { ...DEFAULT_OVERLAY_CONFIG, positions: {} },
+  theme: 'hextech',
+  animatedBackground: true,
+  seasonalEffects: true,
+  license: { tier: 'free', active: false, source: 'free' },
 };
 
 export function findRepoRoot(startDir: string = moduleDir): string {
@@ -206,6 +210,28 @@ export function loadConfig(): UserConfig {
             positions,
           };
         })(),
+        theme:
+          parsed.theme && ['hextech', 'noxus', 'piltover', 'void', 'ionia'].includes(parsed.theme)
+            ? parsed.theme
+            : 'hextech',
+        animatedBackground:
+          typeof parsed.animatedBackground === 'boolean' ? parsed.animatedBackground : true,
+        seasonalEffects:
+          typeof parsed.seasonalEffects === 'boolean' ? parsed.seasonalEffects : true,
+        license:
+          parsed.license && typeof parsed.license === 'object'
+            ? {
+                tier:
+                  parsed.license.tier === 'founder' || parsed.license.tier === 'plus'
+                    ? parsed.license.tier
+                    : 'free',
+                active: Boolean(parsed.license.active),
+                holderEmail: parsed.license.holderEmail ?? null,
+                keyMasked: parsed.license.keyMasked ?? null,
+                validatedAt: parsed.license.validatedAt ?? null,
+                source: parsed.license.source ?? 'free',
+              }
+            : { tier: 'free', active: false, source: 'free' },
       };
     }
   } catch (err) {

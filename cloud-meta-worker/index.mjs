@@ -11,6 +11,16 @@ const PORT = Number(process.env.PORT || 8080);
 const RIOT_API_KEY = (process.env.RIOT_API_KEY || '').trim();
 const PRIO_DOWNLOAD_URL = (process.env.PRIO_DOWNLOAD_URL || '').trim();
 const RIOT_VERIFY_TOKEN = (process.env.RIOT_VERIFY_TOKEN || '').trim();
+const PRIO_CHECKOUT_MONTHLY = (process.env.PRIO_CHECKOUT_MONTHLY || '').trim();
+const PRIO_CHECKOUT_ANNUAL = (process.env.PRIO_CHECKOUT_ANNUAL || '').trim();
+const PRIO_CHECKOUT_FOUNDER = (process.env.PRIO_CHECKOUT_FOUNDER || '').trim();
+const PRIO_FOUNDER_KEYS = new Set(
+  (process.env.PRIO_FOUNDER_KEYS || '')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean)
+);
+const LEMONSQUEEZY_STORE_ID = (process.env.LEMONSQUEEZY_STORE_ID || '').trim();
 const REFRESH_MS = 30 * 60 * 1000;
 const SCOUT_CACHE_MS = 5 * 60 * 1000;
 
@@ -555,11 +565,96 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
     });
     res.end();
     return;
+  }
+
+  if (url.pathname === '/api/license/verify' && req.method === 'POST') {
+    let rawBody = '';
+    for await (const chunk of req) {
+      rawBody += chunk;
+      if (rawBody.length > 4096) break;
+    }
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawBody || '{}');
+    } catch {
+      parsed = {};
+    }
+    const licenseKey = String(parsed.licenseKey || '').trim();
+    if (licenseKey.length < 8) {
+      sendJson(req, res, 400, { ok: false, valid: false, tier: 'free', message: 'Clave inválida.' }, 'no-store');
+      return;
+    }
+    const keyMasked = `${licenseKey.slice(0, 4)}••••${licenseKey.slice(-4)}`;
+
+    // 1. Claves Fundador configuradas en Railway (PRIO_FOUNDER_KEYS)
+    if (PRIO_FOUNDER_KEYS.has(licenseKey.toUpperCase())) {
+      sendJson(req, res, 200, {
+        ok: true,
+        valid: true,
+        tier: 'founder',
+        holderEmail: 'founder@prio.gg',
+        keyMasked,
+        source: 'founder_local',
+        message: 'Pase Fundador activado de por vida.',
+      }, 'no-store');
+      return;
+    }
+
+    // 2. Validación oficial con Lemon Squeezy
+    try {
+      const form = new URLSearchParams({ license_key: licenseKey });
+      if (parsed.instanceName) form.set('instance_name', String(parsed.instanceName).slice(0, 48));
+      const lsRes = await fetchWithTimeout(
+        'https://api.lemonsqueezy.com/v1/licenses/validate',
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+        },
+        7000
+      );
+      const ls = await lsRes.json();
+      const storeOk =
+        !LEMONSQUEEZY_STORE_ID ||
+        String(ls?.meta?.store_id || '') === LEMONSQUEEZY_STORE_ID;
+      if (ls?.valid && storeOk) {
+        const nameHint = `${ls?.meta?.product_name || ''} ${ls?.meta?.variant_name || ''}`.toLowerCase();
+        const tier = /(founder|fundador|lifetime|vida)/.test(nameHint) ? 'founder' : 'plus';
+        sendJson(req, res, 200, {
+          ok: true,
+          valid: true,
+          tier,
+          holderEmail: ls?.meta?.customer_email || null,
+          keyMasked,
+          source: 'lemon_squeezy',
+          message: tier === 'founder' ? 'Pase Fundador verificado.' : 'Prio+ verificado.',
+        }, 'no-store');
+        return;
+      }
+      sendJson(req, res, 200, {
+        ok: true,
+        valid: false,
+        tier: 'free',
+        message: ls?.error || 'Clave de licencia inválida o expirada.',
+      }, 'no-store');
+      return;
+    } catch {
+      sendJson(req, res, 200, {
+        ok: true,
+        valid: false,
+        tier: 'free',
+        message: 'No se pudo validar con Lemon Squeezy. Intenta en unos minutos.',
+      }, 'no-store');
+      return;
+    }
   }
 
   if (url.pathname === '/riot.txt') {
@@ -578,6 +673,9 @@ const server = http.createServer(async (req, res) => {
       version: '0.1.0',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
+      checkoutMonthlyUrl: PRIO_CHECKOUT_MONTHLY,
+      checkoutAnnualUrl: PRIO_CHECKOUT_ANNUAL,
+      checkoutFounderUrl: PRIO_CHECKOUT_FOUNDER,
       totalProBuilds: latestPayload.totalRecords,
       tierEntries: latestTierList.entries.length,
       newsCount: latestNews.articles.length,

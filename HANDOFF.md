@@ -2,6 +2,18 @@
 
 > Última actualización: **2026-12-31** por **Antigravity**
 
+## Sprint 14 — **COMPLETO** (Motor de Fondos Vivos 60fps + Auto-Pausa en Partida + Pase 3D `Prio+` + Licencias Lemon Squeezy)
+- **Motor de Fondos Vivos SSS (`client/src/components/AmbientBackdrop.tsx`):** Canvas 60fps ultraligero con chispas Hextech y fuegos artificiales discretos en márgenes (ventana Año Nuevo dic 28 – ene 3). **Auto-pausa automática al entrar en partida (`0 FPS` de impacto)**, en `document.hidden` y con `prefers-reduced-motion`.
+- **5 Temas Vivos SSS (`shared/types.ts`, `server/src/config.ts`, `server/src/security.ts`, `PrioPlusView.tsx`):** `Hextech Obsidiana`, `Noxus Carmesí`, `Arcane Piltover`, `Vacío Púrpura` y `Jonia Esmeralda`, con toggles en vivo (`Partículas 60fps` y `Evento de temporada`) y cuenta regresiva de Año Nuevo en `StatusBar.tsx`.
+- **Pase 3D Ondeante `PRIO+ PASS` + Precios anti-Blitz (`PrioPlusView.tsx` + web `#precios`):**
+  - **Prio Gratis (\$0):** 173/173 Builds Pro/OTP libres (lo que Blitz cobra \$3.99/mes).
+  - **Prio+ Mensual (\$1.99/mes)** · **Anual (\$1.25/mes · \$14.99/año)** · **Pase Fundador (\$19 pago único)**.
+- **Licencias globales Lemon Squeezy en vivo (`cloud-meta-worker/index.mjs`, `server/src/index.ts`):**
+  - Railway `POST /api/license/verify` conectado en vivo a `https://api.lemonsqueezy.com/v1/licenses/validate` + soporte `PRIO_FOUNDER_KEYS` y checkout URLs en `/api/site-config.json`.
+  - Cliente local: `POST /api/license/activate` y `POST /api/license/deactivate` (con protección en `security.ts` contra manipulación directa de `license` en `/api/config`).
+- **Web oficial actualizada en vivo:** `https://cloud-meta-worker-production.up.railway.app/#precios` (Canvas 60fps + Pase 3D + 3 planes + hooks de checkout).
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · `219/219` tests (`sprint14-living-plus.test.ts` 2/2 + `s2-f1.test.ts` 11/11 en solitario) · Railway `/api/license/verify` verificado `HTTP 200` · instalador `Prio Setup 0.1.0.exe`.
+
 ## Sprint 13 — **COMPLETO** (Web Oficial SSS de Prio + Portal de Noticias LoL en Vivo · **\$0 Extra en Railway**)
 - **URL pública en vivo:** `https://cloud-meta-worker-production.up.railway.app`
 - **Portal de Noticias diario (`GET /api/news.json`):** agrega noticias reales de **League of Legends** en español (notas de parche, esports, meta y novedades) con clasificación automática y splash arts de Data Dragon.

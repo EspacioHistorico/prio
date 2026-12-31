@@ -61,6 +61,7 @@ import {
   syncProBuildsFromRiot,
 } from './services/proSyncService.js';
 import {
+  getCloudBaseUrl,
   getCloudConnectionStatus,
   scoutPlayersViaCloud,
   syncCloudTierStats,
@@ -587,6 +588,107 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       .slice(0, 10);
     const players = await scoutPlayersViaCloud(region, names);
     res.json({ ok: true, region, players });
+  });
+
+  app.post('/api/license/activate', async (req, res) => {
+    const body = (req.body || {}) as { licenseKey?: string };
+    const licenseKey = String(body.licenseKey || '').trim();
+    if (licenseKey.length < 8) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Ingresa una clave de licencia válida.',
+      });
+      return;
+    }
+
+    const masked = `${licenseKey.slice(0, 4)}••••${licenseKey.slice(-4)}`;
+    const baseUrl = getCloudBaseUrl();
+
+    if (!baseUrl) {
+      if (licenseKey === 'PRIO-FOUNDER-DEMO') {
+        config.license = {
+          tier: 'founder',
+          active: true,
+          holderEmail: 'founder@prio.gg',
+          keyMasked: masked,
+          validatedAt: new Date().toISOString(),
+          source: 'founder_local',
+        };
+        saveConfig(config);
+        broadcast(true);
+        res.json({ ok: true, license: config.license, message: 'Pase Fundador activado.' });
+        return;
+      }
+      res.status(400).json({
+        ok: false,
+        message: 'Clave de licencia inválida o sin conexión con Prio Cloud.',
+      });
+      return;
+    }
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const verifyRes = await fetch(`${baseUrl}/api/license/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey, instanceName: 'Prio Desktop' }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const data = (await verifyRes.json()) as {
+        valid?: boolean;
+        tier?: 'free' | 'plus' | 'founder';
+        holderEmail?: string | null;
+        keyMasked?: string | null;
+        source?: 'lemon_squeezy' | 'founder_local' | 'free';
+        message?: string;
+      };
+
+      if (!verifyRes.ok || !data.valid) {
+        res.status(400).json({
+          ok: false,
+          message: data.message || 'Clave de licencia inválida o expirada.',
+        });
+        return;
+      }
+
+      config.license = {
+        tier: data.tier === 'founder' ? 'founder' : 'plus',
+        active: true,
+        holderEmail: data.holderEmail ?? null,
+        keyMasked: data.keyMasked || masked,
+        validatedAt: new Date().toISOString(),
+        source: data.source || 'lemon_squeezy',
+      };
+      saveConfig(config);
+      pushToast(
+        'success',
+        config.license.tier === 'founder'
+          ? '¡Pase Fundador activado!'
+          : '¡Prio+ activado!'
+      );
+      broadcast(true);
+      res.json({
+        ok: true,
+        license: config.license,
+        message: data.message || 'Licencia activada correctamente.',
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        message: 'No se pudo validar la licencia con Prio Cloud.',
+      });
+    }
+  });
+
+  app.post('/api/license/deactivate', (_req, res) => {
+    config.license = { tier: 'free', active: false, source: 'free' };
+    saveConfig(config);
+    pushToast('info', 'Licencia desactivada en este equipo.');
+    broadcast(true);
+    res.json({ ok: true, license: config.license });
   });
 
   app.post('/api/pro-builds/sync', async (_req, res) => {

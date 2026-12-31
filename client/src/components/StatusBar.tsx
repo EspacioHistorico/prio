@@ -1,4 +1,4 @@
-import { Pin, Search, Settings, ShieldCheck } from 'lucide-react';
+import { Crown, Pin, Search, Settings, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AppMode, ConnectionStatus } from '../../../shared/types';
 
@@ -7,10 +7,13 @@ interface StatusBarProps {
   mode: AppMode;
   zenMode: boolean;
   wsConnected: boolean;
+  seasonalEffects?: boolean;
+  licenseTier?: 'free' | 'plus' | 'founder';
   onToggleMode: (mode: AppMode) => void;
   onToggleZen: () => void;
   onOpenSettings: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenPlus?: () => void;
 }
 
 function PrioEmblem() {
@@ -50,13 +53,42 @@ export function StatusBar({
   mode,
   zenMode,
   wsConnected,
+  seasonalEffects = true,
+  licenseTier = 'free',
   onToggleMode,
   onToggleZen,
   onOpenSettings,
   onOpenCommandPalette,
+  onOpenPlus,
 }: StatusBarProps) {
   const [pinned, setPinned] = useState(false);
+  const [nyClock, setNyClock] = useState<string | null>(null);
   const canPin = typeof window !== 'undefined' && Boolean(window.prioDesktop?.setMainPinned);
+
+  useEffect(() => {
+    if (!seasonalEffects) {
+      setNyClock(null);
+      return;
+    }
+    const updateClock = () => {
+      const now = new Date();
+      if (now.getMonth() === 11 && now.getDate() === 31) {
+        const nextYear = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+        const diffSec = Math.max(0, Math.floor((nextYear.getTime() - now.getTime()) / 1000));
+        const h = Math.floor(diffSec / 3600);
+        const m = Math.floor((diffSec % 3600) / 60);
+        const s = diffSec % 60;
+        setNyClock(
+          `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        );
+      } else {
+        setNyClock(null);
+      }
+    };
+    updateClock();
+    const id = setInterval(updateClock, 1000);
+    return () => clearInterval(id);
+  }, [seasonalEffects]);
 
   useEffect(() => {
     if (!canPin) return;
@@ -78,6 +110,14 @@ export function StatusBar({
             <span className="rounded-[2px] border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94ADC7] tabular-nums">
               Parche {connection.patchVersion}
             </span>
+            {nyClock && (
+              <span
+                className="hidden rounded-[2px] border border-[#E9B949]/50 bg-[#E9B949]/12 px-2 py-0.5 text-[11px] font-bold text-[#FDE68A] tabular-nums xl:inline-block"
+                title="Cuenta regresiva Año Nuevo"
+              >
+                {nyClock}
+              </span>
+            )}
           </div>
         </div>
 
@@ -203,6 +243,18 @@ export function StatusBar({
             >
               <Pin className="h-3.5 w-3.5" />
               Encima
+            </button>
+          )}
+
+          {onOpenPlus && (
+            <button
+              type="button"
+              onClick={onOpenPlus}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[3px] border border-[#E9B949]/60 bg-[#E9B949]/12 px-2.5 text-[12px] font-bold text-[#E9B949] transition hover:bg-[#E9B949]/22"
+              title="Prio+ y Temas Vivos"
+            >
+              <Crown className="h-3.5 w-3.5" />
+              {licenseTier === 'founder' ? 'Fundador' : licenseTier === 'plus' ? 'Prio+' : 'Prio+'}
             </button>
           )}
 

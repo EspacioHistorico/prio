@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { validateOverlayHotkey } from '../../shared/overlayPolicy.js';
 import type {
   ApiError,
+  AppThemeId,
   OverlayAnchor,
   PublicUserConfig,
   RiotRegion,
@@ -19,6 +20,7 @@ export const ALLOWED_ORIGINS = new Set<string>([
 
 const VALID_REGIONS = new Set<RiotRegion>(['LA1', 'LA2', 'BR1', 'NA1', 'EUW1', 'KR']);
 const VALID_ROLES = new Set<Role>(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
+const VALID_THEMES = new Set<AppThemeId>(['hextech', 'noxus', 'piltover', 'void', 'ionia']);
 const VALID_CLASSIC_SPELLS = new Set<number>([1, 3, 4, 6, 7, 11, 12, 14, 21]);
 const VALID_OVERLAY_ANCHORS = new Set<OverlayAnchor>([
   'left-center',
@@ -130,6 +132,15 @@ export function sanitizeConfigUpdate(body: unknown, current: UserConfig): UserCo
   }
   if (typeof input.zenMode === 'boolean') {
     next.zenMode = input.zenMode;
+  }
+  if (typeof input.theme === 'string' && VALID_THEMES.has(input.theme as AppThemeId)) {
+    next.theme = input.theme as AppThemeId;
+  }
+  if (typeof input.animatedBackground === 'boolean') {
+    next.animatedBackground = input.animatedBackground;
+  }
+  if (typeof input.seasonalEffects === 'boolean') {
+    next.seasonalEffects = input.seasonalEffects;
   }
   if (Array.isArray(input.championPool)) {
     next.championPool = Array.from(

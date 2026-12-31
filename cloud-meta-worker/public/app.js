@@ -199,8 +199,89 @@
     });
   }
 
+  function startAmbientCanvas() {
+    const canvas = document.getElementById('ambient-canvas');
+    if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let w = (canvas.width = window.innerWidth);
+    let h = (canvas.height = window.innerHeight);
+    window.addEventListener('resize', () => {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    });
+
+    const colors = ['#22d3ee', '#38bdf8', '#e9b949', '#fde68a'];
+    const embers = Array.from({ length: 48 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 0.7 + Math.random() * 1.9,
+      vx: (Math.random() - 0.5) * 0.24,
+      vy: -0.15 - Math.random() * 0.35,
+      a: 0.2 + Math.random() * 0.5,
+      c: colors[Math.floor(Math.random() * colors.length)],
+    }));
+
+    const sparks = [];
+    const nowDate = new Date();
+    const isNewYear = (nowDate.getMonth() === 11 && nowDate.getDate() >= 28) || (nowDate.getMonth() === 0 && nowDate.getDate() <= 3);
+    let nextBurst = performance.now() + 800;
+
+    function burst() {
+      const left = Math.random() > 0.5;
+      const cx = left ? w * (0.06 + Math.random() * 0.16) : w * (0.78 + Math.random() * 0.16);
+      const cy = h * (0.14 + Math.random() * 0.35);
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 18; i++) {
+        const ang = (Math.PI * 2 * i) / 18;
+        const spd = 0.7 + Math.random() * 1.5;
+        sparks.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0, max: 58, c });
+      }
+    }
+
+    function frame(now) {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of embers) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; }
+          ctx.globalAlpha = p.a;
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (isNewYear && now >= nextBurst && sparks.length < 80) {
+          burst();
+          nextBurst = now + 2400 + Math.random() * 2400;
+        }
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vy += 0.012;
+          s.vx *= 0.985;
+          s.life += 1;
+          if (s.life >= s.max) { sparks.splice(i, 1); continue; }
+          ctx.globalAlpha = (1 - s.life / s.max) * 0.55;
+          ctx.fillStyle = s.c;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
   async function init() {
     wireFilters();
+    startAmbientCanvas();
     const [cfgRes, newsRes, tierRes, proRes] = await Promise.allSettled([
       fetch('/api/site-config.json').then((r) => r.json()),
       fetch('/api/news.json').then((r) => r.json()),
@@ -218,6 +299,18 @@
       document.getElementById('hero-ticker-text').textContent =
         `Prio Cloud Activo · Parche ${activePatch} · ${cfg.totalProBuilds || 0} Builds Challenger Reales · 0% Ads`;
 
+      if (cfg.checkoutMonthlyUrl && cfg.checkoutMonthlyUrl.startsWith('http')) {
+        const b = document.getElementById('btn-checkout-monthly');
+        if (b) { b.href = cfg.checkoutMonthlyUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
+      }
+      if (cfg.checkoutAnnualUrl && cfg.checkoutAnnualUrl.startsWith('http')) {
+        const b = document.getElementById('btn-checkout-annual');
+        if (b) { b.href = cfg.checkoutAnnualUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
+      }
+      if (cfg.checkoutFounderUrl && cfg.checkoutFounderUrl.startsWith('http')) {
+        const b = document.getElementById('btn-checkout-founder');
+        if (b) { b.href = cfg.checkoutFounderUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
+      }
       if (cfg.downloadUrl && cfg.downloadUrl.startsWith('http')) {
         const dlBtn = document.getElementById('download-main-btn');
         const heroBtn = document.getElementById('hero-download-btn');

@@ -1,4 +1,4 @@
-import { Activity, Compass, FileSearch, Map, Swords, Trophy, User } from 'lucide-react';
+import { Activity, Compass, Crown, FileSearch, Map, Swords, Trophy, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Role, RunePagePayload, TimelineAutopsy } from '../../shared/types';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
@@ -7,6 +7,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { DraftView } from './components/DraftView';
 import { GameplanView } from './components/GameplanView';
 import { LiveCoachView } from './components/LiveCoachView';
+import { PrioPlusView } from './components/PrioPlusView';
 import { ProfileView } from './components/ProfileView';
 import { SettingsModal } from './components/SettingsModal';
 import { SoloQView } from './components/SoloQView';
@@ -15,7 +16,7 @@ import { TierListView } from './components/TierListView';
 import { useMatches } from './hooks/useMatches';
 import { usePrio } from './hooks/usePrio';
 
-type Tab = 'profile' | 'soloq' | 'draft' | 'tierlist' | 'plan' | 'live' | 'autopsy';
+type Tab = 'profile' | 'soloq' | 'draft' | 'tierlist' | 'plan' | 'live' | 'autopsy' | 'plus';
 
 const TABS: { id: Tab; label: string; icon: typeof User }[] = [
   { id: 'profile', label: 'Perfil', icon: User },
@@ -25,6 +26,7 @@ const TABS: { id: Tab; label: string; icon: typeof User }[] = [
   { id: 'plan', label: 'Plan', icon: Map },
   { id: 'live', label: 'En Vivo', icon: Activity },
   { id: 'autopsy', label: 'Autopsia', icon: FileSearch },
+  { id: 'plus', label: 'Prio+', icon: Crown },
 ];
 
 export default function App() {
@@ -204,17 +206,28 @@ export default function App() {
 
   return (
     <div className="hex-canvas relative min-h-screen bg-[#04070E] text-[#F0F6FC]">
-      <AmbientBackdrop championKey={ambientChampKey} role={ambientRole} activeTab={activeTab} />
+      <AmbientBackdrop
+        championKey={ambientChampKey}
+        role={ambientRole}
+        activeTab={activeTab}
+        theme={snapshot.config.theme ?? 'hextech'}
+        animated={snapshot.config.animatedBackground ?? true}
+        seasonal={snapshot.config.seasonalEffects ?? true}
+        inMatch={snapshot.phase === 'InProgress' || snapshot.connection.liveClientConnected}
+      />
 
       <StatusBar
         connection={snapshot.connection}
         mode={snapshot.mode}
         zenMode={snapshot.config.zenMode}
         wsConnected={wsConnected}
+        seasonalEffects={snapshot.config.seasonalEffects ?? true}
+        licenseTier={snapshot.config.license?.tier ?? 'free'}
         onToggleMode={(m) => void setMode(m)}
         onToggleZen={() => void updateConfig({ zenMode: !snapshot.config.zenMode })}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenCommandPalette={() => setCmdOpen(true)}
+        onOpenPlus={() => setActiveTab('plus')}
       />
 
       {/* Navegación principal */}
@@ -448,6 +461,15 @@ export default function App() {
               selectedGameId ? () => void openMatchAutopsy(selectedGameId) : undefined
             }
             onOpenSettings={() => setSettingsOpen(true)}
+          />
+        )}
+        {activeTab === 'plus' && (
+          <PrioPlusView
+            theme={snapshot.config.theme ?? 'hextech'}
+            animatedBackground={snapshot.config.animatedBackground ?? true}
+            seasonalEffects={snapshot.config.seasonalEffects ?? true}
+            license={snapshot.config.license}
+            onUpdateConfig={updateConfig}
           />
         )}
       </main>
