@@ -17,6 +17,7 @@ import {
   getChampionSplashUrl,
   getItemById,
   getItemIconUrl,
+  getPatchVersion,
 } from '../ddragon.js';
 import {
   getChampionsForRole,
@@ -24,6 +25,8 @@ import {
   selectChampionVariant,
   type ChampionMeta,
 } from './championMeta.js';
+import { sanitizeMetaForActivePatch } from './metaValidator.js';
+import { getCachedLcuRecommendedRunes } from '../services/liveRuneSyncService.js';
 import {
   getBestCountersForEnemy,
   getMatchupCounterInfo,
@@ -332,8 +335,9 @@ export function analyzeDraft(
     meta: ChampionMeta,
     extraCounterIds: number[]
   ): DraftBuildPreview => {
+    const starterId = meta.archetype === 'tank' ? 1054 : meta.damageType === 'AP' ? 1056 : 1055;
     const starters: DraftBuildPreviewItem[] = [
-      toPreviewItem(meta.damageType === 'AP' ? 1056 : 1055),
+      toPreviewItem(starterId),
       toPreviewItem(2003),
     ];
     const core = meta.coreItems.slice(0, 4).map(toPreviewItem);
@@ -351,6 +355,7 @@ export function analyzeDraft(
       core,
       boots,
       situational: sitIds.slice(0, 4).map(toPreviewItem),
+      metaPatch: getPatchVersion(),
     };
   };
 
@@ -426,11 +431,13 @@ export function analyzeDraft(
     const personal = getPersonalStat(rawMeta.key);
     const personalBonus = computePersonalBonus(personal);
 
-    const { meta, variantId } = selectChampionVariant(rawMeta, playerRole, {
+    const selected = selectChampionVariant(rawMeta, playerRole, {
       manualVariantId: manualVariants?.[rawMeta.key],
       gamesInRole: roleStat?.games,
       magicShare: roleStat?.magicShare,
     });
+    const meta = sanitizeMetaForActivePatch(selected.meta).meta;
+    const variantId = selected.variantId;
 
     const scored = scoreCandidate(
       meta,
@@ -465,17 +472,46 @@ export function analyzeDraft(
       }
     }
 
-    const variants = (rawMeta.variants || []).map((v) => ({
+    const variants: DraftRecommendation['variants'] = (rawMeta.variants || []).map((v) => ({
       id: v.id,
       label: v.label,
+      playstyle: v.playstyle,
+      bootsItem: v.bootsItem ? toPreviewItem(v.bootsItem) : null,
+      corePreview: v.coreItems.slice(0, 3).map(toPreviewItem),
       runePage: {
         ...v.runes,
         name: `Prio - ${rawMeta.name} (${v.label})`,
       },
     }));
-    const activeVariant = variantId ? variants.find((v) => v.id === variantId) : undefined;
+
+    const livePatch = getPatchVersion();
+    const riotLivePages = rawMeta.key > 0 ? getCachedLcuRecommendedRunes(rawMeta.key, playerRole, livePatch) : [];
+    const liveRiotPage = riotLivePages.find(
+      (p) => p.selectedPerkIds[0] !== meta.defaultRunes.selectedPerkIds[0]
+    );
+    let effectiveVariantId = variantId;
+    if (liveRiotPage) {
+      variants.push({
+        id: 'riot_live',
+        label: `Riot En Vivo (${livePatch})`,
+        playstyle: 'Recomendación oficial del cliente',
+        bootsItem: meta.bootsItem ? toPreviewItem(meta.bootsItem) : null,
+        corePreview: meta.coreItems.slice(0, 3).map(toPreviewItem),
+        isLiveRiot: true,
+        runePage: liveRiotPage,
+      });
+    }
+    const manualChosen = manualVariants?.[rawMeta.key];
+    if (manualChosen === 'riot_live' && liveRiotPage) {
+      effectiveVariantId = 'riot_live';
+    }
+    const activeVariant = effectiveVariantId ? variants.find((v) => v.id === effectiveVariantId) : undefined;
+    const isManualNonDefault = Boolean(manualChosen && effectiveVariantId);
     const rawRunePage = activeVariant
-      ? activeVariant.runePage
+      ? {
+          ...activeVariant.runePage,
+          name: isManualNonDefault ? activeVariant.runePage.name : `Prio - ${rawMeta.name}`,
+        }
       : {
           ...meta.defaultRunes,
           name: `Prio - ${rawMeta.name}`,
@@ -525,7 +561,7 @@ export function analyzeDraft(
       iconUrl: getChampionIconUrl(rawMeta.id),
       personal,
       personalBonus,
-      variantId,
+      variantId: effectiveVariantId,
       variants,
       damageType: meta.damageType,
       tags: [...meta.tags],

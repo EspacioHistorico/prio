@@ -9,12 +9,14 @@ import type {
   UserConfig,
 } from '../../../shared/types.js';
 import { fetchGameflowMapId, importRunePageToLcu } from '../connectors/lcu.js';
-import { getItemById, getItemIconUrl } from '../ddragon.js';
+import { getItemById, getItemIconUrl, getPatchVersion } from '../ddragon.js';
 import {
   resolveChampion,
   selectChampionVariant,
   type ChampionMeta,
 } from '../engines/championMeta.js';
+import { sanitizeMetaForActivePatch } from '../engines/metaValidator.js';
+import { getCachedLcuRecommendedRunes } from './liveRuneSyncService.js';
 import {
   buildPrioItemSet,
   itemSetContentHash,
@@ -205,14 +207,23 @@ export function buildLoadoutPreview(params: {
   const resolved = resolveActivePlayerMeta(champSelect, role, manualVariants, personalStats);
   if (!resolved) return null;
 
-  const { meta, variantLabel } = resolved;
+  const { meta: rawValidatedMeta, variantLabel } = resolved;
+  const meta = sanitizeMetaForActivePatch(rawValidatedMeta).meta;
   const enemyInfo = detectEnemyLanerMeta(champSelect, role, params.manualEnemyChampionId);
   const enemyMeta = enemyInfo.meta;
 
-  const baseRunePage = {
-    ...meta.defaultRunes,
-    name: variantLabel ? `Prio - ${meta.name} (${variantLabel})` : `Prio - ${meta.name}`,
-  };
+  const manualVariantId = manualVariants[meta.key];
+  const riotLivePage =
+    manualVariantId === 'riot_live'
+      ? getCachedLcuRecommendedRunes(meta.key, role, getPatchVersion())[0]
+      : undefined;
+
+  const baseRunePage = riotLivePage
+    ? { ...riotLivePage, name: `Prio - ${meta.name} (Riot En Vivo)` }
+    : {
+        ...meta.defaultRunes,
+        name: variantLabel ? `Prio - ${meta.name} (${variantLabel})` : `Prio - ${meta.name}`,
+      };
   const runePage = adaptRunePageForMatchup(baseRunePage, meta.name, enemyMeta);
 
   const spellChoice = chooseMatchupSpellPair({

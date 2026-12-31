@@ -599,6 +599,7 @@ export interface DraftBuildPreview {
   core: DraftBuildPreviewItem[];
   boots: DraftBuildPreviewItem | null;
   situational: DraftBuildPreviewItem[];
+  metaPatch?: string;
 }
 
 export interface DraftRecommendation {
@@ -618,7 +619,15 @@ export interface DraftRecommendation {
   personal: ChampionPersonalStats | null;
   personalBonus: number;
   variantId?: string;
-  variants: { id: string; label: string; runePage: RunePagePayload }[];
+  variants: {
+    id: string;
+    label: string;
+    playstyle?: string;
+    bootsItem?: DraftBuildPreviewItem | null;
+    corePreview?: DraftBuildPreviewItem[];
+    isLiveRiot?: boolean;
+    runePage: RunePagePayload;
+  }[];
   damageType?: 'AD' | 'AP' | 'MIXED';
   tags?: string[];
   counterVs?: MatchupCounterSummary;

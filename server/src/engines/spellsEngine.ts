@@ -108,6 +108,25 @@ const CLEANSE_MATCHUPS = new Set([
   'lux', 'morgana', 'lissandra', 'twistedfate', 'ahri', 'syndra', 'veigar', 'ashe', 'vex', 'annie',
 ]);
 
+export const CHAMPION_DEFAULT_SPELLS: Record<
+  number,
+  Partial<Record<Role, { pair: [number, number]; reason: string }>>
+> = {
+  17: { TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu presión y kills en Top (meta 26.24).' } },
+  86: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura la ejecución con Q + E + R.' } },
+  240: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu all-in temprano al nivel 3.' } },
+  875: { TOP: { pair: [4, 14], reason: 'Ignición + Destello aumenta tu letalidad en peleas cuerpo a cuerpo.' } },
+  58: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura presión de asesinato desde nivel 3.' } },
+  92: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu combo todo-adentro al nivel 6.' } },
+  80: { TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu ventaja en early game.' } },
+  133: { TOP: { pair: [4, 14], reason: 'Ignición + Destello castiga líneas rivales y asegura kills.' } },
+  122: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello es el estándar de Darius para alcanzar objetivos en peleas.' } },
+  23: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello te permite perseguir durante toda tu definitiva.' } },
+  27: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello potencia tu velocidad de flanqueo y proxy.' } },
+  2: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello hace imparable tu persecución con R.' } },
+  120: { JUNGLE: { pair: [6, 11], reason: 'Fantasma + Castigo escala el daño y velocidad de Hecarim.' } },
+};
+
 export function chooseMatchupSpellPair(params: {
   championId: number;
   role: Role;
@@ -115,12 +134,39 @@ export function chooseMatchupSpellPair(params: {
   enemyMeta?: { name: string; id?: string; archetype?: string; tags?: string[] } | null;
 }): { pair: [number, number]; reason: string } {
   const { championId, role, config, enemyMeta } = params;
+  const userOverride = config.spellsByChampion?.[`${championId}:${role}`];
+  const hasExplicitUserOverride =
+    Array.isArray(userOverride) &&
+    userOverride.length === 2 &&
+    userOverride[0] !== userOverride[1] &&
+    isClassicSpellId(userOverride[0]) &&
+    isClassicSpellId(userOverride[1]);
   const basePair = chooseSpellPair(championId, role, config);
+  const champDefault = CHAMPION_DEFAULT_SPELLS[championId]?.[role];
 
   if (role === 'JUNGLE') {
+    if (hasExplicitUserOverride) {
+      return {
+        pair: sanitizeRoleSpellPair([userOverride[0], userOverride[1]], 'JUNGLE'),
+        reason: 'Preferencia guardada de Jungla con Castigo obligatorio.',
+      };
+    }
+    if (champDefault) {
+      return {
+        pair: sanitizeRoleSpellPair(champDefault.pair, 'JUNGLE'),
+        reason: champDefault.reason,
+      };
+    }
     return {
       pair: sanitizeRoleSpellPair([4, 11], 'JUNGLE'),
       reason: 'Castigo obligatorio en Jungla (respetando tu tecla de Destello).',
+    };
+  }
+
+  if (hasExplicitUserOverride) {
+    return {
+      pair: basePair,
+      reason: 'Tu preferencia guardada para este campeón.',
     };
   }
 
@@ -171,6 +217,13 @@ export function chooseMatchupSpellPair(params: {
         reason: `Barrera mejora tu supervivencia contra ${enemyMeta.name}.`,
       };
     }
+  }
+
+  if (champDefault) {
+    return {
+      pair: sanitizeRoleSpellPair(champDefault.pair, role),
+      reason: champDefault.reason,
+    };
   }
 
   return {

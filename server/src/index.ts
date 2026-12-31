@@ -54,6 +54,7 @@ import {
 } from './security.js';
 import { HistoryService, ServiceError } from './services/historyService.js';
 import { ItemSetService } from './services/itemSetService.js';
+import { fetchLcuRecommendedRunes } from './services/liveRuneSyncService.js';
 import {
   buildLoadoutPreview,
   executeLoadoutImport,
@@ -532,7 +533,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     res.json(getChampionCatalog());
   });
 
-  app.post('/api/draft/variant', (req, res) => {
+  app.post('/api/draft/variant', async (req, res) => {
     const body = req.body as { championId?: number; variantId?: string };
     if (
       typeof body.championId !== 'number' ||
@@ -546,13 +547,47 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       });
       return;
     }
+    const nextVariants = {
+      ...liveSession.manualDraftVariants,
+      [body.championId]: body.variantId.trim(),
+    };
     liveSession = {
       ...liveSession,
-      manualDraftVariants: {
-        ...liveSession.manualDraftVariants,
-        [body.championId]: body.variantId.trim(),
-      },
+      manualDraftVariants: nextVariants,
     };
+
+    if (
+      mode === 'live' &&
+      liveSession.champSelect?.playerLock?.locked &&
+      config.autoImportOnLock
+    ) {
+      const effectiveRole = liveSession.manualDraftRole ?? liveSession.champSelect.playerRole;
+      const stats = historyService.getDraftPersonalStats('live', config, effectiveRole);
+      const prioUid = historyService.getOrCreatePrioItemSetUid();
+      const execRes = await executeLoadoutImport({
+        mode: 'live',
+        lcuConnected,
+        champSelect: liveSession.champSelect,
+        config,
+        auto: false,
+        summonerId,
+        summonerLevel,
+        prioUid,
+        manualVariants: nextVariants,
+        personalStats: stats,
+        manualRole: liveSession.manualDraftRole,
+        manualEnemyChampionId: liveSession.manualEnemyChampionId,
+        itemSetService,
+        tracker: loadoutTracker,
+      });
+      lastLoadoutState = {
+        sessionKey: execRes.sessionKey,
+        championId: execRes.championId,
+        results: execRes.results,
+        auto: false,
+      };
+    }
+
     broadcast();
     res.json(buildSnapshot());
   });
@@ -1157,8 +1192,27 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   function processChampSelectLoadout(normalized: NonNullable<typeof liveSession.champSelect>): void {
     if (mode !== 'live') return;
-    const decision = loadoutTracker.onChampSelectUpdate(normalized, config);
     const effectiveRole = liveSession.manualDraftRole ?? normalized.playerRole;
+    const syncChampId =
+      (normalized.playerLock?.championId && normalized.playerLock.championId > 0
+        ? normalized.playerLock.championId
+        : null) ||
+      (normalized.hoveredChampionId && normalized.hoveredChampionId > 0
+        ? normalized.hoveredChampionId
+        : null);
+    if (syncChampId) {
+      void fetchLcuRecommendedRunes(
+        config.lolInstallPath,
+        syncChampId,
+        effectiveRole,
+        getPatchVersion()
+      ).then((pages) => {
+        if (!isStopping && pages.length > 0) {
+          broadcastCoalescer.schedule();
+        }
+      });
+    }
+    const decision = loadoutTracker.onChampSelectUpdate(normalized, config);
     if (decision.shouldAutoImport) {
       const stats = historyService.getDraftPersonalStats('live', config, effectiveRole);
       const prioUid = historyService.getOrCreatePrioItemSetUid();

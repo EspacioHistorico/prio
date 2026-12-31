@@ -14,6 +14,17 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Sprint 6 — **COMPLETO** (Meta Builds Temporada 2026 Parche 16.24 / 26.24 + Multi-Variantes Estilo Blitz + Hechizos por Campeón + Sincronización Viva LCU)
+- **Teemo y 35+ campeones actualizados al meta real de Parche `16.24.1` (`26.24`):**
+  - **Teemo Top:** `Ataque Intensificado` (`8005`) + `Navaja de Statikk (3087)` → `El Tormento de Liandry (6653)` → `Maldad (3118)` → `Lumbría (4645)` + `Botas de Rapidez (3009)` + **`Ignición + Destello`** (respetando `Flash` en `F`). Incluye **3 variantes seleccionables estilo Blitz**: `AP / Empuje (Meta)`, `Setas / Cosecha` (`Cosecha Oscura` `8128` + `8140` + `8106`) y `On-Hit / Híbrido` (`Statikk` + `Nashor` + `Ocaso y Alba` `2510`).
+  - **Ítems nuevos de Temporada 2026 (`ddragon.ts`, `championBase.ts`, `championMeta.ts`):** `2501` Cota Sangrienta del Soberano, `2510` Ocaso y Alba, `2512` Proyectiles Cazademonios, `2522` Actualizador, `2524` Flautas de Bandle y `3146` Sablepistola Hextech (Akali, Katarina, Ekko), además de 6 nuevos presets de runas (`PTA`, `DARK_HARVEST`, `FLEET`, `PHASE_RUSH`, `HAIL_OF_BLADES`, `GUARDIAN`).
+  - **Hechizos predeterminados por campeón (`spellsEngine.ts`):** `CHAMPION_DEFAULT_SPELLS` (`Teemo/Garen/Kled/Sett/Renekton/Riven/Pantheon/Quinn` Top → Ignición; `Darius/Tryndamere/Singed/Olaf` Top → Fantasma; `Hecarim` Jungla → Fantasma + Castigo).
+- **Capa Autónoma Anti-Obsolescencia (100% gratuita, 0 API keys):**
+  - **`server/src/engines/metaValidator.ts`:** valida cada ítem contra el `DDragonCache` del parche activo y sustituye automáticamente ítems eliminados por Riot en parches futuros.
+  - **`server/src/services/liveRuneSyncService.ts`:** consulta en segundo plano `GET /lol-perks/v1/recommended-pages/champion/{id}/position/{pos}/map/11` del cliente de LoL abierto (cacheado en `data/lcu-runes-cache.json`) y ofrece la página oficial del parche como variante `RIOT LIVE`.
+- **UI Estilo Blitz (`DraftView.tsx`, `draftEngine.ts`, `index.ts`):** barra selectora de variantes encima del workbench con piedra angular + primeros 2 ítems core, insignia `META PARCHE 16.24.1` y re-importación automática de runas/tienda al cambiar variante en Champ Select (`POST /api/draft/variant`).
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`197/197` tests pasando** (22 archivos, incluido `meta-builds-2026.test.ts` — 100% ítems y runas válidos en los 173 campeones) · QA visual en navegador (`PORT=4749`, 0 errores de consola) · instalador **`Prio Setup 0.1.0.exe`**.
+
 ## Sprint 5 — **COMPLETO** (Draft Pro Ranked: Mejores Baneos + Detección Rival Real + Runas y Hechizos contra-matchup)
 - **Sub-fases reales de Ranked (`shared/types.ts`, `lcu.ts`):** `subPhase` (`PLANNING` / `BAN` / `PICK` / `FINALIZATION`), `isMyTurn`, `myTurnType` y `hoveredChampionId`.
 - **70+ Counters curados + Respaldo 173 campeones + Mejores Baneos (`matchupCounters.ts`):** `getBestCountersForEnemy` con fallback inteligente por tags y `getRecommendedBans` (5 baneos: counters directos contra tu preselección/mains + amenazas meta del rol, excluyendo baneados y picks de aliados).

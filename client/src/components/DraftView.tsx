@@ -414,24 +414,6 @@ export function DraftView({
                 </span>
                 {renderPersonal(topPick, true)}
               </div>
-              {topPick.variants.length > 1 && onSelectVariant && (
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {topPick.variants.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => onSelectVariant(topPick.champId, v.id)}
-                      className={`min-h-[32px] rounded-[2px] border px-3 text-[12px] font-bold uppercase tracking-[0.04em] transition ${
-                        topPick.variantId === v.id
-                          ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
-                          : 'border-[#1E3048] bg-[#0B121E] text-[#94ADC7] hover:border-[#22D3EE]/50 hover:text-[#F0F6FC]'
-                      }`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -465,6 +447,78 @@ export function DraftView({
             </button>
           )}
         </div>
+
+        {/* === SELECTOR DE VARIANTES ESTILO BLITZ (AP / Setas / On-Hit / Riot En Vivo) === */}
+        {topPick.variants.length > 1 && onSelectVariant && (
+          <div
+            className="mt-4 border-t border-[#1B2A3E] pt-3.5"
+            role="group"
+            aria-label="Variantes de build y runas"
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22D3EE]">
+                Builds disponibles · Elige tu estilo
+              </span>
+              <span className="rounded-[2px] border border-[#34D399]/50 bg-[#34D399]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#34D399]">
+                Meta Parche {topPick.buildPreview?.metaPatch || patchVersion}
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {topPick.variants.map((v) => {
+                const active = topPick.variantId === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectVariant(topPick.champId, v.id)}
+                    className={`flex items-center justify-between gap-2.5 rounded-[2px] border px-3 py-2 text-left transition ${
+                      active
+                        ? 'border-[#22D3EE] bg-[#0B2234] shadow-[0_0_14px_-4px_rgba(34,211,238,0.45)]'
+                        : 'border-[#1B2A3E] bg-[#070E18]/90 hover:border-[#22D3EE]/50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`truncate text-[12.5px] font-bold ${
+                            active ? 'text-[#22D3EE]' : 'text-[#F0F6FC]'
+                          }`}
+                        >
+                          {v.label}
+                        </span>
+                        {v.isLiveRiot && (
+                          <span className="rounded-[2px] bg-[#E9B949]/20 px-1 py-0 text-[9px] font-bold uppercase text-[#E9B949]">
+                            RIOT LIVE
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-[#94ADC7]">
+                        {v.runePage.keystoneName}
+                        {v.playstyle ? ` · ${v.playstyle}` : ''}
+                      </p>
+                    </div>
+                    {v.corePreview && v.corePreview.length > 0 && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {v.corePreview.slice(0, 2).map((it, idx) => (
+                          <div key={`${v.id}-${it.itemId}`} className="flex items-center gap-0.5">
+                            {idx > 0 && <span className="text-[9px] text-[#8BA0B8]">›</span>}
+                            <img
+                              src={it.iconUrl}
+                              alt={it.name}
+                              title={it.name}
+                              className="h-6 w-6 rounded-[2px] border border-[#1B2A3E] bg-[#06090F] object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* === PRO MATCHUP WORKBENCH (Runas Visuales | Build + Skill Order 1–18) === */}
         <div className="mt-4 grid gap-4 border-t border-[#1B2A3E] pt-4 lg:grid-cols-12">
@@ -520,9 +574,14 @@ export function DraftView({
           <div className="space-y-3 lg:col-span-6">
             {topPick.buildPreview && (
               <div className="rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 p-3.5">
-                <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E9B949]">
-                  Build recomendada{topPick.counterVs ? ` · Anti-${topPick.counterVs.enemyName}` : ''}
-                </p>
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E9B949]">
+                    Build recomendada{topPick.counterVs ? ` · Anti-${topPick.counterVs.enemyName}` : ''}
+                  </p>
+                  <span className="rounded-[2px] border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#22D3EE] tabular-nums">
+                    Meta Parche {topPick.buildPreview.metaPatch || patchVersion}
+                  </span>
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div>
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#8BA0B8]">
