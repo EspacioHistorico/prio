@@ -94,6 +94,47 @@ export function LiveCoachView({
     <div className="space-y-5">
       {/* === POR ENCIMA DEL PLIEGUE (SIN splash para escaneo instantáneo) === */}
 
+      {/* Benchmarks en vivo (estilo Blitz + Porofessor) */}
+      {adaptiveBuild.liveBenchmarks && (() => {
+        const bm = adaptiveBuild.liveBenchmarks!;
+        return (
+          <div className="grid gap-2 sm:grid-cols-3" aria-label="Benchmarks en vivo">
+            <div className="hex-panel flex items-center justify-between rounded-[2px] px-3 py-2 text-[12px]">
+              <span className="font-bold uppercase tracking-[0.06em] text-[#94ADC7]">CS / min</span>
+              <span
+                className={`font-bold tabular-nums ${
+                  bm.csStatus === 'ahead'
+                    ? 'text-[#34D399]'
+                    : bm.csStatus === 'on_track'
+                      ? 'text-[#E9B949]'
+                      : 'text-[#FB7185]'
+                }`}
+              >
+                {bm.csPerMin.toFixed(1)} / {bm.targetCsPerMin.toFixed(1)}
+              </span>
+            </div>
+            <div className="hex-panel flex items-center justify-between rounded-[2px] px-3 py-2 text-[12px]">
+              <span className="truncate font-bold uppercase tracking-[0.06em] text-[#94ADC7]">
+                Ítems vs {bm.enemyLanerName || 'rival'}
+              </span>
+              <span
+                className={`font-bold tabular-nums ${
+                  (bm.itemGoldDiff ?? 0) >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
+                }`}
+              >
+                {bm.itemGoldDiff !== null
+                  ? `${bm.itemGoldDiff >= 0 ? '+' : ''}${bm.itemGoldDiff}g`
+                  : `${bm.playerItemsGold}g`}
+              </span>
+            </div>
+            <div className="hex-panel flex items-center justify-between rounded-[2px] px-3 py-2 text-[12px]">
+              <span className="font-bold uppercase tracking-[0.06em] text-[#94ADC7]">Visión</span>
+              <span className="truncate font-semibold text-[#22D3EE]">{bm.wardReminder}</span>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* La Losa (única): Opciones para tu próximo back */}
       <PrioritySlab
         label={

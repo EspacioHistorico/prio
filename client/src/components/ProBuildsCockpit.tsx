@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getChampionComboGuide } from '../../../shared/championCoaching';
 import type {
   BuildOptionCategory,
   DraftBuildOption,
   DraftRecommendation,
+  ProSyncStatus,
   RunePagePayload,
 } from '../../../shared/types';
 import { RuneVisualPanel } from './RuneVisualPanel';
@@ -40,6 +41,30 @@ export function ProBuildsCockpit({
   onImportSpells,
 }: ProBuildsCockpitProps) {
   const [filter, setFilter] = useState<BuildFilter>('all');
+  const [proStatus, setProStatus] = useState<ProSyncStatus | null>(null);
+  const [syncingPros, setSyncingPros] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/pro-builds/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { status?: ProSyncStatus } | null) => {
+        if (d?.status) setProStatus(d.status);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSyncPros = async () => {
+    setSyncingPros(true);
+    try {
+      const res = await fetch('/api/pro-builds/sync', { method: 'POST' });
+      if (res.ok) {
+        const d = (await res.json()) as { status?: ProSyncStatus };
+        if (d.status) setProStatus(d.status);
+      }
+    } finally {
+      setSyncingPros(false);
+    }
+  };
   const catalog: DraftBuildOption[] = recommendation.buildCatalog || [];
   const activeId = recommendation.activeBuildId || catalog[0]?.id;
 
@@ -183,6 +208,40 @@ export function ProBuildsCockpit({
               Sin builds en este filtro.
             </p>
           )}
+        </div>
+
+        {/* Rastreo Pro en Tiempo Real + Enlaces directos a trackers globales */}
+        <div className="mt-2.5 space-y-2 border-t border-[#1B2A3E] pt-2">
+          <button
+            type="button"
+            onClick={() => void handleSyncPros()}
+            disabled={syncingPros}
+            className="hex-btn-ghost w-full rounded-[2px] py-1 text-[10.5px] font-bold uppercase tracking-[0.04em] disabled:opacity-50"
+          >
+            {syncingPros ? 'Sincronizando Match-V5...' : '↻ Sincronizar Pros (Riot API)'}
+          </button>
+          {proStatus && proStatus.lastMessage && (
+            <p className="text-[9.5px] leading-snug text-[#94ADC7]">{proStatus.lastMessage}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 text-[9.5px]">
+            <span className="text-[#8BA0B8]">Ver en vivo:</span>
+            {[
+              ['DPM', `https://dpm.lol/es/champions/${recommendation.championKey}/build`],
+              ['Onetricks', `https://www.onetricks.gg/champions/builds/${recommendation.championKey}`],
+              ['DeepLOL', `https://www.deeplol.gg/champions/${recommendation.championKey}/build`],
+              ['LoLalytics', `https://lolalytics.com/lol/${recommendation.championKey.toLowerCase()}/build/`],
+            ].map(([name, url]) => (
+              <a
+                key={name}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-[2px] border border-[#1E3048] px-1.5 py-0.5 font-semibold text-[#22D3EE] hover:border-[#22D3EE]"
+              >
+                {name}
+              </a>
+            ))}
+          </div>
         </div>
       </aside>
 

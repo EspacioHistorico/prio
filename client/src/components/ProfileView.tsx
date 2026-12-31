@@ -21,7 +21,53 @@ import type {
   Role,
 } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
+import { GpiHexagonCard } from './GpiHexagonCard';
 import { PrioritySlab } from './PrioritySlab';
+import type { GpiProfile } from '../../../shared/types';
+
+function computeClientGpi(matches: MatchSummary[], primaryRole: Role): GpiProfile {
+  const valid = matches.filter((m) => m.result !== 'REMAKE');
+  const clamp = (v: number) => Math.max(10, Math.min(100, Math.round(v)));
+  const tierFor = (s: number) =>
+    s >= 88 ? 'Retador' : s >= 80 ? 'Maestro' : s >= 72 ? 'Diamante' : s >= 64 ? 'Esmeralda' : s >= 56 ? 'Platino' : s >= 48 ? 'Oro' : s >= 38 ? 'Plata' : 'Bronce';
+  if (valid.length === 0) {
+    return {
+      overall: 50,
+      tierLabel: 'Sin datos',
+      axes: [
+        { id: 'farming', label: 'Farmeo', score: 50, detail: 'Sin datos' },
+        { id: 'vision', label: 'Visión', score: 50, detail: 'Sin datos' },
+        { id: 'fighting', label: 'Peleas', score: 50, detail: 'Sin datos' },
+        { id: 'objectives', label: 'Objetivos', score: 50, detail: 'Sin datos' },
+        { id: 'survivability', label: 'Supervivencia', score: 50, detail: 'Sin datos' },
+        { id: 'consistency', label: 'Consistencia', score: 50, detail: 'Sin datos' },
+      ],
+      strongest: '—',
+      weakest: '—',
+      sampleSize: 0,
+    };
+  }
+  const n = valid.length;
+  const avgCs = valid.reduce((s, m) => s + m.csPerMin, 0) / n;
+  const avgVis = valid.reduce((s, m) => s + m.visionScore / Math.max(1, m.durationSec / 60), 0) / n;
+  const avgKda = valid.reduce((s, m) => s + (m.kills + m.assists) / Math.max(1, m.deaths), 0) / n;
+  const avgDeaths = valid.reduce((s, m) => s + m.deaths, 0) / n;
+  const wr = valid.filter((m) => m.result === 'WIN').length / n;
+  const isSupp = primaryRole === 'UTILITY';
+  const kdaList = valid.map((m) => (m.kills + m.assists) / Math.max(1, m.deaths));
+  const stdDev = Math.sqrt(kdaList.reduce((s, x) => s + (x - avgKda) ** 2, 0) / n);
+  const axes: GpiProfile['axes'] = [
+    { id: 'farming', label: 'Farmeo', score: isSupp ? clamp(45 + avgCs * 16) : clamp((avgCs / 8) * 100), detail: `${avgCs.toFixed(1)} CS/min` },
+    { id: 'vision', label: 'Visión', score: clamp(isSupp ? (avgVis / 2) * 100 : (avgVis / 1.1) * 100), detail: `${avgVis.toFixed(2)} vis/min` },
+    { id: 'fighting', label: 'Peleas', score: clamp(30 + avgKda * 16), detail: `${avgKda.toFixed(2)} KDA` },
+    { id: 'objectives', label: 'Objetivos', score: clamp(30 + wr * 62), detail: `${Math.round(wr * 100)}% WR` },
+    { id: 'survivability', label: 'Supervivencia', score: clamp(100 - avgDeaths * 9.5), detail: `${avgDeaths.toFixed(1)} muertes` },
+    { id: 'consistency', label: 'Consistencia', score: clamp(92 - stdDev * 16), detail: `±${stdDev.toFixed(1)} KDA` },
+  ];
+  const sorted = [...axes].sort((a, b) => b.score - a.score);
+  const overall = Math.round(axes.reduce((s, a) => s + a.score, 0) / axes.length);
+  return { overall, tierLabel: tierFor(overall), axes, strongest: sorted[0].label, weakest: sorted[sorted.length - 1].label, sampleSize: n };
+}
 
 interface ProfileViewProps {
   mode: AppMode;
@@ -741,6 +787,9 @@ export function ProfileView({
       {/* === SUB-TAB 1: RESUMEN === */}
       {subTab === 'overview' && (
         <div className="space-y-5">
+          {/* Hexágono GPI 6 ejes (estilo Porofessor / Mobalytics) */}
+          <GpiHexagonCard profile={computeClientGpi(matches, primaryRole)} />
+
           {/* La Losa (única) */}
           <PrioritySlab label="Tu misión activa">
             <div className="flex flex-wrap items-center justify-between gap-4">

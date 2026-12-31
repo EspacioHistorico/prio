@@ -4,6 +4,7 @@ import type {
   ClientPhase,
   FlashKey,
   ImportPartsConfig,
+  MobileCompanionStatus,
   OverlayAnchor,
   OverlayConfig,
   OverlayHint,
@@ -124,6 +125,31 @@ export function SettingsModal({
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [newChamp, setNewChamp] = useState('');
   const [saving, setSaving] = useState(false);
+  const [mobileStatus, setMobileStatus] = useState<MobileCompanionStatus | null>(null);
+  const [mobileBusy, setMobileBusy] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/mobile/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { status?: MobileCompanionStatus } | null) => {
+        if (d?.status) setMobileStatus(d.status);
+      })
+      .catch(() => {});
+  }, []);
+
+  const toggleMobileBridge = async () => {
+    setMobileBusy(true);
+    try {
+      const endpoint = mobileStatus?.enabled ? '/api/mobile/disable' : '/api/mobile/enable';
+      const res = await fetch(endpoint, { method: 'POST' });
+      if (res.ok) {
+        const d = (await res.json()) as { status?: MobileCompanionStatus };
+        if (d.status) setMobileStatus(d.status);
+      }
+    } finally {
+      setMobileBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!window.prioDesktop) return;
@@ -769,7 +795,8 @@ export function SettingsModal({
                 </span>
               </span>
             </label>
-            {typeof window !== 'undefined' && window.prioDesktop && (
+
+          {typeof window !== 'undefined' && window.prioDesktop && (
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -785,6 +812,57 @@ export function SettingsModal({
                 <span className="text-[12px] text-[#8BA0B8]">
                   Arrastra el panel donde te quede más cómodo (incluso en partida) y pulsa Guardar.
                 </span>
+              </div>
+            )}
+          </div>
+
+          {/* === CONECTAR ANDROID (QR · Wi-Fi Local) === */}
+          <div className="space-y-3 border-t border-[#1B2A3E] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[15px] font-semibold text-[#F0F6FC]">
+                  Conectar Android (Segunda Pantalla · QR)
+                </h3>
+                <p className="text-[12px] text-[#94ADC7]">
+                  Controla builds Pro/OTP, Destello, Modo Zen y mira el Cerebro Táctico desde tu teléfono en el mismo Wi-Fi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void toggleMobileBridge()}
+                disabled={mobileBusy}
+                className={`min-h-[34px] rounded-[2px] px-3.5 text-[12px] font-bold uppercase disabled:opacity-50 ${
+                  mobileStatus?.enabled
+                    ? 'border border-[#FB7185] bg-[#24101A] text-[#FB7185]'
+                    : 'hex-btn-primary'
+                }`}
+              >
+                {mobileBusy ? '...' : mobileStatus?.enabled ? 'Apagar puente' : 'Activar QR Android'}
+              </button>
+            </div>
+
+            {mobileStatus?.enabled && mobileStatus.url && (
+              <div className="flex flex-wrap items-center gap-4 rounded-[2px] border border-[#22D3EE]/50 bg-[#070E18] p-3">
+                {mobileStatus.qrSvg && (
+                  <div
+                    className="shrink-0 rounded-[2px] bg-white p-1.5"
+                    dangerouslySetInnerHTML={{ __html: mobileStatus.qrSvg }}
+                  />
+                )}
+                <div className="min-w-0 space-y-1 text-[12px]">
+                  <p className="font-bold uppercase tracking-[0.06em] text-[#34D399]">
+                    ● Puente LAN activo · Escanea con la cámara de tu Android
+                  </p>
+                  <p className="text-[#F0F6FC]">
+                    PIN de seguridad:{' '}
+                    <strong className="font-mono text-[16px] tracking-[0.15em] text-[#E9B949]">
+                      {mobileStatus.pin}
+                    </strong>
+                  </p>
+                  <p className="break-all font-mono text-[11px] text-[#94ADC7]">
+                    {mobileStatus.url}
+                  </p>
+                </div>
               </div>
             )}
           </div>

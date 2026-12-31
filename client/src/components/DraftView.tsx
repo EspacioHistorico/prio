@@ -49,6 +49,7 @@ interface DraftViewProps {
   summonerDisplay?: string;
   clientPhase?: string;
   topMasteryChampions?: string[];
+  externalChampRequest?: { championKey: string; role: Role; seq: number } | null;
   busy: boolean;
 }
 
@@ -94,11 +95,13 @@ export function DraftView({
   summonerDisplay,
   clientPhase,
   topMasteryChampions,
+  externalChampRequest,
   busy,
 }: DraftViewProps) {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [preview, setPreview] = useState<LoadoutPreview | null>(null);
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'AD' | 'AP' | 'CC'>('ALL');
+  const [copiedChat, setCopiedChat] = useState(false);
 
   // === Explorador Universal de 173 campeones ===
   const [catalog, setCatalog] = useState<ChampionCatalogEntry[]>([]);
@@ -137,6 +140,13 @@ export function DraftView({
       setExplorerRef(topMasteryChampions?.[0] || 'Teemo');
     }
   }, [inChampSelect, explorerRef, topMasteryChampions]);
+
+  useEffect(() => {
+    if (!externalChampRequest) return;
+    setExplorerRef(externalChampRequest.championKey);
+    setExplorerRole(externalChampRequest.role);
+    setExplorerBuildId(null);
+  }, [externalChampRequest?.seq]);
 
   useEffect(() => {
     if (!onFetchChampionBuilds || !explorerRef) {
@@ -535,6 +545,63 @@ export function DraftView({
           )}
         </div>
       )}
+
+      {/* === iTERO: Barra de Probabilidad de Victoria del Draft + Copiar al chat === */}
+      {draftAnalysis!.winProbability && (() => {
+        const wp = draftAnalysis!.winProbability!;
+        return (
+          <section
+            aria-label="Probabilidad de victoria del draft"
+            className="hex-panel rounded-[2px] px-3.5 py-2.5"
+          >
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                  Tu equipo {wp.allyWinPct.toFixed(1)}%
+                </span>
+                <span className="text-[#8BA0B8]">vs</span>
+                <span className="font-bold uppercase tracking-[0.08em] text-[#FB7185]">
+                  {wp.enemyWinPct.toFixed(1)}% Rival
+                </span>
+                <span className="hidden text-[#94ADC7] sm:inline">· {wp.summary}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(wp.lobbyChatText);
+                  setCopiedChat(true);
+                  setTimeout(() => setCopiedChat(false), 1800);
+                }}
+                className="hex-btn-ghost rounded-[2px] px-2 py-0.5 text-[10.5px] font-bold"
+              >
+                {copiedChat ? '¡Copiado!' : 'Copiar para chat'}
+              </button>
+            </div>
+            <div className="flex h-2 overflow-hidden rounded-[1px] bg-[#050910]">
+              <div className="bg-[#22D3EE] transition-all" style={{ width: `${wp.allyWinPct}%` }} />
+              <div className="bg-[#FB7185] transition-all" style={{ width: `${wp.enemyWinPct}%` }} />
+            </div>
+            {wp.factors.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-2 text-[10px]">
+                {wp.factors.map((f) => (
+                  <span
+                    key={f.label}
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-semibold ${
+                      f.side === 'ally'
+                        ? 'border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]'
+                        : f.side === 'enemy'
+                          ? 'border-[#FB7185]/40 bg-[#FB7185]/10 text-[#FB7185]'
+                          : 'border-[#1B2A3E] text-[#8BA0B8]'
+                    }`}
+                  >
+                    {f.label}: {f.delta > 0 ? '+' : ''}{f.delta}%
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Mejores baneos */}
       {showBansSection && (

@@ -86,6 +86,24 @@ function ScoutRow({ card, side }: { card: ScoutPlayerCard; side: 'ally' | 'enemy
       </div>
 
       <div className="mt-2 space-y-1 border-t border-[#1B2A3E]/80 pt-2 text-[12px]">
+        {card.tacticalTags && card.tacticalTags.length > 0 && (
+          <div className="mb-1.5 flex flex-wrap gap-1">
+            {card.tacticalTags.map((t, idx) => (
+              <span
+                key={`${t.label}-${idx}`}
+                className={`rounded-[2px] border px-1.5 py-0 text-[9.5px] font-bold uppercase tracking-[0.04em] ${
+                  t.tone === 'good'
+                    ? 'border-[#34D399]/50 bg-[#34D399]/12 text-[#34D399]'
+                    : t.tone === 'warn'
+                      ? 'border-[#FB7185]/50 bg-[#FB7185]/12 text-[#FB7185]'
+                      : 'border-[#22D3EE]/45 bg-[#22D3EE]/10 text-[#22D3EE]'
+                }`}
+              >
+                {t.label}
+              </span>
+            ))}
+          </div>
+        )}
         <p className="text-[#94ADC7]">
           <span className="font-semibold text-[#E9B949]">Pico:</span> {card.powerspike}
         </p>

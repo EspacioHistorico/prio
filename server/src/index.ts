@@ -46,6 +46,9 @@ import { buildTabHudSnapshot } from './engines/tabStrategyEngine.js';
 import { evaluateReactiveLiveCoach } from './engines/liveCoachReactiveEngine.js';
 import { evaluateProStrategist } from './engines/proStrategistEngine.js';
 import { createBrainMemory, evaluateBrain } from './engines/tacticalBrainEngine.js';
+import { buildTierList } from './engines/tierListEngine.js';
+import { getProSyncStatus, syncProBuildsFromRiot } from './services/proSyncService.js';
+import { MobileCompanionBridge } from './services/mobileCompanionService.js';
 import {
   isAllowedWsUpgrade,
   sanitizeConfigUpdate,
@@ -531,6 +534,58 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/champions', (_req, res) => {
     res.json(getChampionCatalog());
+  });
+
+  app.get('/api/tier-list', (req, res) => {
+    const rawRole = typeof req.query.role === 'string' ? req.query.role.toUpperCase() : 'ALL';
+    const valid = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY', 'ALL'];
+    const role = valid.includes(rawRole) ? (rawRole as Role | 'ALL') : 'ALL';
+    res.json({ ok: true, patch: getPatchVersion(), role, entries: buildTierList(role) });
+  });
+
+  app.get('/api/pro-builds/status', (_req, res) => {
+    res.json({ ok: true, status: getProSyncStatus() });
+  });
+
+  app.post('/api/pro-builds/sync', async (_req, res) => {
+    const status = await syncProBuildsFromRiot(config);
+    pushToast(
+      status.totalRecords > 0 ? 'success' : 'info',
+      status.lastMessage || 'Sincronización Pro finalizada.'
+    );
+    broadcast();
+    res.json({ ok: true, status });
+  });
+
+  const mobileBridge = new MobileCompanionBridge(
+    () => {
+      const addr = server.address();
+      return typeof addr === 'object' && addr ? addr.port : targetPort;
+    },
+    () => {
+      const candidate =
+        options.clientDir || path.resolve(moduleDir, '..', '..', '..', 'client', 'dist');
+      return fs.existsSync(candidate) ? candidate : null;
+    }
+  );
+
+  app.get('/api/mobile/status', (_req, res) => {
+    res.json({ ok: true, status: mobileBridge.getStatus() });
+  });
+
+  app.post('/api/mobile/enable', async (_req, res) => {
+    try {
+      const status = await mobileBridge.enable(4748);
+      res.json({ ok: true, status });
+    } catch (err) {
+      const status = await mobileBridge.enable(0);
+      res.json({ ok: true, status, note: err instanceof Error ? err.message : undefined });
+    }
+  });
+
+  app.post('/api/mobile/disable', async (_req, res) => {
+    const status = await mobileBridge.disable();
+    res.json({ ok: true, status });
   });
 
   app.get('/api/champions/:ref/builds', (req, res) => {
@@ -1474,6 +1529,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       itemSetDebounceTimer = null;
     }
     lcuSocket.stop();
+    await mobileBridge.disable();
 
     for (const client of wss.clients) {
       try {

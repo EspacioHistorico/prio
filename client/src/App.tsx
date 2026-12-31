@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RunePagePayload, TimelineAutopsy } from '../../shared/types';
+import type { Role, RunePagePayload, TimelineAutopsy } from '../../shared/types';
 import { AutopsyView } from './components/AutopsyView';
 import { DraftView } from './components/DraftView';
 import { GameplanView } from './components/GameplanView';
@@ -8,15 +8,17 @@ import { ProfileView } from './components/ProfileView';
 import { SettingsModal } from './components/SettingsModal';
 import { SoloQView } from './components/SoloQView';
 import { StatusBar } from './components/StatusBar';
+import { TierListView } from './components/TierListView';
 import { useMatches } from './hooks/useMatches';
 import { usePrio } from './hooks/usePrio';
 
-type Tab = 'profile' | 'soloq' | 'draft' | 'plan' | 'live' | 'autopsy';
+type Tab = 'profile' | 'soloq' | 'draft' | 'tierlist' | 'plan' | 'live' | 'autopsy';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'profile', label: 'Perfil' },
   { id: 'soloq', label: 'Solo Q' },
   { id: 'draft', label: 'Draft' },
+  { id: 'tierlist', label: 'Tier List' },
   { id: 'plan', label: 'Plan' },
   { id: 'live', label: 'En Vivo' },
   { id: 'autopsy', label: 'Autopsia' },
@@ -49,6 +51,7 @@ export default function App() {
   const matchData = useMatches(snapshot?.mode, snapshot?.historyRevision);
 
   const [activeTab, setActiveTab] = useState<Tab>('profile');
+  const [tierPickRequest, setTierPickRequest] = useState<{ championKey: string; role: Role; seq: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [borderlessDismissed, setBorderlessDismissed] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
@@ -307,11 +310,22 @@ export default function App() {
             onSyncPool={() => void syncPoolFromLcu()}
             onFetchChampionsCatalog={fetchChampionsCatalog}
             onFetchChampionBuilds={fetchChampionBuilds}
+            externalChampRequest={tierPickRequest}
             lcuConnected={snapshot.connection.lcuConnected}
             summonerDisplay={snapshot.connection.summonerDisplay}
             clientPhase={snapshot.phase}
             topMasteryChampions={snapshot.connection.topMasteryChampions}
             busy={busy}
+          />
+        )}
+
+        {activeTab === 'tierlist' && (
+          <TierListView
+            patchVersion={snapshot.connection.patchVersion}
+            onSelectChampion={(championKey, role) => {
+              setTierPickRequest({ championKey, role, seq: Date.now() });
+              setActiveTab('draft');
+            }}
           />
         )}
 

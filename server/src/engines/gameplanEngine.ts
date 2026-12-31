@@ -6,6 +6,7 @@ import type {
   LiveGameState,
   Role,
   ScoutPlayerCard,
+  ScoutTacticalTag,
   UserConfig,
 } from '../../../shared/types.js';
 import { mapPosition } from '../connectors/lcu.js';
@@ -290,6 +291,11 @@ export function generateGameplan30s(
       typeof wr === 'number'
         ? `${wr}% WR${ally.recentGames ? ` (${ally.recentGames}p)` : ''}${streak >= 2 ? ` · +${streak}V` : streak <= -2 ? ` · ${streak}D` : ''}`
         : 'Sin historial reciente';
+    const allyTags: ScoutTacticalTag[] = [];
+    if (typeof wr === 'number' && wr >= 58) allyTags.push({ label: 'Buen WR', tone: 'good' });
+    if (streak >= 3) allyTags.push({ label: `Racha +${streak}`, tone: 'good' });
+    if (resolved?.tags.includes('earlyDominant')) allyTags.push({ label: 'Presión Early', tone: 'info' });
+    if (resolved?.tags.includes('scaling')) allyTags.push({ label: 'Escala Fuerte', tone: 'info' });
     return {
       championName: displayName,
       championKey: resolved?.id || '',
@@ -302,6 +308,7 @@ export function generateGameplan30s(
       statText,
       tip: resolved?.playTip,
       hiddenByZen: false,
+      tacticalTags: allyTags.slice(0, 3),
     };
   });
 
@@ -317,6 +324,16 @@ export function generateGameplan30s(
           ? 'MEDIA'
           : 'BAJA';
     const wr = enemy.recentWinrate;
+    const enemyTags: ScoutTacticalTag[] = [];
+    if (isLaneOpponent) enemyTags.push({ label: 'Rival Directo', tone: 'warn' });
+    if (typeof wr === 'number' && (enemy.recentGames ?? 0) >= 3 && wr <= 44) {
+      enemyTags.push({ label: 'Explotable', tone: 'good' });
+    } else if (typeof wr === 'number' && wr >= 58) {
+      enemyTags.push({ label: 'Peligro WR', tone: 'warn' });
+    }
+    if (resolved?.tags.includes('earlyDominant')) enemyTags.push({ label: 'Presión Early', tone: 'warn' });
+    if (resolved?.tags.includes('heavyHeal')) enemyTags.push({ label: 'Curación', tone: 'info' });
+    if (resolved?.tags.includes('scaling')) enemyTags.push({ label: 'Escala Fuerte', tone: 'info' });
     const statText =
       typeof wr === 'number'
         ? `${wr}% WR${enemy.recentGames ? ` (${enemy.recentGames}p)` : ''}`
@@ -336,6 +353,7 @@ export function generateGameplan30s(
       statText,
       tip: resolved?.tradeTip,
       hiddenByZen: false,
+      tacticalTags: enemyTags.slice(0, 3),
     };
   });
 

@@ -25,6 +25,7 @@ import {
   selectChampionVariant,
   type ChampionMeta,
 } from './championMeta.js';
+import { computeDraftWinProbability } from './draftWinProbEngine.js';
 import { sanitizeMetaForActivePatch } from './metaValidator.js';
 import {
   buildChampionBuildCatalog,
@@ -676,9 +677,24 @@ export function analyzeDraft(
       ? `Sugerencia #1: ${recommendations[0].champName} (encaje ${recommendations[0].score}/100) — ${recommendations[0].teamNeedFilled}.`
       : 'Esperando selecciones en Champ Select para sugerir tu mejor pick.';
 
+  const hasCounter = Boolean(
+    detectedEnemyMeta &&
+      (lockedPick?.counterVs || recommendations.some((r) => Boolean(r.counterVs)))
+  );
+  const winProbability = computeDraftWinProbability({
+    allyMetas: lockedPick
+      ? [...allyMetas, resolveChampion(lockedPick.champId, { warn: false })].filter((m): m is ChampionMeta => m !== null)
+      : allyMetas,
+    enemyMetas,
+    allyComp: compAnalysis,
+    enemyComp: enemyCompAnalysis,
+    detectedCounterBonus: hasCounter ? 1.8 : 0,
+  });
+
   return {
     compAnalysis,
     enemyCompAnalysis,
+    winProbability,
     detectedEnemyLaner,
     enemyLanerManual,
     recommendedBans,

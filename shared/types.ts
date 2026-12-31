@@ -600,7 +600,7 @@ export interface DraftBuildOption {
   id: string;
   label: string;
   category: BuildOptionCategory;
-  badge: string; // ej. 'META', 'WR+', 'PRO', 'OTP', 'VS MALPHITE', 'RIOT LIVE'
+  badge: string; // ej. 'META', 'WR+', 'PRO', 'OTP', 'VS MALPHITE', 'RIOT LIVE', 'EN VIVO'
   subtitle: string; // ej. 'Statikk + Liandry · Empuje Top'
   proTag?: string; // ej. 'Faker · T1 LCK' o 'iPav · NA OTP'
   region?: string; // ej. 'KR', 'EUW', 'NA', 'CN', 'LCK', 'LEC'
@@ -611,6 +611,108 @@ export interface DraftBuildOption {
   starters: DraftBuildPreviewItem[];
   situational: DraftBuildPreviewItem[];
   recommendedSpellPair?: [number, number];
+  isLiveMatch?: boolean;
+  kda?: string;
+  win?: boolean;
+  enemyName?: string;
+  playedAt?: string;
+  sourceLabel?: string;
+}
+
+export interface LiveProMatchBuild {
+  id: string;
+  player: string;
+  region: string;
+  championId: number;
+  championKey: string;
+  role: Role;
+  enemyChampion: string | null;
+  kda: string;
+  win: boolean;
+  playedAt: string;
+  patch: string;
+  coreItems: number[];
+  bootsItem: number;
+  runePage: RunePagePayload;
+  spellPair?: [number, number];
+  source: 'Riot Match-V5' | 'Cloud Feed';
+}
+
+export interface ProSyncStatus {
+  updatedAt: string | null;
+  totalRecords: number;
+  championsCovered: number;
+  source: 'riot_api' | 'cloud_feed' | 'local';
+  patch: string;
+  syncing: boolean;
+  lastMessage?: string;
+}
+
+export interface DraftWinProbability {
+  allyWinPct: number;
+  enemyWinPct: number;
+  confidence: 'low' | 'medium' | 'high';
+  factors: { label: string; delta: number; side: 'ally' | 'enemy' | 'even' }[];
+  summary: string;
+  lobbyChatText: string;
+}
+
+export interface ScoutTacticalTag {
+  label: string;
+  tone: 'good' | 'warn' | 'info' | 'duo';
+}
+
+export interface GpiAxis {
+  id: 'farming' | 'vision' | 'fighting' | 'objectives' | 'survivability' | 'consistency';
+  label: string;
+  score: number;
+  detail: string;
+}
+
+export interface GpiProfile {
+  overall: number;
+  tierLabel: string;
+  axes: GpiAxis[];
+  strongest: string;
+  weakest: string;
+  sampleSize: number;
+}
+
+export interface TierListEntry {
+  championId: number;
+  championKey: string;
+  championName: string;
+  iconUrl: string;
+  role: Role;
+  tier: 'S+' | 'S' | 'A' | 'B';
+  damageType: 'AD' | 'AP' | 'MIXED';
+  archetype: string;
+  keystoneName: string;
+  coreItems: DraftBuildPreviewItem[];
+  buildsCount: number;
+  proCount: number;
+  tag: string;
+}
+
+export interface LiveBenchmarks {
+  csPerMin: number;
+  targetCsPerMin: number;
+  csStatus: 'ahead' | 'on_track' | 'behind';
+  playerItemsGold: number;
+  enemyLanerName: string | null;
+  enemyItemsGold: number | null;
+  itemGoldDiff: number | null;
+  wardReminder: string;
+}
+
+export interface MobileCompanionStatus {
+  enabled: boolean;
+  port: number;
+  ip: string | null;
+  pin: string | null;
+  url: string | null;
+  qrSvg: string | null;
+  connectedClients: number;
 }
 
 export interface DraftBuildPreview {
@@ -659,6 +761,7 @@ export interface DraftRecommendation {
 export interface DraftAnalysisResult {
   compAnalysis: CompAnalysis;
   enemyCompAnalysis?: CompAnalysis;
+  winProbability?: DraftWinProbability;
   detectedEnemyLaner?: {
     champId: number;
     champName: string;
@@ -690,6 +793,7 @@ export interface ScoutPlayerCard {
   statText: string;
   tip?: string;
   hiddenByZen: boolean;
+  tacticalTags?: ScoutTacticalTag[];
 }
 
 export type CompArchetype = 'front_to_back' | 'dive' | 'pick' | 'poke_siege' | 'splitpush';
@@ -939,6 +1043,7 @@ export interface AdaptiveBuildAdvice {
   penetrationReason?: string;
   adaptiveItemOrder: AdaptiveItemSlot[];
   activeMissionProgress: ActiveMissionProgress;
+  liveBenchmarks?: LiveBenchmarks;
 }
 
 export interface TurningPoint {

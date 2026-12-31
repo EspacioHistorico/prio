@@ -14,6 +14,20 @@
   - `npm.cmd run desktop:build` → OK (`desktop/release/Prio Setup 0.1.0.exe`, `verify-pack.mjs` OK sin `config.json`, `.env`, `.map`, tests ni `RGAPI-`)
 - **Parche DataDragon activo:** `16.24.1` (`schemaVersion: 2`, `championFull.json` + `item.json`)
 
+## Master Suite v2 — **COMPLETO (Sprints 8 + 9 + 10 + Rastreo Pro en Tiempo Real)**
+- **Rastreo Pro Real (`server/src/services/proSyncService.ts`):** integración oficial con **Riot Challenger-V4 + Match-V5** (`POST /api/pro-builds/sync`) y soporte **`PRIO_META_FEED_URL`** (Cloud Feed comercial sin API Key por usuario). Cachea partidas reales en `data/live-pro-builds.json` con runas exactas de 9 perks, ítems completados, botas, KDA, rival y badge **`EN VIVO`**.
+- **Roster Pro/OTP expandido (`proBuildsEngine.ts`):** 4 Pros/OTPs reales en **Aatrox** (`Zeus`, `Naayil`, `Bin`, `Kiin`), **Teemo** (`iPav`, `Alan234`, `Manco1`, `Broxah`), **Darius** (`Dariking`, `Bin`, `RaiderGO`, `Adam`), mínimo **3 builds Pro/OTP en los 173/173 campeones**, y enlaces en vivo a **DPM.lol**, **Onetricks.gg**, **DeepLOL** y **LoLalytics**.
+- **Sprint 8 (iTero + Porofessor Anti-Tilt):**
+  - `draftWinProbEngine.ts`: barra viva **`Tu equipo X% vs Y% Rival`** + factores + botón **`Copiar para chat`** en `DraftView.tsx`.
+  - `gameplanEngine.ts` + `GameplanView.tsx`: **`tacticalTags`** de color en el Scouting 5v5 respetando **Modo Zen** (0 etiquetas negativas en aliados).
+- **Sprint 9 (GPI + Tier List 173 + Benchmarks):**
+  - `gpiEngine.ts` + `GpiHexagonCard.tsx`: radar SVG hexagonal de 6 ejes en `Perfil`.
+  - `tierListEngine.ts` + `TierListView.tsx`: pestaña **`Tier List`** (`S+ / S / A / B`, filtros por rol y búsqueda) conectada en 1 clic a `Draft`.
+  - `adaptiveBuildEngine.ts` + `LiveCoachView.tsx`: tira **`Benchmarks en vivo`** (`CS/min`, `Ítems vs rival`, `Visión`).
+- **Sprint 10 (Control Remoto Android + QR):**
+  - `qrSvg.ts` (generador QR SVG puro TS, 0 dependencias) + `mobileCompanionService.ts` (servidor LAN opcional con PIN de 6 dígitos en puerto `4748`, sin debilitar `127.0.0.1:4747`) + `MobileDeckView.tsx` (`/?view=mobile&token=...`) + `manifest.json` + sección **`Conectar Android (QR)`** en `SettingsModal.tsx`.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`208/208` tests pasando** (24 archivos, incluido `master-suite-v2.test.ts`) · QA visual en navegador (`1280×800`, 0 errores de consola, duplicado de QR en Ajustes corregido) · instalador **`Prio Setup 0.1.0.exe`**.
+
 ## Sprint 7 — **COMPLETO** (Suite Universal 173/173 Campeones + Builds Pro & OTP Desbloqueadas + Cockpit Compacto Estilo Blitz-Hextech)
 - **Motor Universal de Builds (`server/src/engines/proBuildsEngine.ts`, `shared/types.ts`):**
   - **100% de los 173 campeones** tienen mínimo **4–6 builds válidas** en Parche `16.24.1`: **`META`**, **`WR+` (Alternativa)**, **`VS` (Anti-rival)**, **`PRO` / `OTP` (100% desbloqueadas, sin paywall)** y **`RIOT LIVE`**.

@@ -1,0 +1,15 @@
+{
+  "name": "Prio Mobile Companion",
+  "short_name": "Prio Deck",
+  "start_url": "/?view=mobile",
+  "display": "standalone",
+  "background_color": "#06090F",
+  "theme_color": "#06090F",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    }
+  ]
+}

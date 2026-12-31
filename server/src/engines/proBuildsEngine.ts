@@ -6,6 +6,7 @@ import type {
   RunePagePayload,
 } from '../../../shared/types.js';
 import { getItemById, getItemIconUrl } from '../ddragon.js';
+import { getLiveProBuildsForChampion } from '../services/proSyncService.js';
 import type { ChampionMeta } from './championMeta.js';
 import { sanitizeMetaForActivePatch } from './metaValidator.js';
 
@@ -158,14 +159,20 @@ const SIGNATURE_PRO_BUILDS: Record<string, SignatureProBuild[]> = {
   Teemo: [
     { id: 'otp_ipav', player: 'iPav', region: 'NA OTP', category: 'otp', subtitle: 'Statikk + Liandry + Nashor · Empuje', runeKey: 'PTA', coreItems: [3087, 6653, 3115, 4645], bootsItem: 3009, spellPair: [4, 14] },
     { id: 'otp_alan234', player: 'Alan234', region: 'EUW OTP', category: 'otp', subtitle: 'Cosecha + Maldad + Liandry · Setas', runeKey: 'DARK_HARVEST', coreItems: [3118, 6653, 4645, 3089], bootsItem: 3009, spellPair: [4, 14] },
+    { id: 'otp_manco', player: 'Manco1', region: 'NA OTP', category: 'otp', subtitle: 'Pies Veloces · Statikk + Liandry', runeKey: 'FLEET', coreItems: [3087, 6653, 3118, 3157], bootsItem: 3009, spellPair: [4, 14] },
+    { id: 'pro_broxah_teemo', player: 'Broxah', region: 'NA Pro', category: 'pro', subtitle: 'PTA · Statikk + Liandry + Ocaso y Alba', runeKey: 'PTA', coreItems: [3087, 6653, 2510, 4645], bootsItem: 3009, spellPair: [4, 14] },
   ],
   Aatrox: [
-    { id: 'pro_zeus_aatrox', player: 'Zeus', region: 'LCK', category: 'pro', subtitle: 'Cielo Desgarrado + Eclipse · Teamfight', runeKey: 'CONQUEROR', coreItems: [6610, 6692, 3053, 6333], bootsItem: 3047 },
+    { id: 'pro_zeus_aatrox', player: 'Zeus', region: 'HLE LCK', category: 'pro', subtitle: 'Cielo Desgarrado + Eclipse · Teamfight', runeKey: 'CONQUEROR', coreItems: [6610, 6692, 3053, 6333], bootsItem: 3047 },
     { id: 'otp_naayil', player: 'Naayil', region: 'EUW OTP', category: 'otp', subtitle: 'Eclipse + Serylda · Snowball', runeKey: 'CONQUEROR', coreItems: [6692, 6610, 6694, 6333], bootsItem: 3158 },
+    { id: 'pro_bin_aatrox', player: 'Bin', region: 'BLG LPL', category: 'pro', subtitle: 'Cielo Desgarrado + Sterak + Danza', runeKey: 'CONQUEROR', coreItems: [6610, 3053, 6333, 3071], bootsItem: 3047 },
+    { id: 'pro_kiin_aatrox', player: 'Kiin', region: 'GEN LCK', category: 'pro', subtitle: 'Shojin + Cielo Desgarrado · Sustain', runeKey: 'CONQUEROR', coreItems: [3161, 6610, 3053, 6333], bootsItem: 3047 },
   ],
   Darius: [
     { id: 'otp_dariking', player: 'Dariking', region: 'KR OTP', category: 'otp', subtitle: 'Rompeavances + Sterak + Coraza', runeKey: 'CONQUEROR', coreItems: [6631, 3053, 3742, 4401], bootsItem: 3047, spellPair: [4, 6] },
-    { id: 'pro_bin_darius', player: 'Bin', region: 'LPL', category: 'pro', subtitle: 'Trinidad + Sterak · Split-push', runeKey: 'CONQUEROR', coreItems: [3078, 3053, 3742, 4401], bootsItem: 3047, spellPair: [4, 6] },
+    { id: 'pro_bin_darius', player: 'Bin', region: 'BLG LPL', category: 'pro', subtitle: 'Trinidad + Sterak · Split-push', runeKey: 'CONQUEROR', coreItems: [3078, 3053, 3742, 4401], bootsItem: 3047, spellPair: [4, 6] },
+    { id: 'otp_raider', player: 'RaiderGO', region: 'EUW OTP', category: 'otp', subtitle: 'Rompeavances + Coraza + Naturaleza', runeKey: 'CONQUEROR', coreItems: [6631, 3742, 3053, 4401], bootsItem: 3009, spellPair: [4, 6] },
+    { id: 'pro_adam_darius', player: 'Adam', region: 'LEC', category: 'pro', subtitle: 'Rompeavances + Danza · Frontline', runeKey: 'CONQUEROR', coreItems: [6631, 3053, 6333, 3742], bootsItem: 3047, spellPair: [4, 6] },
   ],
   Garen: [
     { id: 'otp_riste', player: 'Riste', region: 'NA OTP', category: 'otp', subtitle: 'Fase Veloz · Rompeavances + Bailarín', runeKey: 'PHASE_RUSH', coreItems: [6631, 3046, 3742, 4401], bootsItem: 3006, spellPair: [4, 14] },
@@ -433,6 +440,12 @@ export interface ResolvedBuildOption {
   starters: number[];
   situational: number[];
   recommendedSpellPair?: [number, number];
+  isLiveMatch?: boolean;
+  kda?: string;
+  win?: boolean;
+  enemyName?: string;
+  playedAt?: string;
+  sourceLabel?: string;
   metaPatch: ChampionMeta;
 }
 
@@ -465,6 +478,12 @@ function makeValidatedOption(params: {
   damageType?: 'AD' | 'AP' | 'MIXED';
   runePage: RunePagePayload;
   recommendedSpellPair?: [number, number];
+  isLiveMatch?: boolean;
+  kda?: string;
+  win?: boolean;
+  enemyName?: string;
+  playedAt?: string;
+  sourceLabel?: string;
 }): ResolvedBuildOption {
   const rawCandidate: ChampionMeta = {
     ...params.baseMeta,
@@ -496,6 +515,12 @@ function makeValidatedOption(params: {
     starters: starterIdsFor(validated, params.role),
     situational: situationalIdsFor(validated),
     recommendedSpellPair: params.recommendedSpellPair,
+    isLiveMatch: params.isLiveMatch,
+    kda: params.kda,
+    win: params.win,
+    enemyName: params.enemyName,
+    playedAt: params.playedAt,
+    sourceLabel: params.sourceLabel,
     metaPatch: validated,
   };
 }
@@ -788,7 +813,35 @@ export function buildChampionBuildCatalog(params: {
     );
   }
 
-  // 3. Builds Pro & OTP 100% DESBLOQUEADAS para los 173 campeones
+  // 3a. Partidas REALES recientes de Riot Match-V5 / Cloud Feed (prioridad máxima)
+  const liveMatches = getLiveProBuildsForChampion(rawMeta.id, role);
+  for (const lm of liveMatches) {
+    pushUnique(
+      makeValidatedOption({
+        id: lm.id,
+        label: lm.player,
+        category: 'pro',
+        badge: 'EN VIVO',
+        subtitle: `${lm.win ? 'V' : 'D'} ${lm.kda}${lm.enemyChampion ? ` vs ${lm.enemyChampion}` : ''}`,
+        proTag: `${lm.player} · ${lm.region}`,
+        region: lm.region,
+        baseMeta: activeMeta,
+        role: lm.role,
+        coreItems: lm.coreItems,
+        bootsItem: lm.bootsItem,
+        runePage: lm.runePage,
+        recommendedSpellPair: lm.spellPair,
+        isLiveMatch: true,
+        kda: lm.kda,
+        win: lm.win,
+        enemyName: lm.enemyChampion ?? undefined,
+        playedAt: lm.playedAt,
+        sourceLabel: lm.source,
+      })
+    );
+  }
+
+  // 3b. Builds Pro & OTP 100% DESBLOQUEADAS para los 173 campeones
   const proEntries = SIGNATURE_PRO_BUILDS[rawMeta.id] || buildGenericProPair(activeMeta, role);
   for (const pro of proEntries) {
     const runeDef = VERIFIED_RUNES[pro.runeKey];
@@ -816,10 +869,24 @@ export function buildChampionBuildCatalog(params: {
     );
   }
 
-  // Garantizar al menos 4 builds (Meta + WR/Alt + Pro + OTP) para CADA UNO de los 173 campeones
-  if (out.length < 4) {
-    for (const extra of buildGenericProPair(activeMeta, role)) {
-      if (out.length >= 4) break;
+  // Garantizar al menos 3 builds Pro/OTP para CADA UNO de los 173 campeones
+  const currentProCount = out.filter((o) => o.category === 'pro' || o.category === 'otp').length;
+  if (currentProCount < 3) {
+    const extras = [
+      ...buildGenericProPair(activeMeta, role),
+      {
+        id: 'pro_lec_extra',
+        player: 'LEC / LPL Pro',
+        region: 'EUW/CN',
+        category: 'pro' as const,
+        subtitle: `Adaptación competitiva · Parche ${patch || '16.24.1'}`,
+        runeKey: (activeMeta.damageType === 'AP' ? 'AERY' : activeMeta.archetype === 'tank' ? 'GRASP' : 'CONQUEROR') as VerifiedRuneKey,
+        coreItems: activeMeta.coreItems,
+        bootsItem: activeMeta.bootsItem,
+      },
+    ];
+    for (const extra of extras) {
+      if (out.filter((o) => o.category === 'pro' || o.category === 'otp').length >= 3) break;
       const runeDef = VERIFIED_RUNES[extra.runeKey];
       pushUnique(
         makeValidatedOption({
@@ -834,7 +901,7 @@ export function buildChampionBuildCatalog(params: {
           role,
           coreItems: extra.coreItems,
           bootsItem: extra.bootsItem,
-          damageType: extra.damageType ?? activeMeta.damageType,
+          damageType: activeMeta.damageType,
           runePage: {
             ...runeDef,
             name: `Prio - ${rawMeta.name} (${extra.player})`,
@@ -893,6 +960,12 @@ export function serializeBuildOption(opt: ResolvedBuildOption): DraftBuildOption
     starters: opt.starters.map(toPreviewItem),
     situational: opt.situational.map(toPreviewItem),
     recommendedSpellPair: opt.recommendedSpellPair,
+    isLiveMatch: opt.isLiveMatch,
+    kda: opt.kda,
+    win: opt.win,
+    enemyName: opt.enemyName,
+    playedAt: opt.playedAt,
+    sourceLabel: opt.sourceLabel,
   };
 }
 

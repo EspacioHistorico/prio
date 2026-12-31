@@ -5,6 +5,7 @@ import type {
   BackOption,
   ChampionPersonalStats,
   EnemyThreat,
+  LiveBenchmarks,
   LiveGameState,
   MissionCard,
   Role,
@@ -409,6 +410,42 @@ export function computeAdaptiveBuild(
     urgentPivot = `Atención: ${topThreat.championName} (${topThreat.kda}) domina la partida rival.`;
   }
 
+  const playerItemsGold = live.activePlayer.items.reduce(
+    (sum, it) => sum + (getItemById(it.itemId).cost || it.cost || 0) * (it.count ?? 1),
+    0
+  );
+  const myPos = (live.allies.find((a) => a.isActivePlayer)?.position || '').toUpperCase();
+  const isSupport = myPos === 'UTILITY';
+  const targetCsPerMin = isSupport ? 1.5 : myPos === 'JUNGLE' ? 6.0 : 7.0;
+  const csPerMin = live.activePlayer.csPerMin || 0;
+  const csStatus: LiveBenchmarks['csStatus'] =
+    csPerMin >= targetCsPerMin ? 'ahead' : csPerMin >= targetCsPerMin - 1.2 ? 'on_track' : 'behind';
+
+  const directEnemy = live.enemies.find(
+    (e) => myPos && (e.position || '').toUpperCase() === myPos
+  ) || live.enemies[0] || null;
+  const enemyItemsGold = directEnemy
+    ? directEnemy.items.reduce((sum, it) => sum + (getItemById(it.itemId).cost || it.cost || 0) * (it.count ?? 1), 0)
+    : null;
+  const itemGoldDiff = enemyItemsGold !== null ? playerItemsGold - enemyItemsGold : null;
+  const wardScore = live.telemetry?.allyWardScore ?? live.allies.find((a) => a.isActivePlayer)?.wardScore ?? null;
+  const expectedWard = Math.max(2, Math.floor((live.gameTime / 60) * (isSupport ? 1.3 : 0.6)));
+  const wardReminder =
+    wardScore !== null && wardScore < expectedWard
+      ? `Ritmo de visión bajo (${wardScore} vs ~${expectedWard})`
+      : 'Buen control de visión';
+
+  const liveBenchmarks: LiveBenchmarks = {
+    csPerMin,
+    targetCsPerMin,
+    csStatus,
+    playerItemsGold,
+    enemyLanerName: directEnemy?.championName ?? null,
+    enemyItemsGold,
+    itemGoldDiff,
+    wardReminder,
+  };
+
   return {
     nextBack: {
       currentGold,
@@ -430,5 +467,6 @@ export function computeAdaptiveBuild(
     penetrationReason,
     adaptiveItemOrder,
     activeMissionProgress,
+    liveBenchmarks,
   };
 }
