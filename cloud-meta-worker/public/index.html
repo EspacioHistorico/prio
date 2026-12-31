@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PRIO — App Táctica &amp; Portal de Noticias de League of Legends</title>
+    <meta
+      name="description"
+      content="Prio es la app de escritorio definitiva y portal de noticias en vivo para League of Legends. 100% gratis, sin anuncios, sin Overwolf, con builds Pro/OTP desbloqueadas, Tab HUD táctico y noticias diarias de LoL."
+    />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;700;800&family=Sofia+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Ambient SSS Hextech Backdrop -->
+    <div class="ambient" aria-hidden="true">
+      <img src="/prio-sss-backdrop.jpg" alt="" class="ambient-img" />
+      <div class="ambient-orb orb-cyan"></div>
+      <div class="ambient-orb orb-gold"></div>
+      <div class="ambient-grid"></div>
+      <div class="ambient-vignette"></div>
+    </div>
+
+    <!-- Floating Frosted Navbar -->
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="#inicio" class="brand">
+          <img src="/icon.png" alt="Prio" class="brand-icon" />
+          <span class="brand-name">PRIO</span>
+          <span class="patch-pill" id="nav-patch">PARCHE LIVE</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Navegación principal">
+          <a href="#noticias">Noticias LoL</a>
+          <a href="#meta">Tier List</a>
+          <a href="#pro-builds">Pro Builds</a>
+          <a href="#funciones">Funciones</a>
+          <a href="#comparativa">Comparativa</a>
+          <a href="#legal">Riot Legal</a>
+        </nav>
+
+        <a href="#descargar" class="btn btn-primary btn-sm shimmer">Descargar Gratis</a>
+      </div>
+    </header>
+
+    <main id="inicio">
+      <!-- HERO -->
+      <section class="hero container">
+        <div class="hero-copy">
+          <div class="live-ticker">
+            <span class="pulse-dot"></span>
+            <span id="hero-ticker-text">Prio Cloud Activo · 0% Ads · 0% Overwolf</span>
+          </div>
+
+          <h1 class="hero-title">
+            DOMINA LA GRIETA.<br />
+            <span class="grad-text">CERO ANUNCIOS.</span><br />
+            CERO PAYWALL.
+          </h1>
+
+          <p class="hero-sub">
+            La app táctica para <strong>League of Legends</strong> con builds Pro y OTP desbloqueadas
+            para los <strong>173 campeones</strong>, estratega en tiempo real, panel <code>Tab</code>,
+            modos <strong>ARAM / Arena</strong> y un portal diario con las últimas noticias de LoL.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#descargar" class="btn btn-primary btn-lg shimmer" id="hero-download-btn">
+              Descargar Prio para Windows
+            </a>
+            <a href="#noticias" class="btn btn-ghost btn-lg">
+              Ver Noticias &amp; Meta Hoy
+            </a>
+          </div>
+
+          <div class="hero-trust">
+            <span>✓ 100% Gratis</span>
+            <span>✓ Sin API Key</span>
+            <span>✓ Seguro con Vanguard</span>
+            <span>✓ Control Remoto Android QR</span>
+          </div>
+        </div>
+
+        <aside class="hero-card glass-slab" aria-label="Telemetría en vivo de Prio Cloud">
+          <div class="slab-topbar"></div>
+          <div class="card-kicker">
+            <span class="diamond"></span> PRIO CLOUD EN VIVO
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="stat-box">
+              <span class="stat-label">Parche Activo</span>
+              <strong class="stat-value cyan" id="stat-patch">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Builds Pro Reales</span>
+              <strong class="stat-value gold" id="stat-builds">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Campeones Libres</span>
+              <strong class="stat-value green">173 / 173</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Anuncios / Paywall</span>
+              <strong class="stat-value">0%</strong>
+            </div>
+          </div>
+
+          <div class="mini-live-feed" id="hero-mini-feed">
+            <p class="mini-feed-label">Última partida Challenger rastreada</p>
+            <div class="mini-feed-row">
+              <span class="muted">Sincronizando KR · EUW · NA · LAS · BR...</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- PORTAL DE NOTICIAS DE LEAGUE OF LEGENDS -->
+      <section id="noticias" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">PORTAL DIARIO</p>
+            <h2 class="section-title">Últimas Noticias de League of Legends</h2>
+            <p class="section-desc">
+              Notas de parche, esports (LCK, LEC, LPL, Américas), cambios de meta y novedades de la comunidad actualizadas automáticamente.
+            </p>
+          </div>
+          <div class="pill-group" role="tablist" aria-label="Filtrar noticias">
+            <button type="button" class="filter-pill active" data-news-cat="all">Todas</button>
+            <button type="button" class="filter-pill" data-news-cat="parche">Parche</button>
+            <button type="button" class="filter-pill" data-news-cat="esports">Esports</button>
+            <button type="button" class="filter-pill" data-news-cat="meta">Meta</button>
+            <button type="button" class="filter-pill" data-news-cat="noticia">Noticias</button>
+          </div>
+        </div>
+
+        <div id="news-featured" class="news-featured"></div>
+        <div id="news-grid" class="news-grid">
+          <div class="glass-card skeleton-card">Cargando noticias de League of Legends...</div>
+        </div>
+      </section>
+
+      <!-- TIER LIST VIVO -->
+      <section id="meta" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">DATOS CHALLENGER REALES</p>
+            <h2 class="section-title">Tier List Vivo del Parche</h2>
+            <p class="section-desc">
+              Winrate y Pickrate real calculados desde partidas recientes de Challenger en KR, EUW, NA, LAS y BR.
+            </p>
+          </div>
+          <div class="pill-group" role="tablist" aria-label="Filtrar rol Tier List">
+            <button type="button" class="filter-pill active" data-tier-role="ALL">Todos</button>
+            <button type="button" class="filter-pill" data-tier-role="TOP">TOP</button>
+            <button type="button" class="filter-pill" data-tier-role="JUNGLE">JG</button>
+            <button type="button" class="filter-pill" data-tier-role="MIDDLE">MID</button>
+            <button type="button" class="filter-pill" data-tier-role="BOTTOM">ADC</button>
+            <button type="button" class="filter-pill" data-tier-role="UTILITY">SUPP</button>
+          </div>
+        </div>
+
+        <div class="glass-card table-wrap">
+          <table class="tier-table">
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th>Campeón</th>
+                <th>Rol</th>
+                <th>Win Rate</th>
+                <th>Pick Rate</th>
+                <th>Partidas</th>
+              </tr>
+            </thead>
+            <tbody id="tier-tbody">
+              <tr>
+                <td colspan="6" class="table-empty">Cargando estadísticas reales de Challenger...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PRO BUILDS EN VIVO -->
+      <section id="pro-builds" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">100% DESBLOQUEADO</p>
+            <h2 class="section-title">Últimas Builds de Challenger en Vivo</h2>
+            <p class="section-desc">
+              Runas exactas, botas y objetos principales recién jugados en las ligas más altas del mundo.
+            </p>
+          </div>
+          <span class="badge-live" id="pro-builds-badge">AUTO-SYNC ACTIVO</span>
+        </div>
+
+        <div id="pro-grid" class="pro-grid">
+          <div class="glass-card skeleton-card">Cargando builds Pro en vivo...</div>
+        </div>
+      </section>
+
+      <!-- FUNCIONES -->
+      <section id="funciones" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">TODO EN UNO</p>
+            <h2 class="section-title">Diseñado para subir de Elo de verdad</h2>
+          </div>
+        </div>
+
+        <div class="features-grid">
+          <article class="glass-card feature-card">
+            <span class="feature-tag cyan">EXCLUSIVO</span>
+            <h3>Panel Táctico al pulsar Tab</h3>
+            <p>Consejos estratégicos, modo Solo Q (1v9), los 5 enemigos, timers épicos y hechizos marcados alrededor del marcador de Riot sin estorbar.</p>
+          </article>
+          <article class="glass-card feature-card">
+            <span class="feature-tag gold">EXCLUSIVO</span>
+            <h3>Estratega Early / Mid / Late</h3>
+            <p>Formaciones profesionales (1-3-1, 1-4, 5-0, remontada) adaptadas a tu rol, ventaja de oro y objetivos en tiempo real.</p>
+          </article>
+          <article class="glass-card feature-card">
+            <span class="feature-tag green">100% LIBRE</span>
+            <h3>173 Campeones · Pro &amp; OTP</h3>
+            <p>Builds Meta, Winrate, Matchup y Pro/OTP totalmente desbloqueadas. Sin suscripción Premium ni bloqueos.</p>
+          </article>
+          <article class="glass-card feature-card">
+            <span class="feature-tag purple">NUEVO</span>
+            <h3>Modos ARAM y Arena 2v2v2v2</h3>
+            <p>Bola de Nieve y builds de sustain para ARAM, más Aumentos S+/S/A, prismáticos y mejores dúos para Arena.</p>
+          </article>
+          <article class="glass-card feature-card">
+            <span class="feature-tag cyan">VIRAL</span>
+            <h3>Control Remoto Android (QR)</h3>
+            <p>Escanea el código QR en tu Wi-Fi y controla Destello, builds, timers y alertas de partida encontrada desde tu teléfono.</p>
+          </article>
+          <article class="glass-card feature-card">
+            <span class="feature-tag green">SEGURO</span>
+            <h3>Sin Overwolf · Sin Vanguard Risk</h3>
+            <p>App nativa ligera de escritorio con activador Sin Bordes en 1 clic, cero anuncios y cumplimiento estricto de las normas de Riot.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- COMPARATIVA -->
+      <section id="comparativa" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SIN RODEOS</p>
+            <h2 class="section-title">Prio frente a las apps tradicionales</h2>
+          </div>
+        </div>
+
+        <div class="glass-card table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Función</th>
+                <th>Blitz.gg</th>
+                <th>Porofessor</th>
+                <th>iTero</th>
+                <th class="col-prio">PRIO</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Sin anuncios ni Overwolf</td>
+                <td class="bad">✗ Ads + Paywall</td>
+                <td class="bad">✗ Overwolf + Ads</td>
+                <td class="warn">~ Freemium</td>
+                <td class="good col-prio">✓ 0% Ads</td>
+              </tr>
+              <tr>
+                <td>Builds Pro &amp; OTP desbloqueadas</td>
+                <td class="bad">🔒 Pago</td>
+                <td class="warn">~ Limitado</td>
+                <td class="bad">✗ Básico</td>
+                <td class="good col-prio">✓ 173 / 173</td>
+              </tr>
+              <tr>
+                <td>Estratega Early / Mid / Late</td>
+                <td class="bad">✗</td>
+                <td class="bad">✗</td>
+                <td class="warn">~ Solo Draft</td>
+                <td class="good col-prio">✓ Formaciones Pro</td>
+              </tr>
+              <tr>
+                <td>Panel táctico exclusivo con Tab</td>
+                <td class="bad">✗</td>
+                <td class="warn">~ Plano</td>
+                <td class="bad">✗</td>
+                <td class="good col-prio">✓ 2 Columnas + Solo Q</td>
+              </tr>
+              <tr>
+                <td>Control Remoto Android QR</td>
+                <td class="bad">✗</td>
+                <td class="bad">✗</td>
+                <td class="bad">✗</td>
+                <td class="good col-prio">✓ Incluido</td>
+              </tr>
+              <tr>
+                <td>ARAM + Arena 2v2v2v2</td>
+                <td class="good">✓</td>
+                <td class="good">✓</td>
+                <td class="bad">✗</td>
+                <td class="good col-prio">✓ Incluido</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DESCARGA -->
+      <section id="descargar" class="section container">
+        <div class="glass-slab download-card">
+          <div class="slab-topbar"></div>
+          <div class="download-inner">
+            <div>
+              <p class="eyebrow">WINDOWS 10 / 11 · X64</p>
+              <h2 class="section-title">Instala Prio en 30 segundos</h2>
+              <p class="section-desc">
+                Se conecta automáticamente a tu cliente de League of Legends y a Prio Cloud. Sin cuentas obligatorias, sin API Keys y sin anuncios.
+              </p>
+              <ul class="download-specs">
+                <li><strong>Versión:</strong> <span id="dl-version">0.1.0</span></li>
+                <li><strong>Tamaño:</strong> ~118 MB</li>
+                <li><strong>Requisitos:</strong> Windows 10/11 64-bit</li>
+                <li><strong>Precio:</strong> Gratis para siempre</li>
+              </ul>
+            </div>
+            <div class="download-cta">
+              <a id="download-main-btn" href="#legal" class="btn btn-gold btn-lg shimmer">
+                Próxima descarga pública (v0.1.0)
+              </a>
+              <p class="download-note" id="download-note">
+                Sube el instalador a GitHub Releases y configura <code>PRIO_DOWNLOAD_URL</code> en Railway para activar la descarga directa.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER / LEGAL RIOT -->
+    <footer id="legal" class="footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="/icon.png" alt="Prio" class="brand-icon" />
+          <div>
+            <strong>PRIO</strong>
+            <p class="muted">Prioridad táctica para League of Legends</p>
+          </div>
+        </div>
+
+        <p class="riot-disclaimer">
+          Prio isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+          Prio respeta íntegramente las políticas de Riot Developer Portal y Vanguard: no inyecta código en el proceso del juego, no automatiza entradas ni acciones de combate, y no expone información oculta.
+        </p>
+
+        <div class="footer-meta">
+          <span>© 2026 Prio · Hecho para la comunidad de League of Legends</span>
+          <span>Datos oficiales vía Riot Games API &amp; Data Dragon</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

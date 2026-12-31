@@ -2,6 +2,13 @@
 
 > Última actualización: **2026-12-31** por **Antigravity**
 
+## Sprint 13 — **COMPLETO** (Web Oficial SSS de Prio + Portal de Noticias LoL en Vivo · **\$0 Extra en Railway**)
+- **URL pública en vivo:** `https://cloud-meta-worker-production.up.railway.app`
+- **Portal de Noticias diario (`GET /api/news.json`):** agrega noticias reales de **League of Legends** en español (notas de parche, esports, meta y novedades) con clasificación automática y splash arts de Data Dragon.
+- **Data Dragon vivo + `by-puuid` Scout (`cloud-meta-worker/index.mjs`):** enriquece `/tier-list.json` y `/pro-builds.json` con `championKey`, `championName` e `iconUrl` oficiales, actualiza `/api/scout` a `league/v4/entries/by-puuid`, y añade `/riot.txt` (`RIOT_VERIFY_TOKEN`) y `/api/site-config.json` (`PRIO_DOWNLOAD_URL`).
+- **Landing Page SSS (`cloud-meta-worker/public/`):** `index.html`, `styles.css`, `app.js`, `prio-sss-backdrop.jpg`, `icon.png` — diseño frosted glass Hextech Cyber-Obsidian, Tier List interactivo, feed de partidas Challenger reales, comparativa, tarjeta de descarga y disclaimer oficial de Riot Games.
+- **Verificación:** **6/6 PASS** en navegador real (`1440×900`, `100/100` imágenes cargadas, `50/50` requests HTTP OK, `0` errores de consola). Limpieza de `&nbsp;` en RSS aplicada.
+
 ## Sprint 12 — **COMPLETO** (Prio Cloud 24/7 en Railway + Conexión Real del Cliente)
 - **Servicio desplegado en vivo en Railway (Plan Hobby \$5/mes):**
   - **Proyecto:** `prio-cloud-meta` (`d4206ad5-c20e-41a9-8aca-e1297a5150f2`)

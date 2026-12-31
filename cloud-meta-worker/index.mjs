@@ -1,8 +1,16 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const PORT = Number(process.env.PORT || 8080);
 const RIOT_API_KEY = (process.env.RIOT_API_KEY || '').trim();
+const PRIO_DOWNLOAD_URL = (process.env.PRIO_DOWNLOAD_URL || '').trim();
+const RIOT_VERIFY_TOKEN = (process.env.RIOT_VERIFY_TOKEN || '').trim();
 const REFRESH_MS = 30 * 60 * 1000;
 const SCOUT_CACHE_MS = 5 * 60 * 1000;
 
@@ -25,39 +33,90 @@ const REGION_MAP = {
 
 const BOOTS = new Set([3006, 3009, 3020, 3047, 3111, 3117, 3158, 3013]);
 
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+const NEWS_SPLASHES = {
+  parche: 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Heimerdinger_0.jpg',
+  esports: 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Azir_0.jpg',
+  meta: 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg',
+  noticia: 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg',
+};
+
+const ALT_SPLASHES = [
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jinx_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sylas_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Lux_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Zed_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Vi_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ekko_0.jpg',
+  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Orianna_0.jpg',
+];
+
+let activePatch = '16.24.1';
+const champById = new Map();
+
 let latestPayload = {
   updatedAt: null,
-  patch: '16.24.1',
+  patch: activePatch,
   totalRecords: 0,
   records: [],
 };
 
 let latestTierList = {
   updatedAt: null,
-  patch: '16.24.1',
+  patch: activePatch,
   sampleMatches: 0,
   entries: [],
 };
 
+let latestNews = {
+  updatedAt: null,
+  patch: activePatch,
+  articles: [],
+};
+
 const scoutCache = new Map();
 
-async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'X-Riot-Token': RIOT_API_KEY } });
+async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...opts, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchJson(url, headers = {}) {
+  const res = await fetchWithTimeout(url, { headers });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
-function sendJson(req, res, statusCode, data, cacheControl = 'public, max-age=300') {
-  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+function sendBody(req, res, statusCode, raw, contentType, cacheControl = 'public, max-age=300') {
   const accept = String(req.headers['accept-encoding'] || '');
   const baseHeaders = {
-    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Type': contentType,
     'Cache-Control': cacheControl,
     'Access-Control-Allow-Origin': '*',
     'Vary': 'Accept-Encoding',
   };
 
-  if (accept.includes('gzip') && raw.length > 512) {
+  const compressible = /text|json|javascript|svg|xml/i.test(contentType) && raw.length > 512;
+  if (compressible && accept.includes('gzip')) {
     zlib.gzip(raw, (err, zipped) => {
       if (err) {
         res.writeHead(statusCode, baseHeaders);
@@ -74,6 +133,190 @@ function sendJson(req, res, statusCode, data, cacheControl = 'public, max-age=30
   res.end(raw);
 }
 
+function sendJson(req, res, statusCode, data, cacheControl = 'public, max-age=300') {
+  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+  sendBody(req, res, statusCode, raw, 'application/json; charset=utf-8', cacheControl);
+}
+
+function enrichChamp(championId, fallbackName = '') {
+  const info = champById.get(Number(championId));
+  const key = info?.key || fallbackName || '';
+  const name = info?.name || fallbackName || `Champ ${championId}`;
+  const iconUrl = key
+    ? `https://ddragon.leagueoflegends.com/cdn/${activePatch}/img/champion/${key}.png`
+    : '';
+  return { championKey: key, championName: name, iconUrl };
+}
+
+async function refreshDDragonMeta() {
+  try {
+    const versions = await fetchJson('https://ddragon.leagueoflegends.com/api/versions.json');
+    if (Array.isArray(versions) && typeof versions[0] === 'string') {
+      activePatch = versions[0];
+    }
+    const champData = await fetchJson(
+      `https://ddragon.leagueoflegends.com/cdn/${activePatch}/data/es_MX/champion.json`
+    );
+    const data = champData?.data || {};
+    champById.clear();
+    for (const c of Object.values(data)) {
+      const idNum = Number(c.key);
+      if (Number.isFinite(idNum) && c.id) {
+        champById.set(idNum, { key: c.id, name: c.name || c.id, title: c.title || '' });
+      }
+    }
+    console.log(`[worker] Data Dragon listo: parche ${activePatch}, ${champById.size} campeones.`);
+  } catch (err) {
+    console.warn('[worker] DDragon fallback:', err.message);
+  }
+}
+
+function decodeXml(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec) => String.fromCharCode(Number(dec)));
+}
+
+function stripHtml(str) {
+  return decodeXml(str)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function classifyNews(title, summary) {
+  const hay = `${title} ${summary}`.toLowerCase();
+  if (/(parche|patch|notas de|nerf|buff|actualizaci|hotfix)/.test(hay)) return 'parche';
+  if (/(worlds|msi|lck|lec|lcs|lla|lpl|esports|faker|t1|g2|gen\.g|torneo|final|playoffs|equipo|fichaje|roster)/.test(hay)) return 'esports';
+  if (/(meta|tier|build|runas|campe[oó]n|rework|gu[ií]a|op|winrate|nuevo campe)/.test(hay)) return 'meta';
+  return 'noticia';
+}
+
+function parseRssItems(xml) {
+  const items = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let match;
+  while ((match = itemRe.exec(xml)) !== null) {
+    const block = match[1];
+    const titleRaw = (block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '';
+    const linkRaw = (block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || '';
+    const pubRaw = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1] || '';
+    const descRaw = (block.match(/<description>([\s\S]*?)<\/description>/i) || [])[1] || '';
+    const sourceRaw = (block.match(/<source[^>]*>([\s\S]*?)<\/source>/i) || [])[1] || '';
+
+    let title = stripHtml(titleRaw);
+    const source = stripHtml(sourceRaw) || 'Noticias LoL';
+    if (source && title.endsWith(` - ${source}`)) {
+      title = title.slice(0, -(` - ${source}`.length)).trim();
+    }
+    const link = decodeXml(linkRaw).trim();
+    const summaryRaw = stripHtml(descRaw);
+    const summary = summaryRaw && summaryRaw !== title ? summaryRaw.slice(0, 180) : '';
+    const publishedAt = pubRaw ? new Date(pubRaw).toISOString() : new Date().toISOString();
+
+    if (!title || !link.startsWith('http')) continue;
+    const category = classifyNews(title, summary);
+    items.push({ title, link, source, summary, publishedAt, category });
+  }
+  return items;
+}
+
+function buildOfficialFallbackArticles() {
+  const now = new Date().toISOString();
+  return [
+    {
+      title: `Notas Oficiales del Parche ${activePatch} de League of Legends`,
+      link: 'https://www.leagueoflegends.com/es-mx/news/tags/patch-notes/',
+      source: 'Riot Games Oficial',
+      summary: `Revisa todos los ajustes de campeones, objetos y sistema del parche activo ${activePatch}. Prio ya está sincronizado automáticamente.`,
+      publishedAt: now,
+      category: 'parche',
+      imageUrl: NEWS_SPLASHES.parche,
+    },
+    {
+      title: 'LoL Esports en vivo: LCK, LEC, LPL y Américas',
+      link: 'https://lolesports.com/es-MX',
+      source: 'LoL Esports Oficial',
+      summary: 'Resultados, calendarios oficiales y las jugadas de los equipos profesionales que alimentan el meta competitivo.',
+      publishedAt: now,
+      category: 'esports',
+      imageUrl: NEWS_SPLASHES.esports,
+    },
+    {
+      title: 'Meta competitivo en vivo: builds Challenger en KR, EUW, NA, LAS y BR',
+      link: '#meta',
+      source: 'Prio Cloud Live',
+      summary: 'Explora los campeones con mejor winrate real y las últimas partidas completas de jugadores Challenger.',
+      publishedAt: now,
+      category: 'meta',
+      imageUrl: NEWS_SPLASHES.meta,
+    },
+  ];
+}
+
+async function refreshNews() {
+  const feeds = [
+    'https://news.google.com/rss/search?q=%22League+of+Legends%22&hl=es-419&gl=CL&ceid=CL:es-419',
+    'https://news.google.com/rss/search?q=%22League+of+Legends%22+(parche+OR+esports+OR+LCK+OR+LEC+OR+Faker)&hl=es-419&gl=MX&ceid=MX:es-419',
+  ];
+
+  const collected = [];
+  for (const feedUrl of feeds) {
+    try {
+      const res = await fetchWithTimeout(
+        feedUrl,
+        { headers: { 'User-Agent': 'Mozilla/5.0 PrioCloudNews/2.0' } },
+        8000
+      );
+      if (!res.ok) continue;
+      const xml = await res.text();
+      collected.push(...parseRssItems(xml));
+    } catch (err) {
+      console.warn('[worker] RSS news warning:', err.message);
+    }
+  }
+
+  const seen = new Set();
+  const deduped = [];
+  for (const art of collected) {
+    const norm = art.title.toLowerCase().replace(/[^a-z0-9áéíóúñ]/g, '').slice(0, 60);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    deduped.push(art);
+  }
+
+  deduped.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+
+  const enriched = deduped.slice(0, 15).map((art, idx) => ({
+    ...art,
+    imageUrl: idx % 3 === 0 ? NEWS_SPLASHES[art.category] || ALT_SPLASHES[idx % ALT_SPLASHES.length] : ALT_SPLASHES[idx % ALT_SPLASHES.length],
+  }));
+
+  const pinned = buildOfficialFallbackArticles();
+  const finalArticles = [
+    pinned[0],
+    ...enriched,
+    ...(enriched.length < 4 ? pinned.slice(1) : []),
+  ].slice(0, 16);
+
+  latestNews = {
+    updatedAt: new Date().toISOString(),
+    patch: activePatch,
+    articles: finalArticles,
+  };
+  console.log(`[worker] Noticias LoL actualizadas: ${finalArticles.length} artículos.`);
+}
+
 function buildTierStats(records) {
   const buckets = new Map();
   let totalGames = 0;
@@ -81,8 +324,12 @@ function buildTierStats(records) {
   for (const r of records) {
     const key = `${r.championId}::${r.role || 'MIDDLE'}`;
     if (!buckets.has(key)) {
+      const info = enrichChamp(r.championId, r.championName);
       buckets.set(key, {
         championId: r.championId,
+        championKey: info.championKey,
+        championName: info.championName,
+        iconUrl: info.iconUrl,
         role: r.role || 'MIDDLE',
         games: 0,
         wins: 0,
@@ -106,7 +353,7 @@ function buildTierStats(records) {
 
   return {
     updatedAt: new Date().toISOString(),
-    patch: latestPayload.patch,
+    patch: latestPayload.patch || activePatch,
     sampleMatches: totalGames,
     entries,
   };
@@ -121,7 +368,8 @@ async function refreshAllRegions() {
   for (const r of REGIONS) {
     try {
       const league = await fetchJson(
-        `https://${r.platform}.api.riotgames.com/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5`
+        `https://${r.platform}.api.riotgames.com/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5`,
+        { 'X-Riot-Token': RIOT_API_KEY }
       );
       const top = (league.entries || [])
         .slice()
@@ -132,11 +380,13 @@ async function refreshAllRegions() {
         const puuid = top[i].puuid;
         if (!puuid) continue;
         const ids = await fetchJson(
-          `https://${r.routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?queue=420&count=3`
+          `https://${r.routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?queue=420&count=3`,
+          { 'X-Riot-Token': RIOT_API_KEY }
         );
         for (const matchId of (ids || []).slice(0, 2)) {
           const detail = await fetchJson(
-            `https://${r.routing}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`
+            `https://${r.routing}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
+            { 'X-Riot-Token': RIOT_API_KEY }
           );
           const me = detail?.info?.participants?.find((p) => p.puuid === puuid);
           if (!me) continue;
@@ -160,12 +410,15 @@ async function refreshAllRegions() {
           const enemy = detail.info.participants.find(
             (p) => p.teamId !== me.teamId && (p.teamPosition || '').toUpperCase() === role
           );
-          const patch = (detail.info.gameVersion || '16.24').split('.').slice(0, 2).join('.') + '.1';
+          const patch = (detail.info.gameVersion || activePatch).split('.').slice(0, 2).join('.') + '.1';
+          const cInfo = enrichChamp(me.championId, me.championName);
 
           records.push({
             id: `cloud_${matchId}_${me.championId}`,
             championId: me.championId,
-            championName: me.championName || '',
+            championKey: cInfo.championKey,
+            championName: cInfo.championName,
+            iconUrl: cInfo.iconUrl,
             role,
             playerName: me.riotIdGameName || `Challenger #${i + 1}`,
             region: r.tag,
@@ -192,7 +445,7 @@ async function refreshAllRegions() {
   if (records.length > 0) {
     latestPayload = {
       updatedAt: new Date().toISOString(),
-      patch: records[0].patch || '16.24.1',
+      patch: records[0].patch || activePatch,
       totalRecords: records.length,
       records,
     };
@@ -208,23 +461,49 @@ async function scoutPlayer(regionInfo, rawRiotId) {
   const cached = scoutCache.get(cacheKey);
   if (cached && Date.now() - cached.at < SCOUT_CACHE_MS) return cached.data;
 
+  const headers = { 'X-Riot-Token': RIOT_API_KEY };
   try {
     const account = await fetchJson(
-      `https://${regionInfo.routing}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`
+      `https://${regionInfo.routing}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
+      headers
     );
-    const summoner = await fetchJson(
-      `https://${regionInfo.platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`
-    );
-    const entries = await fetchJson(
-      `https://${regionInfo.platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`
-    );
+
+    let entries = [];
+    let summonerLevel = null;
+
+    // Endpoint moderno league-v4/entries/by-puuid (evita problemas con encryptedSummonerId)
+    try {
+      entries = await fetchJson(
+        `https://${regionInfo.platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(account.puuid)}`,
+        headers
+      );
+    } catch {
+      entries = [];
+    }
+
+    try {
+      const summoner = await fetchJson(
+        `https://${regionInfo.platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`,
+        headers
+      );
+      summonerLevel = summoner?.summonerLevel ?? null;
+      if ((!entries || entries.length === 0) && summoner?.id) {
+        entries = await fetchJson(
+          `https://${regionInfo.platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`,
+          headers
+        );
+      }
+    } catch {
+      // continuar con solo entries si summoner/v4 falla
+    }
+
     const solo = (entries || []).find((e) => e.queueType === 'RANKED_SOLO_5x5') || null;
     const wins = solo?.wins ?? 0;
     const losses = solo?.losses ?? 0;
     const total = wins + losses;
     const data = {
       riotId: `${account.gameName}#${account.tagLine}`,
-      level: summoner.summonerLevel ?? null,
+      level: summonerLevel,
       tier: solo?.tier ?? 'UNRANKED',
       rank: solo?.rank ?? null,
       lp: solo?.leaguePoints ?? 0,
@@ -249,6 +528,27 @@ async function scoutPlayer(regionInfo, rawRiotId) {
   }
 }
 
+function serveStaticFile(req, res, pathname) {
+  const rel = pathname === '/' ? '/index.html' : pathname;
+  const safePath = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!safePath.startsWith(path.normalize(PUBLIC_DIR))) {
+    res.writeHead(403);
+    res.end();
+    return true;
+  }
+  if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
+    return false;
+  }
+  const ext = path.extname(safePath).toLowerCase();
+  const mime = MIME_MAP[ext] || 'application/octet-stream';
+  const cache = ext === '.html' || ext === '.js' || ext === '.css'
+    ? 'public, max-age=120'
+    : 'public, max-age=86400';
+  const raw = fs.readFileSync(safePath);
+  sendBody(req, res, 200, raw, mime, cache);
+  return true;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
 
@@ -259,6 +559,35 @@ const server = http.createServer(async (req, res) => {
       'Access-Control-Allow-Headers': 'Content-Type',
     });
     res.end();
+    return;
+  }
+
+  if (url.pathname === '/riot.txt') {
+    if (!RIOT_VERIFY_TOKEN) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('RIOT_VERIFY_TOKEN not set');
+      return;
+    }
+    sendBody(req, res, 200, Buffer.from(RIOT_VERIFY_TOKEN, 'utf8'), 'text/plain; charset=utf-8', 'no-store');
+    return;
+  }
+
+  if (url.pathname === '/api/site-config.json') {
+    sendJson(req, res, 200, {
+      ok: true,
+      version: '0.1.0',
+      patch: latestPayload.patch || activePatch,
+      downloadUrl: PRIO_DOWNLOAD_URL,
+      totalProBuilds: latestPayload.totalRecords,
+      tierEntries: latestTierList.entries.length,
+      newsCount: latestNews.articles.length,
+      updatedAt: latestPayload.updatedAt || latestNews.updatedAt,
+    }, 'public, max-age=60');
+    return;
+  }
+
+  if (url.pathname === '/api/news.json') {
+    sendJson(req, res, 200, { ok: true, ...latestNews }, 'public, max-age=300');
     return;
   }
 
@@ -298,18 +627,34 @@ const server = http.createServer(async (req, res) => {
     sendJson(req, res, 200, {
       ok: true,
       configured: Boolean(RIOT_API_KEY),
+      patch: activePatch,
       totalRecords: latestPayload.totalRecords,
       tierEntries: latestTierList.entries.length,
+      newsCount: latestNews.articles.length,
       updatedAt: latestPayload.updatedAt,
     }, 'no-store');
+    return;
+  }
+
+  if (serveStaticFile(req, res, url.pathname)) {
+    return;
+  }
+
+  // Fallback SPA a index.html para rutas de navegación amigables
+  if (!url.pathname.startsWith('/api/') && serveStaticFile(req, res, '/index.html')) {
     return;
   }
 
   sendJson(req, res, 404, { ok: false, message: 'Not found' }, 'no-store');
 });
 
+async function runFullRefresh() {
+  await refreshDDragonMeta();
+  await Promise.all([refreshNews(), refreshAllRegions()]);
+}
+
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[worker] Prio Cloud Meta Worker v2 escuchando en :${PORT}`);
-  void refreshAllRegions();
-  setInterval(() => void refreshAllRegions(), REFRESH_MS);
+  console.log(`[worker] Prio Web + Cloud Meta Worker v3 escuchando en :${PORT}`);
+  void runFullRefresh();
+  setInterval(() => void runFullRefresh(), REFRESH_MS);
 });
