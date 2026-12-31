@@ -59,13 +59,23 @@ export function GpiHexagonCard({
       </div>
 
       <div className="grid items-center gap-4 md:grid-cols-[260px_1fr]">
-        <svg viewBox="0 0 260 224" className="mx-auto h-[210px] w-[244px]">
+        <svg viewBox="0 0 260 224" className="mx-auto h-[210px] w-[244px] drop-shadow-[0_0_16px_rgba(34,211,238,0.22)]">
+          <defs>
+            <linearGradient id="prio-gpi-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#E9B949" stopOpacity="0.18" />
+            </linearGradient>
+            <linearGradient id="prio-gpi-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#22D3EE" />
+              <stop offset="100%" stopColor="#E9B949" />
+            </linearGradient>
+          </defs>
           {[0.25, 0.5, 0.75, 1].map((r) => (
             <polygon
               key={r}
               points={ringPoints(r)}
               fill="none"
-              stroke="#1B2A3E"
+              stroke="rgba(148,173,199,0.2)"
               strokeWidth={r === 1 ? '1.3' : '0.8'}
             />
           ))}
@@ -78,16 +88,16 @@ export function GpiHexagonCard({
                 y1={cy}
                 x2={p.x}
                 y2={p.y}
-                stroke="#1B2A3E"
+                stroke="rgba(148,173,199,0.18)"
                 strokeWidth="0.8"
               />
             );
           })}
           <polygon
             points={dataPoints}
-            fill="rgba(34, 211, 238, 0.22)"
-            stroke="#22D3EE"
-            strokeWidth="2"
+            fill="url(#prio-gpi-fill)"
+            stroke="url(#prio-gpi-stroke)"
+            strokeWidth="2.2"
           />
           {profile.axes.map((a, i) => {
             const p = pointAt(i, Math.max(0.12, Math.min(1, a.score / 100)));
@@ -113,7 +123,7 @@ export function GpiHexagonCard({
 
         <div className="grid gap-2 sm:grid-cols-2">
           {profile.axes.map((axis) => (
-            <div key={axis.id} className="rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 px-3 py-2">
+            <div key={axis.id} className="rounded-[3px] border border-white/[0.09] bg-[#070E1B]/68 px-3 py-2 backdrop-blur-md">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#94ADC7]">
                   {axis.label}

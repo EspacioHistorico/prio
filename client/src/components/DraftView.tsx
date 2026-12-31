@@ -50,6 +50,7 @@ interface DraftViewProps {
   clientPhase?: string;
   topMasteryChampions?: string[];
   externalChampRequest?: { championKey: string; role: Role; seq: number } | null;
+  onExplorerChampChange?: (championKey: string | null, role?: Role) => void;
   busy: boolean;
 }
 
@@ -96,6 +97,7 @@ export function DraftView({
   clientPhase,
   topMasteryChampions,
   externalChampRequest,
+  onExplorerChampChange,
   busy,
 }: DraftViewProps) {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
@@ -165,6 +167,10 @@ export function DraftView({
       cancelled = true;
     };
   }, [onFetchChampionBuilds, explorerRef, explorerRole, explorerEnemy, explorerBuildId, flashKey]);
+
+  useEffect(() => {
+    onExplorerChampChange?.(explorerRef, explorerRole);
+  }, [explorerRef, explorerRole, onExplorerChampChange]);
 
   useEffect(() => {
     const endsAt = champSelect?.timerEndsAt;

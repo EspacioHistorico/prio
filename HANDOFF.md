@@ -1,6 +1,15 @@
 # HANDOFF.md — Libreta de relevo (Antigravity ⇄ Claude Code)
 
-> Última actualización: **2026-12-30** por **Antigravity**
+> Última actualización: **2026-12-31** por **Antigravity**
+
+## Rediseño Visual **SUPERIOR SSS** + **Stitch Design Studio** — **COMPLETO**
+- **Stitch Design Studio (en vivo en chat):** proyecto **`Prio — SSS Hextech Masterpiece`** (`https://stitch.google.com/projects/16358048322474268358`) con `DESIGN.md` y 2 pantallas bandera `1440×900` (`Prio SSS — Draft & Pro Builds Cockpit` y `Prio SSS — Centro Táctico En Vivo`).
+- **Fondo Hextech Obsidiana a medida:** `client/public/prio-sss-backdrop.jpg` (generado en 16:9: anillos de astrolabio Hextech en latón dorado, energía cian/zafiro y centro obsidiana limpio para cristal esmerilado).
+- **Motor Visual SSS (`client/src/`):**
+  - `AmbientBackdrop.tsx`: fondo vivo de pantalla completa que alterna entre el wallpaper Hextech obsidiana (`Perfil`, `Solo Q`, `Tier List`) y splash art oficial del campeón con crossfade y aura volumétrica reactiva al rol (`Draft`, `Plan`, `En Vivo`, `Autopsia`), normalizando nombres especiales de Data Dragon (`Wukong`, `Fiddlesticks`, `Kai'Sa`, etc.). **Nunca** se monta en rutas de overlay (`/?view=overlay`, `/?view=tab-hud` siguen 100% transparentes).
+  - `CommandPalette.tsx` + `StatusBar.tsx`: buscador global tipo Spotlight **`Ctrl+K`** (píldora siempre visible en la barra superior, incluso en Demo) para saltar en 1 tecla a cualquiera de los 173 campeones, roles, Modo Zen o Ajustes QR. Corregido parsing de array directo de `GET /api/champions` (1 única petición HTTP 200, sin bucle).
+  - `index.css` + `PrioritySlab.tsx` + `ProBuildsCockpit.tsx` + `GpiHexagonCard.tsx` + `TierListView.tsx` + `App.tsx`: cristal esmerilado real (`backdrop-filter: blur(18px..22px) saturate(140%)`), bordes especulares, navegación superior con iconos `lucide-react`, banner compacto **SSS Champion Hero Strip** sobre el cockpit de builds, efecto shimmer metálico en CTAs, degradado cian→oro en el hexágono GPI y brillo sutil en tiers `S+ / S`.
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`208/208` tests pasando** (24 archivos) · QA visual en navegador (`PORT=4749`, 2 pasadas, 0 errores de consola, 1 petición `GET /api/champions`, transparencia intacta en overlays) · instalador **`Prio Setup 0.1.0.exe`**.
 
 ## Estado actual: **Sprint 2 COMPLETO + Overlay Pro & Tienda 1-clic** sobre `SPRINT_2_SPEC.md`
 - **Carpeta:** `C:\Users\PC\Desktop\Proyecto Prio`

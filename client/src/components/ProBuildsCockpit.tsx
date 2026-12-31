@@ -101,13 +101,63 @@ export function ProBuildsCockpit({
   const activeSit = activeBuild?.situational || recommendation.buildPreview?.situational || [];
   const metaPatch = recommendation.buildPreview?.metaPatch || patchVersion;
   const guide = getChampionComboGuide(recommendation.championKey, { name: recommendation.champName });
+  const heroSplashKey =
+    recommendation.championKey === 'Fiddlesticks' ? 'FiddleSticks' : recommendation.championKey;
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+    <div className="sss-fade-in space-y-3">
+      {/* === SSS Champion Hero Strip === */}
+      <div className="relative flex h-[84px] items-center justify-between gap-4 overflow-hidden rounded-[4px] border border-white/[0.11] bg-[#060C18]/80 px-4 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]">
+        <img
+          src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${heroSplashKey}_0.jpg`}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-[0.42]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050A14]/92 via-[#050A14]/70 to-[#050A14]/88"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8]/60 to-[#E9B949]/85"
+        />
+
+        <div className="relative z-10 flex min-w-0 items-center gap-3.5">
+          <img
+            src={recommendation.iconUrl}
+            alt={recommendation.champName}
+            className="h-14 w-14 shrink-0 rounded-[4px] border border-[#22D3EE]/70 object-cover shadow-[0_0_20px_-6px_rgba(34,211,238,0.65)]"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-display text-[32px] font-bold leading-none tracking-[0.02em] text-[#F0F6FC]">
+                {recommendation.champName}
+              </h3>
+              <span className="rounded-[2px] border border-[#34D399]/55 bg-[#34D399]/14 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#34D399]">
+                Pro & OTP 100% Libre
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-[12px] text-[#B7C8DC]">
+              {activeBuild?.proTag || activeBuild?.label || 'Meta Principal'} ·{' '}
+              <span className="text-[#22D3EE]">{activeRunes.keystoneName}</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="relative z-10 hidden shrink-0 text-right sm:block">
+          <span className="rounded-[2px] border border-[#22D3EE]/40 bg-[#050A14]/75 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#22D3EE] tabular-nums">
+            Parche {metaPatch}
+          </span>
+          <p className="mt-1 text-[10.5px] text-[#94ADC7]">{catalog.length} builds disponibles</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
       {/* === COLUMNA IZQUIERDA: Navegador compacto de Builds (100% DESBLOQUEADO) === */}
       <aside
         aria-label="Builds disponibles del campeón"
-        className="flex flex-col rounded-[2px] border border-[#1B2A3E] bg-[#060C16]/95 p-2.5 lg:col-span-3"
+        className="flex flex-col rounded-[4px] border border-white/[0.1] bg-[#070E1B]/72 p-2.5 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] lg:col-span-3"
       >
         <div className="mb-2 flex items-center justify-between gap-1.5">
           <span className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#22D3EE]">
@@ -329,7 +379,7 @@ export function ProBuildsCockpit({
         )}
 
         {/* Build recomendada compacta */}
-        <div className="rounded-[2px] border border-[#1B2A3E] bg-[#070E18]/90 p-2.5">
+        <div className="rounded-[4px] border border-white/[0.1] bg-[#070E1B]/72 p-2.5 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="truncate text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
               {activeBuild?.proTag ? `${activeBuild.proTag}` : activeBuild?.label || 'Build recomendada'}
@@ -409,7 +459,7 @@ export function ProBuildsCockpit({
               type="button"
               onClick={() => onImportRunes(activeRunes)}
               disabled={busy}
-              className="hex-btn-primary mt-2.5 w-full rounded-[2px] py-1.5 text-[12px] disabled:opacity-50"
+              className="hex-btn-primary sss-shimmer-btn mt-2.5 w-full rounded-[3px] py-2 text-[12px] disabled:opacity-50"
             >
               Importar runas ({activeBuild?.label || recommendation.champName})
             </button>
@@ -417,7 +467,7 @@ export function ProBuildsCockpit({
         </div>
 
         {/* Combos clave compactos */}
-        <div className="rounded-[2px] border border-[#1B2A3E] bg-[#0B121E]/90 p-2.5">
+        <div className="rounded-[4px] border border-white/[0.1] bg-[#070E1B]/72 p-2.5 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
               Combos · {guide.championName}
@@ -439,6 +489,7 @@ export function ProBuildsCockpit({
             {guide.bronzeToPlatTip}
           </p>
         </div>
+      </div>
       </div>
     </div>
   );

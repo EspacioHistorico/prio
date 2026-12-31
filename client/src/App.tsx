@@ -1,6 +1,9 @@
+import { Activity, Compass, FileSearch, Map, Swords, Trophy, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Role, RunePagePayload, TimelineAutopsy } from '../../shared/types';
+import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { AutopsyView } from './components/AutopsyView';
+import { CommandPalette } from './components/CommandPalette';
 import { DraftView } from './components/DraftView';
 import { GameplanView } from './components/GameplanView';
 import { LiveCoachView } from './components/LiveCoachView';
@@ -14,14 +17,14 @@ import { usePrio } from './hooks/usePrio';
 
 type Tab = 'profile' | 'soloq' | 'draft' | 'tierlist' | 'plan' | 'live' | 'autopsy';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'profile', label: 'Perfil' },
-  { id: 'soloq', label: 'Solo Q' },
-  { id: 'draft', label: 'Draft' },
-  { id: 'tierlist', label: 'Tier List' },
-  { id: 'plan', label: 'Plan' },
-  { id: 'live', label: 'En Vivo' },
-  { id: 'autopsy', label: 'Autopsia' },
+const TABS: { id: Tab; label: string; icon: typeof User }[] = [
+  { id: 'profile', label: 'Perfil', icon: User },
+  { id: 'soloq', label: 'Solo Q', icon: Swords },
+  { id: 'draft', label: 'Draft', icon: Compass },
+  { id: 'tierlist', label: 'Tier List', icon: Trophy },
+  { id: 'plan', label: 'Plan', icon: Map },
+  { id: 'live', label: 'En Vivo', icon: Activity },
+  { id: 'autopsy', label: 'Autopsia', icon: FileSearch },
 ];
 
 export default function App() {
@@ -53,6 +56,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [tierPickRequest, setTierPickRequest] = useState<{ championKey: string; role: Role; seq: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [explorerAmbient, setExplorerAmbient] = useState<{ championKey: string | null; role: Role | null }>({
+    championKey: null,
+    role: null,
+  });
   const [borderlessDismissed, setBorderlessDismissed] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
@@ -69,6 +77,18 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [snapshot?.lastToast?.id]);
+
+  // Global Ctrl+K / Cmd+K spotlight shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Limpiar selección de Autopsia al cambiar entre En vivo y Demo
   useEffect(() => {
@@ -147,8 +167,28 @@ export default function App() {
       ? matchData.matches.findIndex((m) => m.gameId === displayedAutopsy.matchId.replace(/\D/g, ''))
       : -1;
 
+  const ambientChampKey: string | null =
+    activeTab === 'draft'
+      ? snapshot.draftAnalysis?.lockedPick?.championKey ||
+        snapshot.draftAnalysis?.recommendations[0]?.championKey ||
+        explorerAmbient.championKey
+      : activeTab === 'live'
+        ? snapshot.liveGame?.activePlayer?.championName || null
+        : activeTab === 'plan'
+          ? snapshot.gameplan?.playerChampionKey || snapshot.gameplan?.playerChampion || null
+          : activeTab === 'autopsy'
+            ? displayedAutopsy?.championKey || displayedAutopsy?.championName || null
+            : null;
+
+  const ambientRole: Role | null =
+    activeTab === 'draft'
+      ? snapshot.champSelect?.playerRole || explorerAmbient.role || snapshot.config.primaryRole
+      : snapshot.config.primaryRole;
+
   return (
-    <div className="hex-canvas min-h-screen bg-[#06090F] text-[#F0F6FC]">
+    <div className="hex-canvas relative min-h-screen bg-[#04070E] text-[#F0F6FC]">
+      <AmbientBackdrop championKey={ambientChampKey} role={ambientRole} activeTab={activeTab} />
+
       <StatusBar
         connection={snapshot.connection}
         mode={snapshot.mode}
@@ -157,15 +197,16 @@ export default function App() {
         onToggleMode={(m) => void setMode(m)}
         onToggleZen={() => void updateConfig({ zenMode: !snapshot.config.zenMode })}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenCommandPalette={() => setCmdOpen(true)}
       />
 
       {/* Navegación principal */}
       <nav
         aria-label="Secciones de Prio"
-        className="border-b border-[#1B2A3E] bg-[#080E17]/82 backdrop-blur-md"
+        className="relative z-10 border-b border-white/[0.08] bg-[#060B16]/64 backdrop-blur-xl"
       >
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-1 px-4 sm:px-6">
-          {TABS.map(({ id, label }) => {
+          {TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -173,17 +214,18 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative min-h-[46px] px-4 text-[14px] font-bold uppercase tracking-[0.06em] transition sm:px-5 ${
+                className={`relative inline-flex min-h-[46px] items-center gap-2 px-4 text-[13.5px] font-bold uppercase tracking-[0.06em] transition sm:px-5 ${
                   active
-                    ? 'bg-gradient-to-t from-[#22D3EE]/12 to-transparent text-[#F0F6FC]'
-                    : 'text-[#8BA0B8] hover:bg-[#101A2A]/60 hover:text-[#F0F6FC]'
+                    ? 'bg-gradient-to-t from-[#22D3EE]/14 to-transparent text-[#F0F6FC]'
+                    : 'text-[#8BA0B8] hover:bg-white/[0.04] hover:text-[#F0F6FC]'
                 }`}
               >
+                <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#22D3EE]' : 'text-[#6E859E]'}`} />
                 {label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949] shadow-[0_0_12px_rgba(34,211,238,0.85)]"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949] shadow-[0_0_14px_rgba(34,211,238,0.9)]"
                   />
                 )}
               </button>
@@ -192,7 +234,7 @@ export default function App() {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
         {snapshot.overlayHint?.needsBorderless &&
           !borderlessDismissed &&
           (snapshot.config.overlay.enabled || snapshot.config.overlay.tabHudEnabled) && (
@@ -311,6 +353,9 @@ export default function App() {
             onFetchChampionsCatalog={fetchChampionsCatalog}
             onFetchChampionBuilds={fetchChampionBuilds}
             externalChampRequest={tierPickRequest}
+            onExplorerChampChange={(championKey, role) =>
+              setExplorerAmbient({ championKey, role: role ?? null })
+            }
             lcuConnected={snapshot.connection.lcuConnected}
             summonerDisplay={snapshot.connection.summonerDisplay}
             clientPhase={snapshot.phase}
@@ -390,6 +435,19 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
+
+      <CommandPalette
+        open={cmdOpen}
+        zenMode={snapshot.config.zenMode}
+        onClose={() => setCmdOpen(false)}
+        onSelectChampion={(championKey, role) => {
+          setTierPickRequest({ championKey, role, seq: Date.now() });
+          setActiveTab('draft');
+        }}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+        onToggleZen={() => void updateConfig({ zenMode: !snapshot.config.zenMode })}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
 
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 max-w-sm" role="status">

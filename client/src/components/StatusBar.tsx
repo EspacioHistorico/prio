@@ -1,4 +1,4 @@
-import { Pin, Settings, ShieldCheck } from 'lucide-react';
+import { Pin, Search, Settings, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AppMode, ConnectionStatus } from '../../../shared/types';
 
@@ -10,6 +10,7 @@ interface StatusBarProps {
   onToggleMode: (mode: AppMode) => void;
   onToggleZen: () => void;
   onOpenSettings: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 function PrioEmblem() {
@@ -52,6 +53,7 @@ export function StatusBar({
   onToggleMode,
   onToggleZen,
   onOpenSettings,
+  onOpenCommandPalette,
 }: StatusBarProps) {
   const [pinned, setPinned] = useState(false);
   const canPin = typeof window !== 'undefined' && Boolean(window.prioDesktop?.setMainPinned);
@@ -64,7 +66,7 @@ export function StatusBar({
   }, [canPin]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#1B2A3E] bg-[#06090F]/88 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050912]/72 backdrop-blur-2xl shadow-[0_8px_32px_-12px_rgba(0,0,0,0.85)]">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         {/* Marca Hextech */}
         <div className="flex items-center gap-2.5">
@@ -73,11 +75,30 @@ export function StatusBar({
             <span className="font-display text-[28px] font-bold leading-none tracking-[0.04em] text-[#F0F6FC]">
               PRIO
             </span>
-            <span className="rounded-[2px] border border-[#1E3048] bg-[#0D1624] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8BA0B8] tabular-nums">
+            <span className="rounded-[2px] border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94ADC7] tabular-nums">
               Parche {connection.patchVersion}
             </span>
           </div>
         </div>
+
+        {/* Buscador Global SSS (Ctrl+K) */}
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="inline-flex min-w-[40px] items-center justify-between gap-2.5 rounded-[4px] border border-white/[0.12] bg-[#070E1A]/75 px-2.5 py-1.5 text-[12px] text-[#8BA0B8] backdrop-blur-md transition hover:border-[#22D3EE]/50 hover:text-[#F0F6FC] sm:min-w-[200px] sm:px-3"
+            aria-label="Buscar campeones o secciones (Ctrl+K)"
+            title="Buscar 173 campeones o secciones (Ctrl+K)"
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#22D3EE]" />
+              <span className="hidden sm:inline">Buscar 173 campeones...</span>
+            </span>
+            <kbd className="hidden rounded-[2px] border border-white/[0.14] bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-bold text-[#CBD5E1] sm:inline">
+              Ctrl K
+            </kbd>
+          </button>
+        )}
 
         {/* Telemetría de conexión */}
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#8BA0B8]">
@@ -198,10 +219,14 @@ export function StatusBar({
 
       {/* Franja fija en modo Demo */}
       {mode === 'simulator' && (
-        <div className="border-t border-[#E9B949]/30 bg-gradient-to-r from-[#0B111B] via-[#1C180E] to-[#0B111B] px-4 py-1.5 text-center text-[12px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
+        <div className="border-t border-[#E9B949]/30 bg-gradient-to-r from-[#0B111B]/90 via-[#1C180E]/90 to-[#0B111B]/90 px-4 py-1.5 text-center text-[12px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
           Modo Demo activo · Estos datos son simulados
         </div>
       )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none h-[1px] w-full bg-gradient-to-r from-transparent via-[#22D3EE]/35 to-transparent"
+      />
     </header>
   );
 }

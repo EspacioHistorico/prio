@@ -17,8 +17,8 @@ const ROLE_TABS: { id: Role | 'ALL'; label: string }[] = [
 ];
 
 const TIER_STYLE: Record<TierListEntry['tier'], string> = {
-  'S+': 'border-[#E9B949] bg-[#E9B949]/20 text-[#E9B949]',
-  S: 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]',
+  'S+': 'border-[#E9B949] bg-[#E9B949]/20 text-[#E9B949] shadow-[0_0_12px_-3px_rgba(233,185,73,0.6)]',
+  S: 'border-[#22D3EE] bg-[#22D3EE]/16 text-[#22D3EE] shadow-[0_0_10px_-3px_rgba(34,211,238,0.5)]',
   A: 'border-[#34D399] bg-[#34D399]/15 text-[#34D399]',
   B: 'border-[#64748B] bg-[#64748B]/15 text-[#94ADC7]',
 };
@@ -124,7 +124,7 @@ export function TierListView({ patchVersion, onSelectChampion }: TierListViewPro
                 <tr
                   key={`${e.championKey}-${e.role}`}
                   onClick={() => onSelectChampion(e.championKey, e.role)}
-                  className="cursor-pointer transition hover:bg-[#0C2234]/70"
+                  className="cursor-pointer transition hover:bg-[#22D3EE]/[0.07]"
                 >
                   <td className="px-3 py-2">
                     <span className={`inline-flex w-9 justify-center rounded-[2px] border py-0.5 text-[11px] font-bold ${TIER_STYLE[e.tier]}`}>
