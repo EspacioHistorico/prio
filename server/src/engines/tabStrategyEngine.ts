@@ -623,6 +623,8 @@ export function buildTabHudSnapshot(
     },
     comboGuide: reactive.comboGuide,
     liveAlerts: reactive.alerts,
+    epicTimers: snapshot.epicTimers ?? [],
+    enemySpellTimers: snapshot.enemySpellTimers ?? [],
     practiceCoach: reactive.practiceCoach,
     macroPlan: {
       badge,

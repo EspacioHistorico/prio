@@ -48,6 +48,8 @@ const ALLOWED_PROXY_PREFIXES = [
   '/api/tier-list',
   '/api/pro-builds/status',
   '/api/pro-builds/sync',
+  '/api/live/spell-timer',
+  '/api/modes/',
 ];
 
 export class MobileCompanionBridge {

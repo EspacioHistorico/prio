@@ -1,8 +1,10 @@
 import http from 'node:http';
+import zlib from 'node:zlib';
 
 const PORT = Number(process.env.PORT || 8080);
 const RIOT_API_KEY = (process.env.RIOT_API_KEY || '').trim();
 const REFRESH_MS = 30 * 60 * 1000;
+const SCOUT_CACHE_MS = 5 * 60 * 1000;
 
 const REGIONS = [
   { platform: 'kr', routing: 'asia', tag: 'KR CH' },
@@ -12,7 +14,17 @@ const REGIONS = [
   { platform: 'br1', routing: 'americas', tag: 'BR CH' },
 ];
 
+const REGION_MAP = {
+  LA1: { platform: 'la1', routing: 'americas' },
+  LA2: { platform: 'la2', routing: 'americas' },
+  BR1: { platform: 'br1', routing: 'americas' },
+  NA1: { platform: 'na1', routing: 'americas' },
+  EUW1: { platform: 'euw1', routing: 'europe' },
+  KR: { platform: 'kr', routing: 'asia' },
+};
+
 const BOOTS = new Set([3006, 3009, 3020, 3047, 3111, 3117, 3158, 3013]);
+
 let latestPayload = {
   updatedAt: null,
   patch: '16.24.1',
@@ -20,10 +32,84 @@ let latestPayload = {
   records: [],
 };
 
+let latestTierList = {
+  updatedAt: null,
+  patch: '16.24.1',
+  sampleMatches: 0,
+  entries: [],
+};
+
+const scoutCache = new Map();
+
 async function fetchJson(url) {
   const res = await fetch(url, { headers: { 'X-Riot-Token': RIOT_API_KEY } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+function sendJson(req, res, statusCode, data, cacheControl = 'public, max-age=300') {
+  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+  const accept = String(req.headers['accept-encoding'] || '');
+  const baseHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': cacheControl,
+    'Access-Control-Allow-Origin': '*',
+    'Vary': 'Accept-Encoding',
+  };
+
+  if (accept.includes('gzip') && raw.length > 512) {
+    zlib.gzip(raw, (err, zipped) => {
+      if (err) {
+        res.writeHead(statusCode, baseHeaders);
+        res.end(raw);
+        return;
+      }
+      res.writeHead(statusCode, { ...baseHeaders, 'Content-Encoding': 'gzip' });
+      res.end(zipped);
+    });
+    return;
+  }
+
+  res.writeHead(statusCode, baseHeaders);
+  res.end(raw);
+}
+
+function buildTierStats(records) {
+  const buckets = new Map();
+  let totalGames = 0;
+
+  for (const r of records) {
+    const key = `${r.championId}::${r.role || 'MIDDLE'}`;
+    if (!buckets.has(key)) {
+      buckets.set(key, {
+        championId: r.championId,
+        role: r.role || 'MIDDLE',
+        games: 0,
+        wins: 0,
+      });
+    }
+    const b = buckets.get(key);
+    b.games += 1;
+    if (r.win) b.wins += 1;
+    totalGames += 1;
+  }
+
+  const entries = Array.from(buckets.values())
+    .map((b) => {
+      const winRate = b.games > 0 ? Math.round((b.wins / b.games) * 1000) / 10 : 50;
+      const pickRate = totalGames > 0 ? Math.round((b.games / totalGames) * 1000) / 10 : 0;
+      const score = winRate + Math.min(8, pickRate * 0.5);
+      const tier = score >= 57 ? 'S+' : score >= 53 ? 'S' : score >= 49 ? 'A' : 'B';
+      return { ...b, winRate, pickRate, tier };
+    })
+    .sort((a, b) => b.winRate - a.winRate || b.games - a.games);
+
+  return {
+    updatedAt: new Date().toISOString(),
+    patch: latestPayload.patch,
+    sampleMatches: totalGames,
+    entries,
+  };
 }
 
 async function refreshAllRegions() {
@@ -78,64 +164,151 @@ async function refreshAllRegions() {
 
           records.push({
             id: `cloud_${matchId}_${me.championId}`,
-            player: me.riotIdGameName || `Challenger #${i + 1}`,
-            region: r.tag,
             championId: me.championId,
-            championKey: me.championName,
             role,
-            enemyChampion: enemy?.championName || null,
-            kda: `${me.kills}/${me.deaths}/${me.assists}`,
+            playerName: me.riotIdGameName || `Challenger #${i + 1}`,
+            region: r.tag,
             win: Boolean(me.win),
-            playedAt: new Date(detail.info.gameCreation || Date.now()).toISOString(),
-            patch,
-            coreItems,
+            kda: `${me.kills}/${me.deaths}/${me.assists}`,
+            enemyChampionId: enemy?.championId ?? null,
+            enemyChampionName: enemy?.championName ?? null,
+            primaryStyleId: styles[0].style,
+            subStyleId: styles[1].style,
+            selectedPerkIds,
             bootsItem,
-            runePage: {
-              name: `Prio - ${me.championName} (${me.riotIdGameName || r.tag})`,
-              primaryStyleId: styles[0].style,
-              subStyleId: styles[1].style,
-              selectedPerkIds,
-              keystoneName: 'Pro Live',
-              secondaryName: r.tag,
-              reason: `Partida real Challenger ${r.tag} (${me.win ? 'V' : 'D'} ${me.kills}/${me.deaths}/${me.assists}).`,
-            },
-            spellPair: me.summoner1Id && me.summoner2Id ? [me.summoner1Id, me.summoner2Id] : undefined,
-            source: 'Cloud Feed',
+            coreItems,
+            patch,
+            playedAt: new Date(detail.info.gameEndTimestamp || Date.now()).toISOString(),
+            matchId,
           });
         }
       }
     } catch (err) {
-      console.warn(`[worker] Error en ${r.platform}:`, err.message);
+      console.error(`[worker] ${r.tag}:`, err.message);
     }
   }
 
-  latestPayload = {
-    updatedAt: new Date().toISOString(),
-    patch: records[0]?.patch || '16.24.1',
-    totalRecords: records.length,
-    records,
-  };
-  console.log(`[worker] Actualizado: ${records.length} partidas reales.`);
+  if (records.length > 0) {
+    latestPayload = {
+      updatedAt: new Date().toISOString(),
+      patch: records[0].patch || '16.24.1',
+      totalRecords: records.length,
+      records,
+    };
+    latestTierList = buildTierStats(records);
+    console.log(`[worker] Actualizado: ${records.length} builds Pro reales.`);
+  }
 }
 
-const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, totalRecords: latestPayload.totalRecords, updatedAt: latestPayload.updatedAt }));
+async function scoutPlayer(regionInfo, rawRiotId) {
+  const [gameName, tagLine] = rawRiotId.split('#');
+  if (!gameName || !tagLine) return null;
+  const cacheKey = `${regionInfo.platform}:${gameName.toLowerCase()}#${tagLine.toLowerCase()}`;
+  const cached = scoutCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SCOUT_CACHE_MS) return cached.data;
+
+  try {
+    const account = await fetchJson(
+      `https://${regionInfo.routing}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`
+    );
+    const summoner = await fetchJson(
+      `https://${regionInfo.platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`
+    );
+    const entries = await fetchJson(
+      `https://${regionInfo.platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`
+    );
+    const solo = (entries || []).find((e) => e.queueType === 'RANKED_SOLO_5x5') || null;
+    const wins = solo?.wins ?? 0;
+    const losses = solo?.losses ?? 0;
+    const total = wins + losses;
+    const data = {
+      riotId: `${account.gameName}#${account.tagLine}`,
+      level: summoner.summonerLevel ?? null,
+      tier: solo?.tier ?? 'UNRANKED',
+      rank: solo?.rank ?? null,
+      lp: solo?.leaguePoints ?? 0,
+      wins,
+      losses,
+      winRate: total > 0 ? Math.round((wins / total) * 100) : null,
+      hotStreak: Boolean(solo?.hotStreak),
+    };
+    scoutCache.set(cacheKey, { at: Date.now(), data });
+    return data;
+  } catch {
+    return {
+      riotId: rawRiotId,
+      tier: 'UNRANKED',
+      rank: null,
+      lp: 0,
+      wins: 0,
+      losses: 0,
+      winRate: null,
+      hotStreak: false,
+    };
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    res.end();
     return;
   }
-  if (req.url === '/live-pro-builds.json') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' });
-    res.end(JSON.stringify(latestPayload));
+
+  if (url.pathname === '/pro-builds.json') {
+    sendJson(req, res, 200, latestPayload, 'public, max-age=300');
     return;
   }
-  res.writeHead(404);
-  res.end();
+
+  if (url.pathname === '/tier-list.json') {
+    sendJson(req, res, 200, latestTierList, 'public, max-age=300');
+    return;
+  }
+
+  if (url.pathname === '/api/scout') {
+    const regionKey = (url.searchParams.get('region') || 'LA2').toUpperCase();
+    const regionInfo = REGION_MAP[regionKey] || REGION_MAP.LA2;
+    const rawNames = (url.searchParams.get('names') || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    if (!RIOT_API_KEY) {
+      sendJson(req, res, 200, { ok: true, configured: false, region: regionKey, players: [] }, 'no-store');
+      return;
+    }
+
+    const players = (
+      await Promise.all(rawNames.map((n) => scoutPlayer(regionInfo, n)))
+    ).filter(Boolean);
+
+    sendJson(req, res, 200, { ok: true, configured: true, region: regionKey, players }, 'public, max-age=60');
+    return;
+  }
+
+  if (url.pathname === '/health') {
+    sendJson(req, res, 200, {
+      ok: true,
+      configured: Boolean(RIOT_API_KEY),
+      totalRecords: latestPayload.totalRecords,
+      tierEntries: latestTierList.entries.length,
+      updatedAt: latestPayload.updatedAt,
+    }, 'no-store');
+    return;
+  }
+
+  sendJson(req, res, 404, { ok: false, message: 'Not found' }, 'no-store');
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[worker] Prio Cloud Meta Worker activo en :${PORT}`);
+  console.log(`[worker] Prio Cloud Meta Worker v2 escuchando en :${PORT}`);
   void refreshAllRegions();
   setInterval(() => void refreshAllRegions(), REFRESH_MS);
 });

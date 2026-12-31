@@ -6,6 +6,8 @@ import type {
   AdaptiveBuildAdvice,
   AppMode,
   ChampionComboGuide,
+  EnemySpellTimer,
+  EpicObjectiveTimer,
   LiveCoachAlert,
   LiveGameState,
   ProStrategistSnapshot,
@@ -19,6 +21,8 @@ interface LiveCoachViewProps {
   proStrategist?: ProStrategistSnapshot | null;
   liveCoachAlerts?: LiveCoachAlert[];
   comboGuide?: ChampionComboGuide | null;
+  epicTimers?: EpicObjectiveTimer[];
+  enemySpellTimers?: EnemySpellTimer[];
   mode: AppMode;
   onAdjustGold: (payload: { delta?: number; gold?: number }) => void;
   onSelectBrainCase?: (brainCase: string) => void;
@@ -48,6 +52,8 @@ export function LiveCoachView({
   proStrategist = null,
   liveCoachAlerts = [],
   comboGuide = null,
+  epicTimers = [],
+  enemySpellTimers = [],
   mode,
   onAdjustGold,
   onSelectBrainCase,
@@ -55,6 +61,31 @@ export function LiveCoachView({
 }: LiveCoachViewProps) {
   const [selectedOptionId, setSelectedOptionId] = useState<'spike' | 'respuesta' | 'flexible'>('spike');
   const [activeDemoCase, setActiveDemoCase] = useState<string | null>(null);
+  const [copiedTimers, setCopiedTimers] = useState(false);
+
+  const toggleSpellTimer = async (championName: string, spell: 'flash' | 'tp' | 'ignite') => {
+    const existing = enemySpellTimers.find(
+      (t) => t.championName.toLowerCase() === championName.toLowerCase() && t.spell === spell
+    );
+    try {
+      await fetch('/api/live/spell-timer', {
+        method: existing ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ championName, spell }),
+      });
+    } catch {
+      // Silencioso
+    }
+  };
+
+  const copyTimersToChat = () => {
+    if (!enemySpellTimers.length) return;
+    const text = enemySpellTimers.map((t) => `${t.championName} ${t.label} ${t.readyClock}`).join(' | ');
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopiedTimers(true);
+      setTimeout(() => setCopiedTimers(false), 1800);
+    });
+  };
 
   if (!liveGame || !adaptiveBuild) {
     return (
@@ -93,6 +124,46 @@ export function LiveCoachView({
   return (
     <div className="space-y-5">
       {/* === POR ENCIMA DEL PLIEGUE (SIN splash para escaneo instantáneo) === */}
+
+      {/* Objetivos Épicos (100% legal desde Riot :2999) */}
+      {epicTimers.length > 0 && (
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          aria-label="Timers de objetivos épicos"
+        >
+          {epicTimers.map((obj) => (
+            <div
+              key={obj.id}
+              className={`hex-panel flex items-center justify-between rounded-[3px] px-3 py-2 text-[12px] ${
+                obj.status === 'alive'
+                  ? 'border-[#34D399]/50'
+                  : obj.status === 'gone'
+                    ? 'opacity-55'
+                    : ''
+              }`}
+            >
+              <span className="font-bold uppercase tracking-[0.06em] text-[#CBD5E1]">
+                {obj.label}
+              </span>
+              <span
+                className={`font-bold tabular-nums ${
+                  obj.status === 'alive'
+                    ? 'text-[#34D399]'
+                    : obj.status === 'gone'
+                      ? 'text-[#64748B]'
+                      : 'text-[#E9B949]'
+                }`}
+              >
+                {obj.status === 'alive'
+                  ? 'VIVO'
+                  : obj.status === 'gone'
+                    ? 'FIN'
+                    : formatClock(obj.remainingSec)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Benchmarks en vivo (estilo Blitz + Porofessor) */}
       {adaptiveBuild.liveBenchmarks && (() => {
@@ -134,6 +205,79 @@ export function LiveCoachView({
           </div>
         );
       })()}
+
+      {/* Tracker clicable de Hechizos Enemigos (100% legal: accionado por el jugador) */}
+      {liveGame.enemies.length > 0 && (
+        <section className="hex-panel rounded-[3px] p-3" aria-label="Tracker de hechizos enemigos">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#22D3EE]">
+                Tracker de Hechizos Enemigos
+              </p>
+              <p className="text-[11px] text-[#94ADC7]">
+                Toca F, TP o IG cuando un rival lo gaste (clic de nuevo para limpiar).
+              </p>
+            </div>
+            {enemySpellTimers.length > 0 && (
+              <button
+                type="button"
+                onClick={copyTimersToChat}
+                className="hex-btn-ghost rounded-[3px] px-2.5 py-1 text-[11px] font-bold text-[#E9B949]"
+              >
+                {copiedTimers ? 'Copiado ✓' : 'Copiar al chat'}
+              </button>
+            )}
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-5">
+            {liveGame.enemies.slice(0, 5).map((en) => (
+              <div
+                key={en.championName}
+                className="flex flex-col gap-1.5 rounded-[3px] border border-white/[0.08] bg-[#060C16]/75 p-2"
+              >
+                <div className="flex items-center gap-2">
+                  {en.iconUrl && (
+                    <img
+                      src={en.iconUrl}
+                      alt={en.championName}
+                      className="h-6 w-6 rounded-[2px] border border-white/[0.14] object-cover"
+                    />
+                  )}
+                  <span className="truncate text-[12px] font-bold text-[#F0F6FC]">
+                    {en.championName}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {([
+                    ['flash', 'F'],
+                    ['tp', 'TP'],
+                    ['ignite', 'IG'],
+                  ] as const).map(([spellKey, label]) => {
+                    const active = enemySpellTimers.find(
+                      (t) =>
+                        t.championName.toLowerCase() === en.championName.toLowerCase() &&
+                        t.spell === spellKey
+                    );
+                    return (
+                      <button
+                        key={spellKey}
+                        type="button"
+                        onClick={() => void toggleSpellTimer(en.championName, spellKey)}
+                        className={`rounded-[2px] border py-1 text-[10.5px] font-bold tabular-nums transition ${
+                          active
+                            ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#FB7185]'
+                            : 'border-[#1E3048] bg-[#0A1322] text-[#94ADC7] hover:border-[#22D3EE] hover:text-[#F0F6FC]'
+                        }`}
+                      >
+                        {active ? formatClock(active.remainingSec) : label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* La Losa (única): Opciones para tu próximo back */}
       <PrioritySlab

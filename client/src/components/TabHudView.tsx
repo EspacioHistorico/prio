@@ -138,6 +138,49 @@ export function TabHudView() {
             )}
           </div>
 
+          {/* Tira compacta de Objetivos Épicos + Hechizos en recarga */}
+          {((data.epicTimers && data.epicTimers.length > 0) ||
+            (data.enemySpellTimers && data.enemySpellTimers.length > 0)) && (
+            <div className="space-y-1 border-b border-[#1B2A3E] bg-[#070E1A] px-2.5 py-1.5 text-[10px] tabular-nums">
+              {data.epicTimers && data.epicTimers.length > 0 && (
+                <div className="flex items-center justify-between gap-1">
+                  {data.epicTimers.map((obj) => (
+                    <span key={obj.id} className="truncate">
+                      <span className="text-[#8BA0B8]">{obj.label.slice(0, 4)}:</span>{' '}
+                      <strong
+                        className={
+                          obj.status === 'alive'
+                            ? 'text-[#34D399]'
+                            : obj.status === 'gone'
+                              ? 'text-[#64748B]'
+                              : 'text-[#E9B949]'
+                        }
+                      >
+                        {obj.status === 'alive'
+                          ? 'VIVO'
+                          : obj.status === 'gone'
+                            ? 'FIN'
+                            : `${Math.floor(obj.remainingSec / 60)}:${String(obj.remainingSec % 60).padStart(2, '0')}`}
+                      </strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {data.enemySpellTimers && data.enemySpellTimers.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {data.enemySpellTimers.slice(0, 4).map((st) => (
+                    <span
+                      key={`${st.championName}-${st.spell}`}
+                      className="rounded-[2px] border border-[#FB7185]/50 bg-[#FB7185]/15 px-1 py-0 text-[9.5px] font-bold text-[#FB7185]"
+                    >
+                      {st.championName} {st.label} {st.readyClock}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-1.5 p-3">
             {data.brain ? (
               <>

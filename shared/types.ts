@@ -360,6 +360,8 @@ export interface TabHudSnapshot {
   formation?: { code: string; name: string; roleDuty: string } | null;
   comboGuide?: ChampionComboGuide | null;
   liveAlerts?: LiveCoachAlert[];
+  epicTimers?: EpicObjectiveTimer[];
+  enemySpellTimers?: EnemySpellTimer[];
   practiceCoach?: {
     championName: string;
     level: number;
@@ -1243,6 +1245,60 @@ export interface ProStrategistSnapshot {
   proCoachTip: string;
 }
 
+export interface EpicObjectiveTimer {
+  id: 'dragon' | 'grubs' | 'herald' | 'baron' | 'elder';
+  label: string;
+  status: 'alive' | 'respawning' | 'upcoming' | 'gone';
+  remainingSec: number;
+  nextSpawnSec: number;
+}
+
+export interface EnemySpellTimer {
+  championName: string;
+  spell: 'flash' | 'tp' | 'ignite';
+  label: 'F' | 'TP' | 'IG';
+  expiresAtGameSec: number;
+  remainingSec: number;
+  readyClock: string;
+}
+
+export interface AramBuildGuide {
+  championId: number;
+  championKey: string;
+  championName: string;
+  iconUrl: string;
+  patch: string;
+  playstyleTag: string;
+  spells: { d: LoadoutSpellInfo & { key: 'D' }; f: LoadoutSpellInfo & { key: 'F' }; reason: string };
+  runePage: RunePagePayload;
+  starters: { itemId: number; name: string; iconUrl: string }[];
+  boots: { itemId: number; name: string; iconUrl: string } | null;
+  core: { itemId: number; name: string; iconUrl: string }[];
+  situational: { itemId: number; name: string; iconUrl: string }[];
+  aramTips: string[];
+}
+
+export interface ArenaAugmentRec {
+  name: string;
+  tier: 'S+' | 'S' | 'A';
+  rarity: 'Prismático' | 'Oro' | 'Plata';
+  why: string;
+}
+
+export interface ArenaBuildGuide {
+  championId: number;
+  championKey: string;
+  championName: string;
+  iconUrl: string;
+  patch: string;
+  archetypeLabel: string;
+  prismaticItems: { name: string; why: string }[];
+  core: { itemId: number; name: string; iconUrl: string }[];
+  augments: ArenaAugmentRec[];
+  bestDuos: { championKey: string; championName: string; iconUrl: string; synergy: string }[];
+  arenaTips: string[];
+}
+
 export interface AppSnapshot {
   mode: AppMode;
   simulatorScenario: SimulatorScenario;
@@ -1262,6 +1318,8 @@ export interface AppSnapshot {
   proStrategist?: ProStrategistSnapshot | null;
   liveCoachAlerts?: LiveCoachAlert[];
   playerComboGuide?: ChampionComboGuide | null;
+  epicTimers?: EpicObjectiveTimer[];
+  enemySpellTimers?: EnemySpellTimer[];
   overlayHint?: OverlayHint;
   historyRevision: number;
   lastUpdated: string;

@@ -521,9 +521,23 @@ export function SettingsModal({
           <div className="space-y-3 border-t border-[#1B2A3E] pt-4">
             <h3 className="text-[15px] font-semibold text-[#F0F6FC]">Mini-Overlay sobre LoL</h3>
             {overlayHint?.needsBorderless && (
-              <p className="border-l-2 border-[#E9B949] pl-3 text-[13px] text-[#F0F6FC]">
-                Para ver el overlay, en LoL ve a Ajustes → Video → Modo de ventana → Sin bordes.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#E9B949] pl-3 text-[13px] text-[#F0F6FC]">
+                <span>Para ver el overlay, activa Sin bordes en League of Legends.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void fetch('/api/system/enable-borderless', { method: 'POST' })
+                      .then((r) => r.json())
+                      .then((d: { message?: string }) => {
+                        setDesktopNotice(d.message || 'Listo.');
+                      })
+                      .catch(() => setDesktopNotice('Error al actualizar game.cfg.'));
+                  }}
+                  className="hex-btn-gold shrink-0 rounded-[3px] px-2.5 py-1 text-[11.5px] font-bold"
+                >
+                  Activar Sin Bordes
+                </button>
+              </div>
             )}
             <label className="flex cursor-pointer items-start gap-2 text-[13px] text-[#F0F6FC]">
               <input

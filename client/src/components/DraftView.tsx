@@ -13,6 +13,7 @@ import type {
   RunePagePayload,
 } from '../../../shared/types';
 import { ChampionSplash } from './ChampionSplash';
+import { GameModesCockpit, type DraftGameMode } from './GameModesCockpit';
 import { PrioritySlab } from './PrioritySlab';
 import { ProBuildsCockpit } from './ProBuildsCockpit';
 
@@ -103,6 +104,7 @@ export function DraftView({
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [preview, setPreview] = useState<LoadoutPreview | null>(null);
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'AD' | 'AP' | 'CC'>('ALL');
+  const [draftMode, setDraftMode] = useState<DraftGameMode>('classic');
   const [copiedChat, setCopiedChat] = useState(false);
 
   // === Explorador Universal de 173 campeones ===
@@ -340,27 +342,59 @@ export function DraftView({
             </select>
           </div>
 
-          <div className="flex items-center gap-2 text-[12px]">
-            <span className="font-semibold text-[#94ADC7]">Destello:</span>
-            {(['D', 'F'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => onChangeFlashKey(k)}
-                className={`min-h-[26px] min-w-[28px] rounded-[2px] border text-[12px] font-bold ${
-                  flashKey === k
-                    ? 'border-[#E9B949] bg-[#E9B949] text-[#06090F]'
-                    : 'border-[#1E3048] text-[#8BA0B8] hover:text-[#F0F6FC]'
-                }`}
-              >
-                {k}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3 text-[12px]">
+            <div className="inline-flex overflow-hidden rounded-[3px] border border-[#1E3048] bg-[#050910]" role="group" aria-label="Modo de juego">
+              {([
+                ['classic', 'Grieta'],
+                ['aram', 'ARAM'],
+                ['arena', 'Arena'],
+              ] as [DraftGameMode, string][]).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={draftMode === m}
+                  onClick={() => setDraftMode(m)}
+                  className={`min-h-[26px] px-2.5 text-[11px] font-bold uppercase tracking-[0.05em] transition ${
+                    draftMode === m
+                      ? m === 'arena'
+                        ? 'bg-[#C084FC] text-[#050910]'
+                        : 'bg-[#22D3EE] text-[#050910]'
+                      : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[#94ADC7]">Destello:</span>
+              {(['D', 'F'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => onChangeFlashKey(k)}
+                  className={`min-h-[26px] min-w-[28px] rounded-[2px] border text-[12px] font-bold ${
+                    flashKey === k
+                      ? 'border-[#E9B949] bg-[#E9B949] text-[#06090F]'
+                      : 'border-[#1E3048] text-[#8BA0B8] hover:text-[#F0F6FC]'
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Cockpit compacto de 3 columnas para el campeón seleccionado */}
-        {activeRec ? (
+        {/* Cockpit compacto de 3 columnas o modos ARAM / Arena */}
+        {draftMode !== 'classic' && activeRec ? (
+          <GameModesCockpit
+            championKey={activeRec.championKey}
+            mode={draftMode}
+            busy={busy}
+            onImportRunes={onImportRunes}
+          />
+        ) : activeRec ? (
           <PrioritySlab
             label={
               enemyLaner
@@ -760,7 +794,53 @@ export function DraftView({
           )}
         </div>
 
-        {/* Grid compacto de 3 columnas: Builds (Pro/OTP Libre) | Runas + Habilidades | Hechizos + Build + Combos */}
+        {/* Selector rápido de modo de juego (Grieta / ARAM / Arena) */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="inline-flex overflow-hidden rounded-[3px] border border-[#1E3048] bg-[#050910]"
+            role="group"
+            aria-label="Modo de juego"
+          >
+            {([
+              ['classic', 'Grieta'],
+              ['aram', 'ARAM'],
+              ['arena', 'Arena'],
+            ] as [DraftGameMode, string][]).map(([m, label]) => (
+              <button
+                key={`cs-${m}`}
+                type="button"
+                aria-pressed={draftMode === m}
+                onClick={() => setDraftMode(m)}
+                className={`min-h-[28px] px-3 text-[11px] font-bold uppercase tracking-[0.06em] transition ${
+                  draftMode === m
+                    ? m === 'arena'
+                      ? 'bg-[#C084FC] text-[#050910]'
+                      : 'bg-[#22D3EE] text-[#050910]'
+                    : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="text-[11px] font-semibold text-[#94ADC7]">
+            {draftMode === 'aram'
+              ? 'Abismo de los Lamentos · 173 campeones'
+              : draftMode === 'arena'
+                ? 'Arena 2v2v2v2 · Aumentos y Prismáticos'
+                : 'Grieta del Invocador · Builds Meta / Win / Pro'}
+          </span>
+        </div>
+
+        {/* Grid compacto de 3 columnas o modos ARAM / Arena */}
+        {draftMode !== 'classic' ? (
+          <GameModesCockpit
+            championKey={topPick.championKey}
+            mode={draftMode}
+            busy={busy}
+            onImportRunes={onImportRunes}
+          />
+        ) : (
         <ProBuildsCockpit
           recommendation={topPick}
           patchVersion={patchVersion}
@@ -776,6 +856,7 @@ export function DraftView({
           onImportRunes={onImportRunes}
           onImportSpells={onImportSpells}
         />
+        )}
 
         {/* Barra inferior compacta: Destello (D/F) + Auto al fijar + Partes */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#1B2A3E] pt-2.5 text-[12px] text-[#F0F6FC]">

@@ -62,6 +62,7 @@ export default function App() {
     role: null,
   });
   const [borderlessDismissed, setBorderlessDismissed] = useState(false);
+  const [borderlessBusy, setBorderlessBusy] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
@@ -147,6 +148,22 @@ export default function App() {
   const handleImportRunes = async (runePage: RunePagePayload) => {
     const res = await importRunes(runePage);
     setToast({ type: res.ok ? 'success' : 'error', message: res.message });
+  };
+
+  const handleEnableBorderless = async () => {
+    setBorderlessBusy(true);
+    try {
+      const res = await fetch('/api/system/enable-borderless', { method: 'POST' });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      setToast({
+        type: data.ok ? 'success' : 'error',
+        message: data.message || 'No se pudo cambiar game.cfg.',
+      });
+    } catch {
+      setToast({ type: 'error', message: 'Error comunicando con Prio local.' });
+    } finally {
+      setBorderlessBusy(false);
+    }
   };
 
   if (!snapshot) {
@@ -246,13 +263,23 @@ export default function App() {
                   (Runas, hechizos y tienda funcionan igual en Pantalla completa.)
                 </span>
               </p>
-              <button
-                type="button"
-                onClick={() => setBorderlessDismissed(true)}
-                className="hex-btn-ghost shrink-0 rounded-[3px] px-3 py-1 text-[12px] font-semibold"
-              >
-                Entendido
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={borderlessBusy}
+                  onClick={() => void handleEnableBorderless()}
+                  className="hex-btn-gold rounded-[3px] px-3 py-1 text-[12px] font-bold disabled:opacity-50"
+                >
+                  {borderlessBusy ? 'Aplicando...' : 'Activar Sin Bordes (1 clic)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBorderlessDismissed(true)}
+                  className="hex-btn-ghost shrink-0 rounded-[3px] px-3 py-1 text-[12px] font-semibold"
+                >
+                  Entendido
+                </button>
+              </div>
             </div>
           )}
 
@@ -384,6 +411,8 @@ export default function App() {
             proStrategist={snapshot.proStrategist ?? null}
             liveCoachAlerts={snapshot.liveCoachAlerts ?? []}
             comboGuide={snapshot.playerComboGuide ?? null}
+            epicTimers={snapshot.epicTimers ?? []}
+            enemySpellTimers={snapshot.enemySpellTimers ?? []}
             mode={snapshot.mode}
             onAdjustGold={(payload) => void adjustSimulatedGold(payload)}
             onSelectBrainCase={(brainCase) => void selectDemoBrainCase(brainCase)}

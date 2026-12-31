@@ -37,6 +37,16 @@ export function MobileDeckView() {
     return () => clearInterval(id);
   }, [fetchState]);
 
+  useEffect(() => {
+    if (snapshot?.phase === 'ReadyCheck') {
+      try {
+        navigator.vibrate?.([220, 100, 220]);
+      } catch {
+        // Dispositivo sin soporte de vibración
+      }
+    }
+  }, [snapshot?.phase]);
+
   const sendPost = async (url: string, body: unknown, okMsg: string) => {
     const res = await fetch(`${url}?token=${encodeURIComponent(token)}`, {
       method: 'POST',
@@ -91,6 +101,15 @@ export function MobileDeckView() {
       {notice && (
         <div className="mb-3 rounded-[2px] border border-[#34D399] bg-[#0B1E1A] p-2 text-center text-[12px] font-bold text-[#34D399]">
           {notice}
+        </div>
+      )}
+
+      {snapshot?.phase === 'ReadyCheck' && (
+        <div className="mb-3 animate-pulse rounded-[3px] border border-[#E9B949] bg-[#211A0A] p-3 text-center">
+          <p className="text-[14px] font-bold uppercase tracking-[0.06em] text-[#E9B949]">
+            ¡Partida encontrada!
+          </p>
+          <p className="text-[12px] text-[#F0F6FC]">Vuelve al PC para aceptar la cola.</p>
         </div>
       )}
 
@@ -228,6 +247,95 @@ export function MobileDeckView() {
               <p className="text-[11px] font-bold uppercase text-[#34D399]">Cerebro Táctico</p>
               <p className="mt-1 text-[15px] font-bold">{snapshot.tacticalBrain.primaryPlay.title}</p>
               <p className="mt-0.5 text-[12px] text-[#94ADC7]">{snapshot.tacticalBrain.primaryPlay.reason}</p>
+            </div>
+          )}
+
+          {snapshot.epicTimers && snapshot.epicTimers.length > 0 && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {snapshot.epicTimers.map((obj) => (
+                <div
+                  key={obj.id}
+                  className="flex items-center justify-between rounded-[2px] border border-[#1B2A3E] bg-[#0B121E] px-2.5 py-2 text-[12px]"
+                >
+                  <span className="font-bold uppercase text-[#94ADC7]">{obj.label}</span>
+                  <span
+                    className={`font-bold tabular-nums ${
+                      obj.status === 'alive'
+                        ? 'text-[#34D399]'
+                        : obj.status === 'gone'
+                          ? 'text-[#64748B]'
+                          : 'text-[#E9B949]'
+                    }`}
+                  >
+                    {obj.status === 'alive'
+                      ? 'VIVO'
+                      : obj.status === 'gone'
+                        ? 'FIN'
+                        : `${Math.floor(obj.remainingSec / 60)}:${String(obj.remainingSec % 60).padStart(2, '0')}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {snapshot.liveGame && snapshot.liveGame.enemies.length > 0 && (
+            <div className="space-y-1.5 rounded-[2px] border border-[#1B2A3E] bg-[#0B121E] p-3">
+              <p className="text-[11px] font-bold uppercase text-[#22D3EE]">
+                Tracker Enemigo (1 toque)
+              </p>
+              {snapshot.liveGame.enemies.slice(0, 5).map((en) => {
+                const fActive = (snapshot.enemySpellTimers || []).find(
+                  (t) =>
+                    t.championName.toLowerCase() === en.championName.toLowerCase() &&
+                    t.spell === 'flash'
+                );
+                const tpActive = (snapshot.enemySpellTimers || []).find(
+                  (t) =>
+                    t.championName.toLowerCase() === en.championName.toLowerCase() &&
+                    t.spell === 'tp'
+                );
+                return (
+                  <div key={en.championName} className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-bold">{en.championName}</span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void sendPost(
+                            '/api/live/spell-timer',
+                            { championName: en.championName, spell: 'flash' },
+                            `${en.championName} F marcado`
+                          )
+                        }
+                        className={`min-h-[34px] min-w-[54px] rounded-[2px] border px-2 text-[11px] font-bold tabular-nums ${
+                          fActive
+                            ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#FB7185]'
+                            : 'border-[#1E3048] text-[#CBD5E1]'
+                        }`}
+                      >
+                        {fActive ? fActive.readyClock : 'F'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void sendPost(
+                            '/api/live/spell-timer',
+                            { championName: en.championName, spell: 'tp' },
+                            `${en.championName} TP marcado`
+                          )
+                        }
+                        className={`min-h-[34px] min-w-[54px] rounded-[2px] border px-2 text-[11px] font-bold tabular-nums ${
+                          tpActive
+                            ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#FB7185]'
+                            : 'border-[#1E3048] text-[#CBD5E1]'
+                        }`}
+                      >
+                        {tpActive ? tpActive.readyClock : 'TP'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

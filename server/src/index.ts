@@ -22,7 +22,7 @@ import type {
   UserConfig,
 } from '../../shared/types.js';
 import { loadConfig, saveConfig } from './config.js';
-import { readLolWindowMode } from './connectors/gameCfg.js';
+import { enableLolBorderlessMode, readLolWindowMode } from './connectors/gameCfg.js';
 import {
   fetchGameflowMapId,
   importRunePageToLcu,
@@ -39,6 +39,14 @@ import { getPatchVersion, refreshDDragonCache } from './ddragon.js';
 import { computeAdaptiveBuild } from './engines/adaptiveBuildEngine.js';
 import { getChampionCatalog, resolveChampion } from './engines/championMeta.js';
 import { analyzeDraft, buildSingleChampionDraftView } from './engines/draftEngine.js';
+import {
+  computeEnemySpellTimers,
+  computeEpicObjectiveTimers,
+  computeSpellExpirySec,
+  type RawEnemySpellTimer,
+  type TrackedSpell,
+} from './engines/epicTimersEngine.js';
+import { buildAramGuide, buildArenaGuide } from './engines/gameModesEngine.js';
 import { generateGameplan30s } from './engines/gameplanEngine.js';
 import { itemSetContentHash } from './engines/itemSetBuilder.js';
 import { buildOverlaySnapshot } from './engines/overlayBuilder.js';
@@ -152,6 +160,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   let hasSyncedCurrentLcuSession = false;
   let lastLoadoutState: LoadoutExecutionState | null = null;
   let isStopping = false;
+  const manualSpellTimers = new Map<string, RawEnemySpellTimer>();
 
   let liveSession: LiveSessionCache = {
     champSelect: null,
@@ -267,6 +276,8 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
         proStrategist: simStrategist,
         liveCoachAlerts: simReactive.alerts,
         playerComboGuide: simReactive.comboGuide,
+        epicTimers: computeEpicObjectiveTimers(simLive),
+        enemySpellTimers: computeEnemySpellTimers(manualSpellTimers.values(), simLive.gameTime),
         autopsy: simAutopsy,
         activeMission,
         profile: historyService.getProfile('simulator', config),
@@ -343,6 +354,10 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       proStrategist: liveStrategist,
       liveCoachAlerts: liveReactive?.alerts ?? [],
       playerComboGuide: liveReactive?.comboGuide ?? null,
+      epicTimers: computeEpicObjectiveTimers(liveGame),
+      enemySpellTimers: liveGame
+        ? computeEnemySpellTimers(manualSpellTimers.values(), liveGame.gameTime)
+        : [],
       autopsy: cachedLiveAutopsy,
       activeMission,
       profile: historyService.getProfile('live', config),
@@ -590,6 +605,97 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
   app.post('/api/mobile/disable', async (_req, res) => {
     const status = await mobileBridge.disable();
     res.json({ ok: true, status });
+  });
+
+  // === Sprint 11: Borderless 1-clic + Timers de hechizos + ARAM / Arena ===
+  app.post('/api/system/enable-borderless', (_req, res) => {
+    if (liveClientConnected) {
+      res.status(409).json({
+        ok: false,
+        message: 'Cierra la partida actual de LoL antes de modificar game.cfg.',
+      });
+      return;
+    }
+    const result = enableLolBorderlessMode(config.lolInstallPath);
+    if (result.ok) {
+      pushToast('success', result.message);
+      broadcast(true);
+      res.json(result);
+    } else {
+      res.status(400).json(result);
+    }
+  });
+
+  app.post('/api/live/spell-timer', (req, res) => {
+    const body = (req.body || {}) as {
+      championName?: string;
+      spell?: string;
+      reduced?: boolean;
+    };
+    const championName = String(body.championName || '').trim().slice(0, 40);
+    const spell = String(body.spell || '').toLowerCase() as TrackedSpell;
+    if (!championName || !['flash', 'tp', 'ignite'].includes(spell)) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Especifica championName y spell (flash, tp o ignite).',
+      });
+      return;
+    }
+    const currentSnap = buildSnapshot();
+    const gameTime = currentSnap.liveGame?.gameTime ?? 0;
+    const key = `${championName.toLowerCase()}::${spell}`;
+    const expiresAtGameSec = computeSpellExpirySec(gameTime, spell, Boolean(body.reduced));
+    manualSpellTimers.set(key, { championName, spell, expiresAtGameSec });
+    broadcast(true);
+    res.json({
+      ok: true,
+      timers: computeEnemySpellTimers(manualSpellTimers.values(), gameTime),
+    });
+  });
+
+  app.delete('/api/live/spell-timer', (req, res) => {
+    const body = (req.body || {}) as { championName?: string; spell?: string };
+    const championName = String(body.championName || '').trim().toLowerCase();
+    const spell = String(body.spell || '').trim().toLowerCase();
+    if (championName && spell) {
+      manualSpellTimers.delete(`${championName}::${spell}`);
+    } else if (championName) {
+      for (const k of Array.from(manualSpellTimers.keys())) {
+        if (k.startsWith(`${championName}::`)) manualSpellTimers.delete(k);
+      }
+    } else {
+      manualSpellTimers.clear();
+    }
+    const currentSnap = buildSnapshot();
+    const gameTime = currentSnap.liveGame?.gameTime ?? 0;
+    broadcast(true);
+    res.json({
+      ok: true,
+      timers: computeEnemySpellTimers(manualSpellTimers.values(), gameTime),
+    });
+  });
+
+  app.get('/api/modes/aram/:ref', (req, res) => {
+    const rawRef = decodeURIComponent(req.params.ref || '').trim();
+    const numeric = /^\d+$/.test(rawRef) ? Number(rawRef) : rawRef;
+    const guide = buildAramGuide(numeric, config.flashKey);
+    if (!guide) {
+      res.status(404).json({ ok: false, code: 'INVALID_INPUT', message: 'Campeón no encontrado.' });
+      return;
+    }
+    res.json({ ok: true, guide });
+  });
+
+  app.get('/api/modes/arena/:ref', (req, res) => {
+    const rawRef = decodeURIComponent(req.params.ref || '').trim();
+    const numeric = /^\d+$/.test(rawRef) ? Number(rawRef) : rawRef;
+    const guide = buildArenaGuide(numeric);
+    if (!guide) {
+      res.status(404).json({ ok: false, code: 'INVALID_INPUT', message: 'Campeón no encontrado.' });
+      return;
+    }
+    res.json({ ok: true, guide });
   });
 
   app.get('/api/champions/:ref/builds', (req, res) => {

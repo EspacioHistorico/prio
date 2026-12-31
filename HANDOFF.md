@@ -2,6 +2,19 @@
 
 > Última actualización: **2026-12-31** por **Antigravity**
 
+## Sprint 11 — **COMPLETO** (Super-Pack Local + Cloud Meta Worker v2)
+- **Activador 1-clic de Sin Bordes (`server/src/connectors/gameCfg.ts`, `App.tsx`, `SettingsModal.tsx`):** `enableLolBorderlessMode` respalda `Config/game.cfg.prio-backup` (una sola vez, nunca sobrescribe), cambia `WindowMode=2` de forma atómica (`POST /api/system/enable-borderless`, rechazando con `409` si hay partida en vivo).
+- **Timers legales de Objetivos Épicos + Tracker clicable de Hechizos Enemigos (`server/src/engines/epicTimersEngine.ts`, `LiveCoachView.tsx`, `TabHudView.tsx`, `MobileDeckView.tsx`):**
+  - `Dragón / Anciano`, `Larvas`, `Heraldo`, `Barón` desde `:2999`.
+  - Botones `F / TP / IG` por enemigo (`POST` / `DELETE /api/live/spell-timer`) + **`Copiar al chat`**, tira compacta dentro de la columna lateral izquierda de `TabHudView`, y botones de 1 toque + alerta `ReadyCheck` con vibración en **Android QR (`MobileDeckView`)**.
+  - **0 palabras prohibidas** y `lcuWrite.ts` 100% intacto (sin riesgo con Riot Vanguard).
+- **Modos ARAM y Arena 2v2v2v2 para los 173/173 campeones (`server/src/engines/gameModesEngine.ts`, `GameModesCockpit.tsx`, `DraftView.tsx`):**
+  - Selector **`Grieta | ARAM | Arena`** en `Draft` (tanto en Explorador como en Champ Select/Demo).
+  - **ARAM:** `GET /api/modes/aram/:ref` — Bola de Nieve / hechizos (`D`/`F`), runas importables (`Prio - ARAM ...`), build completa y 3 tips.
+  - **Arena:** `GET /api/modes/arena/:ref` — 6 Aumentos (`S+/S/A`, `Prismático/Oro/Plata`), 3 ítems Prismáticos, 3 mejores dúos con retrato y 3 tips.
+- **Cloud Meta Worker v2 (`cloud-meta-worker/index.mjs`):** compresión **gzip**, endpoint **`/tier-list.json`** (WR%/PR% real de Challenger) y **`/api/scout`** (caché 5 min) listos para desplegar en **Railway Hobby (\$5/mes)** junto a `espacio-historico-app` (proyección combinada ~\$1.60–\$2.40/mes).
+- **Verificación:** `typecheck` + `desktop:typecheck` 0 errores · **`213/213` tests** (`sprint11-superpack.test.ts` 5/5 + `s2-f1.test.ts` 11/11 en solitario) · QA visual en navegador (`PORT=4749`, 5/5 PASS, 0 errores de consola, `tab-hud` centro y base 100% libres) · instalador **`Prio Setup 0.1.0.exe`**.
+
 ## Rediseño Visual **SUPERIOR SSS** + **Stitch Design Studio** — **COMPLETO**
 - **Stitch Design Studio (en vivo en chat):** proyecto **`Prio — SSS Hextech Masterpiece`** (`https://stitch.google.com/projects/16358048322474268358`) con `DESIGN.md` y 2 pantallas bandera `1440×900` (`Prio SSS — Draft & Pro Builds Cockpit` y `Prio SSS — Centro Táctico En Vivo`).
 - **Fondo Hextech Obsidiana a medida:** `client/public/prio-sss-backdrop.jpg` (generado en 16:9: anillos de astrolabio Hextech en latón dorado, energía cian/zafiro y centro obsidiana limpio para cristal esmerilado).
