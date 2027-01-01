@@ -90,7 +90,7 @@ export function adaptRunePageForMatchup(
   const tags = enemyMeta.tags || [];
 
   if (tags.includes('heavyCC')) {
-    if (perkIds.length >= 9) perkIds[7] = 5013; // Tenacity & Slow Resist shard
+    if (perkIds.length >= 9) perkIds[8] = 5013; // Fila 3 (Defensa): Tenacidad y resistencia a ralentizaciones
     reason = `Adaptado vs ${enemyMeta.name}: Tenacidad contra control de masas.`;
   } else if (enemyMeta.archetype === 'assassin' || tags.includes('assassin') || tags.includes('earlyDominant') || tags.includes('dive')) {
     if (perkIds.length >= 9) perkIds[8] = 5001; // HP scaling/survivability

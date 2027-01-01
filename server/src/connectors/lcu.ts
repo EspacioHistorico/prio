@@ -914,6 +914,20 @@ function backupOriginalRunePage(page: RawLcuPerkPage): void {
   }
 }
 
+const VALID_OFFENSE_SHARDS = new Set([5008, 5005, 5007]);
+const VALID_FLEX_SHARDS = new Set([5008, 5010, 5001]);
+const VALID_DEFENSE_SHARDS = new Set([5011, 5013, 5001]);
+
+export function sanitizeRunePerkIds(perkIds: number[]): number[] {
+  const next = [...perkIds];
+  if (next.length >= 9) {
+    if (!VALID_OFFENSE_SHARDS.has(next[6])) next[6] = 5008;
+    if (!VALID_FLEX_SHARDS.has(next[7])) next[7] = 5008;
+    if (!VALID_DEFENSE_SHARDS.has(next[8])) next[8] = 5001;
+  }
+  return next;
+}
+
 export async function importRunePageToLcu(
   lolInstallPath: string,
   runePage: RunePagePayload,
@@ -941,6 +955,7 @@ export async function importRunePageToLcu(
     };
   }
 
+  const safePerkIds = sanitizeRunePerkIds(runePage.selectedPerkIds);
   const existingPrio = pages.find((p) => p.isEditable && p.name.startsWith('Prio - '));
   let backup: {
     name: string;
@@ -962,7 +977,7 @@ export async function importRunePageToLcu(
           name: runePage.name,
           primaryStyleId: runePage.primaryStyleId,
           subStyleId: runePage.subStyleId,
-          selectedPerkIds: runePage.selectedPerkIds,
+          selectedPerkIds: safePerkIds,
           current: true,
         },
         { requestFn: req }
@@ -1010,7 +1025,7 @@ export async function importRunePageToLcu(
         name: runePage.name,
         primaryStyleId: runePage.primaryStyleId,
         subStyleId: runePage.subStyleId,
-        selectedPerkIds: runePage.selectedPerkIds,
+        selectedPerkIds: safePerkIds,
         current: true,
       },
       { requestFn: req }
@@ -1052,7 +1067,7 @@ export async function importRunePageToLcu(
               name: runePage.name,
               primaryStyleId: runePage.primaryStyleId,
               subStyleId: runePage.subStyleId,
-              selectedPerkIds: runePage.selectedPerkIds,
+              selectedPerkIds: safePerkIds,
               current: true,
             },
             { requestFn: req }

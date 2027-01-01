@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeChampSelect } from '../../connectors/lcu.js';
+import { normalizeChampSelect, sanitizeRunePerkIds } from '../../connectors/lcu.js';
+import { resolveChampion } from '../championMeta.js';
+import { adaptRunePageForMatchup } from '../draftEngine.js';
 
 describe('Sprint 23 — Champ Select auto-flow phase detection', () => {
   it('devuelve subPhase BAN cuando es turno de baneo del jugador', () => {
@@ -129,5 +131,35 @@ describe('Sprint 23 — Champ Select auto-flow phase detection', () => {
     expect(cs.subPhase).toBe('FINALIZATION');
     expect(cs.playerLock?.locked).toBe(true);
     expect(cs.playerLock?.championId).toBe(17);
+  });
+});
+
+describe('Hotfix Sprint 24 — Validación estricta de fragmentos de runas (sin triángulo rojo)', () => {
+  const VALID_OFFENSE = new Set([5008, 5005, 5007]);
+  const VALID_FLEX = new Set([5008, 5010, 5001]);
+  const VALID_DEFENSE = new Set([5011, 5013, 5001]);
+
+  it('adaptRunePageForMatchup contra rival heavyCC coloca 5013 en Fila 3 (índice 8) y no en Fila 2 (índice 7)', () => {
+    const garen = resolveChampion('Garen', { warn: false })!;
+    const yone = resolveChampion('Yone', { warn: false })!;
+    const adapted = adaptRunePageForMatchup(garen.defaultRunes, garen.name, yone);
+    expect(VALID_OFFENSE.has(adapted.selectedPerkIds[6])).toBe(true);
+    expect(VALID_FLEX.has(adapted.selectedPerkIds[7])).toBe(true);
+    expect(VALID_DEFENSE.has(adapted.selectedPerkIds[8])).toBe(true);
+    if (yone.tags.includes('heavyCC')) {
+      expect(adapted.selectedPerkIds[8]).toBe(5013);
+      expect(adapted.selectedPerkIds[7]).not.toBe(5013);
+    }
+  });
+
+  it('sanitizeRunePerkIds corrige fragmentos viejos o mal ubicados (5002, 5003, 5013 en índice 7)', () => {
+    const bad = [8010, 9111, 9104, 8299, 8473, 8242, 5002, 5013, 5003];
+    const safe = sanitizeRunePerkIds(bad);
+    expect(safe[6]).toBe(5008);
+    expect(safe[7]).toBe(5008);
+    expect(safe[8]).toBe(5001);
+    expect(VALID_OFFENSE.has(safe[6])).toBe(true);
+    expect(VALID_FLEX.has(safe[7])).toBe(true);
+    expect(VALID_DEFENSE.has(safe[8])).toBe(true);
   });
 });

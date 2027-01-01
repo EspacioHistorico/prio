@@ -789,7 +789,7 @@ export function buildChampionBuildCatalog(params: {
       reason: `Adaptada contra ${enemyMeta.name}: respuesta temprana y aguante óptimo.`,
     };
     if (enemyTags.includes('heavyCC') && matchupRunes.selectedPerkIds.length >= 9) {
-      matchupRunes.selectedPerkIds[7] = 5013;
+      matchupRunes.selectedPerkIds[8] = 5013;
     }
 
     pushUnique(
