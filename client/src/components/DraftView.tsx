@@ -666,6 +666,68 @@ export function DraftView({
     </section>
   );
 
+  const renderDraftBoard = () => {
+    const board = draftAnalysis!.draftBoard;
+    if (!board) return null;
+    const nothing =
+      board.myBans.length + board.theirBans.length + board.allyPicks.length + board.enemyPicks.length === 0;
+    const Row = ({
+      label,
+      tone,
+      items,
+      empty,
+      banned,
+    }: {
+      label: string;
+      tone: string;
+      items: { champId: number; champName: string; iconUrl: string; isPlayer?: boolean }[];
+      empty: string;
+      banned?: boolean;
+    }) => (
+      <div className="flex items-center gap-2">
+        <span className={`w-[92px] shrink-0 text-[10px] font-bold uppercase tracking-[0.06em] ${tone}`}>
+          {label}
+        </span>
+        <div className="flex flex-wrap items-center gap-1">
+          {items.length === 0 ? (
+            <span className="text-[10.5px] text-[#6E859E]">{empty}</span>
+          ) : (
+            items.map((c) => (
+              <span key={`${label}-${c.champId}`} className="relative" title={c.champName}>
+                <img
+                  src={c.iconUrl}
+                  alt={c.champName}
+                  className={`h-7 w-7 rounded-[2px] border object-cover ${
+                    c.isPlayer ? 'border-[#E9B949]' : 'border-[#1E3048]'
+                  } ${banned ? 'opacity-60 grayscale' : ''}`}
+                />
+                {banned && (
+                  <span className="absolute inset-0 flex items-center justify-center text-[15px] font-black text-[#FB7185]">
+                    ✕
+                  </span>
+                )}
+              </span>
+            ))
+          )}
+        </div>
+      </div>
+    );
+    return (
+      <section aria-label="Mesa del draft" className="hex-panel space-y-1.5 rounded-[2px] p-3">
+        <div className="mb-1 flex items-center justify-between">
+          <h3 className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
+            Mesa del draft
+          </h3>
+          {nothing && <span className="text-[10.5px] text-[#6E859E]">Aparecerán al avanzar el draft</span>}
+        </div>
+        <Row label="Tu equipo" tone="text-[#22D3EE]" items={board.allyPicks} empty="Sin picks aún" />
+        <Row label="Rivales" tone="text-[#FB7185]" items={board.enemyPicks} empty="Sin picks aún" />
+        <Row label="Baneos tuyos" tone="text-[#94ADC7]" items={board.myBans} empty="Sin baneos aún" banned />
+        <Row label="Baneos rival" tone="text-[#94ADC7]" items={board.theirBans} empty="Sin baneos aún" banned />
+      </section>
+    );
+  };
+
   const stageOrder: DraftStage[] = ['ban', 'pick', 'build'];
   const autoStageIdx = stageOrder.indexOf(autoStage);
 
@@ -858,6 +920,8 @@ export function DraftView({
           )}
         </div>
       </div>
+
+      {renderDraftBoard()}
 
       {/* === PASO 1: BANEAR === */}
       {activeStage === 'ban' && (

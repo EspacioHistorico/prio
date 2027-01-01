@@ -3,6 +3,8 @@ import type {
   ChampSelectState,
   CompAnalysis,
   DraftAnalysisResult,
+  DraftBoard,
+  DraftBoardChamp,
   DraftBuildPreview,
   DraftBuildPreviewItem,
   DraftRecommendation,
@@ -309,6 +311,12 @@ export function analyzeDraft(
   for (const m of enemyMetas) markUnavailable(m);
   for (const ban of champSelect.bans) {
     markUnavailable(resolveChampion(ban, { warn: false }));
+  }
+  for (const banId of [
+    ...(champSelect.myTeamBanIds || []),
+    ...(champSelect.theirTeamBanIds || []),
+  ]) {
+    markUnavailable(resolveChampion(banId, { warn: false }));
   }
 
   const compAnalysis = analyzeTeamComp(allyMetas);
@@ -671,6 +679,37 @@ export function analyzeDraft(
     allyNames: allyMetas.map((m) => m.name),
   });
 
+  const toBoardChamp = (
+    ref: number | string,
+    extra?: { role?: Role | null; isPlayer?: boolean }
+  ): DraftBoardChamp | null => {
+    const m = resolveChampion(ref, { warn: false });
+    if (!m) return null;
+    return {
+      champId: m.key,
+      champName: m.name,
+      championKey: m.id,
+      iconUrl: getChampionIconUrl(m.id),
+      ...(extra || {}),
+    };
+  };
+  const compact = (list: (DraftBoardChamp | null)[]): DraftBoardChamp[] =>
+    list.filter((c): c is DraftBoardChamp => c !== null);
+  const draftBoard: DraftBoard = {
+    myBans: compact((champSelect.myTeamBanIds || []).map((id) => toBoardChamp(id))),
+    theirBans: compact((champSelect.theirTeamBanIds || []).map((id) => toBoardChamp(id))),
+    allyPicks: compact(
+      champSelect.allies
+        .filter((a) => a.championId > 0)
+        .map((a) => toBoardChamp(a.championId, { role: a.role, isPlayer: a.isPlayer }))
+    ),
+    enemyPicks: compact(
+      champSelect.enemies
+        .filter((e) => e.championId > 0)
+        .map((e) => toBoardChamp(e.championId, { role: e.role }))
+    ),
+  };
+
   const summary = lockedPick
     ? `Campeón fijado: ${lockedPick.champName} (encaje ${lockedPick.score}/100) — listo para preparar runas.`
     : recommendations.length > 0
@@ -695,6 +734,7 @@ export function analyzeDraft(
     compAnalysis,
     enemyCompAnalysis,
     winProbability,
+    draftBoard,
     detectedEnemyLaner,
     enemyLanerManual,
     recommendedBans,

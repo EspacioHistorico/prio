@@ -551,6 +551,9 @@ export interface ChampSelectState {
   myTurnType?: 'ban' | 'pick' | null;
   /** Id de la acción propia en curso (necesario para marcar un campeón en LoL). */
   myActionId?: number | null;
+  /** Campeones baneados por tu equipo / por el rival (ids), incluye baneos completados en acciones. */
+  myTeamBanIds?: number[];
+  theirTeamBanIds?: number[];
   hoveredChampionId?: number;
   playerRole: Role;
   roleAssignedByClient?: boolean;
@@ -781,7 +784,25 @@ export interface DraftRecommendation {
   recommendedSpells?: RecommendedSpellPair | null;
 }
 
+export interface DraftBoardChamp {
+  champId: number;
+  champName: string;
+  championKey: string;
+  iconUrl: string;
+  role?: Role | null;
+  isPlayer?: boolean;
+}
+
+/** Mesa del draft: baneos y picks de ambos equipos (como en Blitz). */
+export interface DraftBoard {
+  myBans: DraftBoardChamp[];
+  theirBans: DraftBoardChamp[];
+  allyPicks: DraftBoardChamp[];
+  enemyPicks: DraftBoardChamp[];
+}
+
 export interface DraftAnalysisResult {
+  draftBoard?: DraftBoard;
   compAnalysis: CompAnalysis;
   enemyCompAnalysis?: CompAnalysis;
   winProbability?: DraftWinProbability;

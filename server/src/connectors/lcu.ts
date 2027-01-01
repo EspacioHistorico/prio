@@ -230,11 +230,29 @@ export function normalizeChampSelect(
     championName: championNameFromId(e.championId || 0),
     role: mapPosition(e.assignedPosition),
   }));
-  const allBans = [
-    ...(session.bans?.myTeamBans || []),
-    ...(session.bans?.theirTeamBans || []),
-  ]
-    .filter((b) => b > 0)
+  const flatActionsForBans = Array.isArray(session.actions) ? session.actions.flat() : [];
+  const myCellIds = new Set(session.myTeam.map((m) => m.cellId));
+  const theirCellIds = new Set(session.theirTeam.map((m) => m.cellId));
+  const banIdsByTeam = (team: 'mine' | 'theirs'): number[] => {
+    const fromSession =
+      (team === 'mine' ? session.bans?.myTeamBans : session.bans?.theirTeamBans) || [];
+    const fromActions = flatActionsForBans
+      .filter(
+        (act) =>
+          act &&
+          act.type === 'ban' &&
+          act.completed === true &&
+          typeof act.championId === 'number' &&
+          act.championId > 0 &&
+          typeof act.actorCellId === 'number' &&
+          (team === 'mine' ? myCellIds : theirCellIds).has(act.actorCellId)
+      )
+      .map((act) => act.championId as number);
+    return Array.from(new Set([...fromSession, ...fromActions].filter((b) => b > 0)));
+  };
+  const myTeamBanIds = banIdsByTeam('mine');
+  const theirTeamBanIds = banIdsByTeam('theirs');
+  const allBans = Array.from(new Set([...myTeamBanIds, ...theirTeamBanIds]))
     .map(championNameFromId)
     .filter(Boolean);
 
@@ -347,6 +365,8 @@ export function normalizeChampSelect(
     myTurnType,
     myActionId:
       typeof myActiveAction?.id === 'number' && myActiveAction.id >= 0 ? myActiveAction.id : null,
+    myTeamBanIds,
+    theirTeamBanIds,
     hoveredChampionId,
     playerRole,
     roleAssignedByClient: assignedPos !== null,
