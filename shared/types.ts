@@ -549,6 +549,8 @@ export interface ChampSelectState {
   subPhase?: 'PLANNING' | 'BAN' | 'PICK' | 'FINALIZATION';
   isMyTurn?: boolean;
   myTurnType?: 'ban' | 'pick' | null;
+  /** Id de la acción propia en curso (necesario para marcar un campeón en LoL). */
+  myActionId?: number | null;
   hoveredChampionId?: number;
   playerRole: Role;
   roleAssignedByClient?: boolean;

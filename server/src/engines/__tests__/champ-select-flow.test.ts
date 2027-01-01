@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeChampSelect, sanitizeRunePerkIds } from '../../connectors/lcu.js';
+import { describe, expect, it, vi } from 'vitest';
+import { hoverChampionInLcu, normalizeChampSelect, sanitizeRunePerkIds, type LcuCredentials } from '../../connectors/lcu.js';
+import { lcuWrite, LcuWriteError } from '../../connectors/lcuWrite.js';
 import { resolveChampion } from '../championMeta.js';
 import { adaptRunePageForMatchup } from '../draftEngine.js';
 
@@ -161,5 +162,44 @@ describe('Hotfix Sprint 24 — Validación estricta de fragmentos de runas (sin 
     expect(VALID_OFFENSE.has(safe[6])).toBe(true);
     expect(VALID_FLEX.has(safe[7])).toBe(true);
     expect(VALID_DEFENSE.has(safe[8])).toBe(true);
+  });
+});
+
+describe('Sprint 26 — Marcar campeón (hover) desde Prio sin confirmar', () => {
+  const CREDS: LcuCredentials = { port: 1, password: 'x', protocol: 'https' };
+
+  it('normalizeChampSelect expone myActionId de la acción propia en curso', () => {
+    const cs = normalizeChampSelect(
+      {
+        gameId: 2001,
+        localPlayerCellId: 2,
+        myTeam: [{ cellId: 2, championId: 0, assignedPosition: 'top' }],
+        theirTeam: [],
+        actions: [[{ id: 7, actorCellId: 2, championId: 0, type: 'ban', completed: false, isInProgress: true }]],
+        timer: { phase: 'BAN_PICK', adjustedTimeLeftInPhase: 20000 },
+      },
+      'TOP'
+    );
+    expect(cs.myActionId).toBe(7);
+  });
+
+  it('lcuWrite permite PATCH actions/{id} solo con { championId } y bloquea completed u otras claves', async () => {
+    const req = vi.fn(async () => ({ ok: true }));
+    await lcuWrite(CREDS, 'PATCH', '/lol-champ-select/v1/session/actions/7', { championId: 86 }, { requestFn: req as never });
+    expect(req).toHaveBeenCalledTimes(1);
+
+    for (const body of [{ championId: 86, completed: true }, { completed: true }, { championId: 0 }, { championId: '86' }]) {
+      await expect(
+        lcuWrite(CREDS, 'PATCH', '/lol-champ-select/v1/session/actions/7', body, { requestFn: req as never })
+      ).rejects.toThrow(LcuWriteError);
+    }
+    expect(req).toHaveBeenCalledTimes(1);
+  });
+
+  it('hoverChampionInLcu envía PATCH con solo championId y nunca completed', async () => {
+    const req = vi.fn(async () => ({ ok: true }));
+    const res = await hoverChampionInLcu('', 7, 86, { creds: CREDS, requestFn: req as never });
+    expect(res.ok).toBe(true);
+    expect(req).toHaveBeenCalledWith(CREDS, 'PATCH', '/lol-champ-select/v1/session/actions/7', { championId: 86 });
   });
 });

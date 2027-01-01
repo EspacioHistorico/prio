@@ -143,6 +143,19 @@ export function usePrio() {
     }
   }, []);
 
+  const hoverChampion = useCallback(async (championId: number) => {
+    try {
+      const res = await fetch('/api/draft/hover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ championId }),
+      });
+      return (await res.json()) as { ok: boolean; message: string };
+    } catch {
+      return { ok: false, message: 'Error comunicando con Prio local.' };
+    }
+  }, []);
+
   const analyzeLatestMatch = useCallback(async () => {
     setBusy(true);
     try {
@@ -297,6 +310,7 @@ export function usePrio() {
     selectDemoPhase,
     updateConfig,
     importRunes,
+    hoverChampion,
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,

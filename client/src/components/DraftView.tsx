@@ -27,6 +27,7 @@ interface DraftViewProps {
   patchVersion: string;
   loadout: LoadoutExecutionState | null;
   onImportRunes: (runePage: RunePagePayload) => void;
+  onHoverChampion?: (championId: number, championName: string) => void;
   onPrepareLoadout: (parts: LoadoutPart[]) => void;
   onFetchLoadoutPreview: () => Promise<LoadoutPreview | null>;
   onChangeFlashKey: (key: 'D' | 'F') => void;
@@ -83,6 +84,7 @@ export function DraftView({
   patchVersion,
   loadout,
   onImportRunes,
+  onHoverChampion,
   onPrepareLoadout,
   onFetchLoadoutPreview,
   onChangeFlashKey,
@@ -494,6 +496,13 @@ export function DraftView({
   const pickedEnemies = champSelect!.enemies.filter((e) => e.championId > 0 || Boolean(e.championName));
   const recommendedBans = draftAnalysis!.recommendedBans || [];
 
+  const canHover = Boolean(
+    onHoverChampion &&
+      champSelect!.isMyTurn &&
+      typeof champSelect!.myActionId === 'number' &&
+      (champSelect!.myTurnType === 'ban' || champSelect!.myTurnType === 'pick')
+  );
+
   const goToStage = (step: DraftStage) => {
     setManualStage(step === autoStage ? null : step);
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
@@ -896,6 +905,15 @@ export function DraftView({
                     {ban.reason && (
                       <p className="mt-1.5 text-[10.5px] leading-snug text-[#94ADC7]">{ban.reason}</p>
                     )}
+                    {canHover && champSelect!.myTurnType === 'ban' && (
+                      <button
+                        type="button"
+                        onClick={() => onHoverChampion!(ban.champId, ban.champName)}
+                        className="mt-2 w-full rounded-[2px] border border-[#FB7185] bg-[#FB7185]/15 px-2 py-1 text-[11px] font-bold uppercase text-[#FB7185] hover:bg-[#FB7185]/30"
+                      >
+                        Marcar ban en LoL
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1071,7 +1089,16 @@ export function DraftView({
                     <div className="mt-0.5 text-[10.5px]">{renderPersonal(rec, false)}</div>
                   </div>
 
-                  <div className="mt-3 flex gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {canHover && champSelect!.myTurnType === 'pick' && (
+                      <button
+                        type="button"
+                        onClick={() => onHoverChampion!(rec.champId, rec.champName)}
+                        className="min-h-[30px] w-full rounded-[2px] border border-[#22D3EE] bg-[#22D3EE]/15 px-2 text-[11px] font-bold uppercase text-[#22D3EE] hover:bg-[#22D3EE]/30"
+                      >
+                        Marcar en LoL
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => inspectChampionBuild(rec.championKey, activeRole)}
@@ -1159,13 +1186,24 @@ export function DraftView({
                         </span>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => inspectChampionBuild(rec.championKey, activeRole)}
-                      className="hex-btn-ghost min-h-[26px] shrink-0 rounded-[2px] px-2 text-[10.5px] font-semibold"
-                    >
-                      Ver Builds
-                    </button>
+                    <div className="flex shrink-0 gap-1">
+                      {canHover && champSelect!.myTurnType === 'pick' && (
+                        <button
+                          type="button"
+                          onClick={() => onHoverChampion!(rec.champId, rec.champName)}
+                          className="min-h-[26px] rounded-[2px] border border-[#22D3EE] bg-[#22D3EE]/15 px-2 text-[10.5px] font-bold text-[#22D3EE] hover:bg-[#22D3EE]/30"
+                        >
+                          Marcar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => inspectChampionBuild(rec.championKey, activeRole)}
+                        className="hex-btn-ghost min-h-[26px] shrink-0 rounded-[2px] px-2 text-[10.5px] font-semibold"
+                      >
+                        Ver Builds
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

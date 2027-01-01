@@ -180,6 +180,7 @@ export interface LcuPollResult {
 }
 
 export interface RawChampSelectAction {
+  id?: number;
   actorCellId?: number;
   championId?: number;
   type?: string;
@@ -344,6 +345,8 @@ export function normalizeChampSelect(
     subPhase,
     isMyTurn,
     myTurnType,
+    myActionId:
+      typeof myActiveAction?.id === 'number' && myActiveAction.id >= 0 ? myActiveAction.id : null,
     hoveredChampionId,
     playerRole,
     roleAssignedByClient: assignedPos !== null,
@@ -881,6 +884,44 @@ export async function fetchGameflowMapId(
     return null;
   } catch {
     return null;
+  }
+}
+
+export interface HoverChampionResult {
+  ok: boolean;
+  code?: ApiErrorCode;
+  message: string;
+}
+
+/**
+ * Marca (hover) un campeón en la acción de baneo/elección del propio jugador.
+ * NO confirma: el jugador pulsa Bloquear/Banear en LoL. Pasa por la puerta única lcuWrite.
+ */
+export async function hoverChampionInLcu(
+  lolInstallPath: string,
+  actionId: number,
+  championId: number,
+  deps?: ImportRunePageDeps
+): Promise<HoverChampionResult> {
+  const creds = deps && 'creds' in deps ? deps.creds : readLockfile(lolInstallPath);
+  if (!creds) {
+    return { ok: false, code: 'LCU_OFFLINE', message: 'Cliente de LoL no detectado.' };
+  }
+  try {
+    await lcuWrite(
+      creds,
+      'PATCH',
+      `/lol-champ-select/v1/session/actions/${actionId}`,
+      { championId },
+      { requestFn: deps?.requestFn ?? lcuRequest }
+    );
+    return { ok: true, message: 'Campeón marcado en LoL. Confirma con el botón del juego.' };
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'INTERNAL',
+      message: err instanceof Error ? err.message : 'No se pudo marcar el campeón en LoL.',
+    };
   }
 }
 

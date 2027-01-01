@@ -23,6 +23,7 @@ const DELETE_RUNE_PAGE_RE = /^\/lol-perks\/v1\/pages\/(\d+)$/;
 const PUT_RUNE_PAGE_RE = /^\/lol-perks\/v1\/pages\/(\d+)$/;
 const PUT_ITEM_SETS_RE = /^\/lol-item-sets\/v1\/item-sets\/(\d+)\/sets$/;
 const ALLOWED_SELECTION_KEYS = new Set(['spell1Id', 'spell2Id']);
+const PATCH_ACTION_RE = /^\/lol-champ-select\/v1\/session\/actions\/(\d+)$/;
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -100,6 +101,23 @@ export async function lcuWrite<T = unknown>(
           `Escritura bloqueada: ${k} debe ser un entero positivo.`
         );
       }
+    }
+  } else if (method === 'PATCH' && PATCH_ACTION_RE.test(path)) {
+    // Solo se permite MARCAR (hover) un campeón en la acción propia.
+    // Nunca se acepta `completed`: bloquear/banear sigue siendo un clic del jugador en LoL.
+    const keys = isPlainObject(body) ? Object.keys(body) : [];
+    const championId = isPlainObject(body) ? body.championId : undefined;
+    if (
+      keys.length !== 1 ||
+      keys[0] !== 'championId' ||
+      typeof championId !== 'number' ||
+      !Number.isInteger(championId) ||
+      championId <= 0
+    ) {
+      throw new LcuWriteError(
+        'FORBIDDEN',
+        'Escritura bloqueada: las acciones de Champ Select solo aceptan { championId } para marcar un campeón. Confirmar lo hace el jugador en LoL.'
+      );
     }
   } else if (method === 'PUT' && PUT_ITEM_SETS_RE.test(path)) {
     if (

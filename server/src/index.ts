@@ -25,6 +25,7 @@ import { loadConfig, saveConfig } from './config.js';
 import { enableLolBorderlessMode, readLolWindowMode } from './connectors/gameCfg.js';
 import {
   fetchGameflowMapId,
+  hoverChampionInLcu,
   importRunePageToLcu,
   normalizeChampSelect,
   normalizeClientPhase,
@@ -1153,6 +1154,29 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     pushToast('success', `Champion Pool sincronizado con tus mains: ${topMasteryChampions.join(', ')}`);
     broadcast();
     res.json({ ok: true, championPool: config.championPool });
+  });
+
+  app.post('/api/draft/hover', async (req, res) => {
+    const championId = Number(req.body?.championId);
+    if (!Number.isInteger(championId) || championId <= 0) {
+      res.status(400).json({ ok: false, code: 'INVALID_INPUT', message: 'Campeón inválido.' });
+      return;
+    }
+    if (mode === 'simulator') {
+      res.json({ ok: true, simulated: true, message: '[Demo] En modo Demo no se toca tu cliente de LoL.' });
+      return;
+    }
+    const cs = liveSession.champSelect;
+    if (!cs || !cs.isMyTurn || typeof cs.myActionId !== 'number') {
+      res.status(409).json({
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Solo puedes marcar un campeón cuando es tu turno de banear o elegir.',
+      });
+      return;
+    }
+    const result = await hoverChampionInLcu(config.lolInstallPath, cs.myActionId, championId);
+    res.status(result.ok ? 200 : result.code === 'LCU_OFFLINE' ? 503 : 400).json(result);
   });
 
   app.post('/api/runes/import', async (req, res) => {

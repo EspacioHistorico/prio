@@ -40,6 +40,7 @@ export default function App() {
     selectDemoPhase,
     updateConfig,
     importRunes,
+    hoverChampion,
     analyzeLatestMatch,
     syncPoolFromLcu,
     setDraftVariant,
@@ -152,6 +153,14 @@ export default function App() {
   const handleImportRunes = async (runePage: RunePagePayload) => {
     const res = await importRunes(runePage);
     setToast({ type: res.ok ? 'success' : 'error', message: res.message });
+  };
+
+  const handleHoverChampion = async (championId: number, label: string) => {
+    const res = await hoverChampion(championId);
+    setToast({
+      type: res.ok ? 'success' : 'error',
+      message: res.ok ? `${label} marcado en LoL. Confirma con el botón del juego.` : res.message,
+    });
   };
 
   const handleEnableBorderless = async () => {
@@ -500,6 +509,7 @@ export default function App() {
             patchVersion={snapshot.connection.patchVersion}
             loadout={snapshot.loadout}
             onImportRunes={(rp) => void handleImportRunes(rp)}
+            onHoverChampion={(cid, name) => void handleHoverChampion(cid, name)}
             onPrepareLoadout={(parts) => void importLoadout(parts)}
             onFetchLoadoutPreview={fetchLoadoutPreview}
             onChangeFlashKey={(key) => void updateConfig({ flashKey: key })}
