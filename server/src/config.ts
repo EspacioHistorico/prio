@@ -28,7 +28,7 @@ function normalizeOverlayAnchor(raw: unknown, hasPositions: boolean): OverlayAnc
   if (typeof raw === 'string' && VALID_OVERLAY_ANCHORS.has(raw as OverlayAnchor)) {
     return raw as OverlayAnchor;
   }
-  return hasPositions ? 'custom' : 'bottom-left';
+  return hasPositions ? 'custom' : 'top-left';
 }
 
 export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
@@ -38,7 +38,7 @@ export const DEFAULT_OVERLAY_CONFIG: UserConfig['overlay'] = {
   tabHudEnabled: true,
   tabHudMode: 'soloq',
   tabHudScale: 1.05,
-  anchor: 'bottom-left',
+  anchor: 'top-left',
   hotkey: 'Alt+P',
   opacity: 0.92,
   scale: 0.88,

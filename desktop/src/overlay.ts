@@ -32,6 +32,7 @@ export class OverlayController {
   private manualOverride: boolean | null = null;
   private currentPhase: ClientPhase = 'Disconnected';
   private gameTimeSec = 0;
+  private positionSavedAt = 0;
   private overlayConfig: OverlayConfig = {
     enabled: false,
     liveBack: false,
@@ -39,7 +40,7 @@ export class OverlayController {
     tabHudEnabled: true,
     tabHudMode: 'soloq',
     tabHudScale: 1.05,
-    anchor: 'bottom-left',
+    anchor: 'top-left',
     hotkey: 'Alt+P',
     opacity: 0.92,
     scale: 0.88,
@@ -96,7 +97,7 @@ export class OverlayController {
     const primary = screen.getPrimaryDisplay();
     const allDisplays = screen.getAllDisplays();
     const positions = this.overlayConfig.positions || {};
-    const anchor = this.overlayConfig.anchor || 'bottom-left';
+    const anchor = this.overlayConfig.anchor || 'top-left';
     const size = this.getScaledSize();
 
     if (anchor === 'custom') {
@@ -173,6 +174,7 @@ export class OverlayController {
         ...(this.overlayConfig.positions || {}),
         [String(display.id)]: { x: Math.round(b.x), y: Math.round(b.y) },
       };
+      this.positionSavedAt = Date.now();
       this.overlayConfig = {
         ...this.overlayConfig,
         anchor: 'custom',
@@ -184,6 +186,7 @@ export class OverlayController {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ overlay: { anchor: 'custom', positions: nextPositions } }),
         });
+        this.positionSavedAt = Date.now();
       } catch {
         // Guardar localmente aunque el servidor tarde
       }
@@ -404,6 +407,7 @@ export class OverlayController {
       ...(this.overlayConfig.positions || {}),
       [String(display.id)]: { x: Math.round(b.x), y: Math.round(b.y) },
     };
+    this.positionSavedAt = Date.now();
     this.overlayConfig = {
       ...this.overlayConfig,
       anchor: 'custom',
@@ -416,6 +420,7 @@ export class OverlayController {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ overlay: { anchor: 'custom', positions: nextPositions } }),
       });
+      this.positionSavedAt = Date.now();
     } catch {
       // Guardar localmente aunque el servidor tarde
     }
@@ -436,7 +441,14 @@ export class OverlayController {
       const ovState = (await ovRes.json()) as OverlaySnapshotBrief;
 
       if (appState?.config?.overlay) {
-        this.overlayConfig = appState.config.overlay;
+        const keepLocalPosition = Date.now() - this.positionSavedAt < 4000;
+        this.overlayConfig = keepLocalPosition
+          ? {
+              ...appState.config.overlay,
+              anchor: this.overlayConfig.anchor,
+              positions: this.overlayConfig.positions,
+            }
+          : appState.config.overlay;
       }
 
       const prevInGame = isOverlayGamePhase(this.currentPhase);

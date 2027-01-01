@@ -134,7 +134,7 @@ export function SettingsModal({
       tabHudEnabled: true,
       tabHudMode: 'soloq',
       tabHudScale: 1.05,
-      anchor: 'bottom-left',
+      anchor: 'top-left',
       hotkey: 'Alt+P',
       opacity: 0.92,
       scale: 0.88,
@@ -143,6 +143,7 @@ export function SettingsModal({
       positions: {},
     }
   );
+  const [anchorTouched, setAnchorTouched] = useState(false);
   const [hotkeyInput, setHotkeyInput] = useState(config.overlay?.hotkey || 'Alt+P');
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [newChamp, setNewChamp] = useState('');
@@ -184,6 +185,15 @@ export function SettingsModal({
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (anchorTouched || !config.overlay) return;
+    setOverlayCfg((prev) => ({
+      ...prev,
+      anchor: config.overlay.anchor,
+      positions: config.overlay.positions,
+    }));
+  }, [config.overlay?.anchor, config.overlay?.positions, anchorTouched]);
+
   const addChamp = () => {
     const clean = newChamp.trim();
     if (!clean || pool.some((c) => c.toLowerCase() === clean.toLowerCase())) return;
@@ -206,6 +216,23 @@ export function SettingsModal({
         return;
       }
 
+      const overlayPayload: Partial<OverlayConfig> = {
+        enabled: overlayCfg.enabled,
+        liveBack: overlayCfg.liveBack,
+        stayVisible: overlayCfg.stayVisible,
+        tabHudEnabled: overlayCfg.tabHudEnabled,
+        tabHudMode: overlayCfg.tabHudMode,
+        tabHudScale: overlayCfg.tabHudScale,
+        hotkey: checkedHotkey.normalized,
+        opacity: overlayCfg.opacity,
+        scale: overlayCfg.scale,
+        locked: overlayCfg.locked,
+        autoFocusChampSelect: overlayCfg.autoFocusChampSelect,
+      };
+      if (anchorTouched) {
+        overlayPayload.anchor = overlayCfg.anchor;
+      }
+
       const payload: UpdateConfigRequest = {
         lolInstallPath,
         region,
@@ -217,10 +244,7 @@ export function SettingsModal({
         autoImportOnLock,
         importParts,
         spellsByRole,
-        overlay: {
-          ...overlayCfg,
-          hotkey: checkedHotkey.normalized,
-        },
+        overlay: overlayPayload as OverlayConfig,
       };
       if (clearKey) payload.clearRiotApiKey = true;
       else if (riotApiKey.trim()) payload.riotApiKey = riotApiKey.trim();
@@ -832,23 +856,33 @@ export function SettingsModal({
                 </div>
 
                 <div>
-                  <span className="mb-1.5 block text-[12px] text-[#8BA0B8]">Posición rápida</span>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12px] text-[#8BA0B8]">Posición rápida</span>
+                    {overlayCfg.anchor === 'custom' && (
+                      <span className="rounded-[2px] border border-[#34D399]/50 bg-[#34D399]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#34D399]">
+                        ✓ Posición personalizada guardada
+                      </span>
+                    )}
+                  </div>
                   <div
                     className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
                     role="group"
                     aria-label="Posición rápida del overlay"
                   >
                     {([
+                      ['top-left', 'Arriba izq. ★'],
+                      ['left-center', 'Izquierda'],
                       ['bottom-left', 'Abajo izq.'],
                       ['bottom-right', 'Abajo der.'],
-                      ['left-center', 'Izquierda'],
-                      ['top-left', 'Arriba izq.'],
                     ] as [OverlayAnchor, string][]).map(([anchor, label]) => (
                       <button
                         key={anchor}
                         type="button"
                         aria-pressed={overlayCfg.anchor === anchor}
-                        onClick={() => setOverlayCfg({ ...overlayCfg, anchor })}
+                        onClick={() => {
+                          setAnchorTouched(true);
+                          setOverlayCfg({ ...overlayCfg, anchor });
+                        }}
                         className={`min-h-[34px] rounded-[4px] border px-2 text-[12.5px] font-semibold transition ${
                           overlayCfg.anchor === anchor
                             ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
@@ -941,11 +975,12 @@ export function SettingsModal({
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setAnchorTouched(false);
                         void window.prioDesktop
                           ?.startOverlayPositioning()
-                          .then((r) => setDesktopNotice(r.message))
-                      }
+                          .then((r) => setDesktopNotice(r.message));
+                      }}
                       className="hex-btn-ghost min-h-[36px] rounded-[4px] px-3 text-[12.5px] font-semibold"
                     >
                       Mover libremente en pantalla

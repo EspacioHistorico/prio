@@ -1389,9 +1389,26 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
     });
   }
 
+  const OUT_OF_GAME_PHASES = new Set<ClientPhase>([
+    'EndOfGame',
+    'WaitingForStats',
+    'PreEndOfGame',
+    'Lobby',
+    'None',
+    'Disconnected',
+    'Matchmaking',
+    'ReadyCheck',
+    'ChampSelect',
+  ]);
+
   function handlePhaseTransition(nextPhase: ClientPhase): void {
     const prevPhase = livePhase;
     livePhase = normalizeClientPhase(nextPhase);
+    if (OUT_OF_GAME_PHASES.has(livePhase) && (liveClientConnected || cachedLiveGame !== null)) {
+      liveClientConnected = false;
+      cachedLiveGame = null;
+      brainRuntime.reset();
+    }
     liveSession = updateLiveSessionCache(liveSession, {
       phase: livePhase,
       champSelect: null,
@@ -1462,6 +1479,11 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
       liveClientTimer = setInterval(() => {
         void pollLiveClientOnce();
       }, intervalMs);
+    } else if (liveClientConnected || cachedLiveGame !== null) {
+      liveClientConnected = false;
+      cachedLiveGame = null;
+      brainRuntime.reset();
+      broadcastCoalescer.schedule();
     }
   }
 
