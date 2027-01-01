@@ -585,7 +585,7 @@ export function createPrioServer(options: CreatePrioServerOptions = {}): PrioSer
 
   app.get('/api/cloud/site-config', async (_req, res) => {
     const baseUrl = getCloudBaseUrl();
-    const fallbackUrl = baseUrl || 'https://cloud-meta-worker-production.up.railway.app';
+    const fallbackUrl = baseUrl || 'https://www.priogg.com';
     if (!baseUrl) {
       res.json({
         ok: true,

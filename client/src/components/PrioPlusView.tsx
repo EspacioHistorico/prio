@@ -117,7 +117,7 @@ export function PrioPlusView({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [siteCfg, setSiteCfg] = useState<SiteConfig>({
-    cloudUrl: 'https://cloud-meta-worker-production.up.railway.app',
+    cloudUrl: 'https://www.priogg.com',
     checkoutMonthlyUrl: 'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX',
     checkoutAnnualUrl: 'https://buy.polar.sh/polar_cl_Lkx73Xt5alJ3f9tpZdgafD69G8yewL2MzW6hi2GUT6a',
     checkoutFounderUrl: 'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M',
@@ -131,7 +131,7 @@ export function PrioPlusView({
       .then((d: Partial<SiteConfig> | null) => {
         if (!d) return;
         setSiteCfg({
-          cloudUrl: d.cloudUrl || 'https://cloud-meta-worker-production.up.railway.app',
+          cloudUrl: d.cloudUrl || 'https://www.priogg.com',
           checkoutMonthlyUrl:
             d.checkoutMonthlyUrl ||
             'https://buy.polar.sh/polar_cl_Jz38tZ7NYbnpjkE75UjAbSIHxWKphjuqf08400E7cpX',

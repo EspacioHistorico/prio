@@ -2,7 +2,7 @@ import { app, dialog, shell, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { PRIO_VERSION } from './serverHost.js';
 
-const SITE_CONFIG_URL = 'https://cloud-meta-worker-production.up.railway.app/api/site-config.json';
+const SITE_CONFIG_URL = 'https://www.priogg.com/api/site-config.json';
 
 export interface UpdateCheckResult {
   ok: boolean;

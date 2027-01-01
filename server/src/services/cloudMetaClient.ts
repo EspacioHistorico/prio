@@ -1,6 +1,6 @@
 import type { RiotRegion, Role } from '../../../shared/types.js';
 
-export const DEFAULT_PRIO_CLOUD_URL = 'https://cloud-meta-worker-production.up.railway.app';
+export const DEFAULT_PRIO_CLOUD_URL = 'https://www.priogg.com';
 
 export interface CloudTierStat {
   championId: number;

@@ -65,7 +65,7 @@ jobs:
   build-macos:
     name: Build macOS (.dmg + .zip)
     needs: prepare-release
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
