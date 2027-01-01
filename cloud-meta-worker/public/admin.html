@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>PRIO · Panel Privado de Ventas y Descargas</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <style>
+      :root {
+        --bg: #050912;
+        --panel: rgba(11, 18, 32, 0.92);
+        --panel-2: rgba(7, 12, 22, 0.96);
+        --line: rgba(34, 211, 238, 0.2);
+        --cyan: #22d3ee;
+        --gold: #e9b949;
+        --green: #34d399;
+        --red: #fb7185;
+        --text: #f0f6fc;
+        --muted: #8ba0b8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(900px 500px at 12% 0%, rgba(34, 211, 238, 0.14), transparent 60%),
+          radial-gradient(700px 420px at 90% 10%, rgba(233, 185, 73, 0.12), transparent 60%),
+          var(--bg);
+      }
+      .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 18px 48px; }
+      .card {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px;
+        padding: 18px;
+        box-shadow: 0 18px 48px -24px rgba(0, 0, 0, 0.75);
+      }
+      .login-screen {
+        min-height: 92vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+      .login-box { width: 100%; max-width: 410px; border-color: var(--line); }
+      .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .brand-row img { width: 34px; height: 34px; border-radius: 6px; }
+      .brand-title { font-weight: 800; letter-spacing: 0.08em; font-size: 18px; }
+      .kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; color: var(--gold); text-transform: uppercase; }
+      input[type="password"], input[type="text"] {
+        width: 100%;
+        padding: 11px 12px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: var(--panel-2);
+        color: var(--text);
+        font-size: 14px;
+        outline: none;
+      }
+      input:focus { border-color: var(--cyan); }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(15, 26, 44, 0.9);
+        color: var(--text);
+        text-decoration: none;
+        transition: all 140ms ease;
+      }
+      .btn:hover { border-color: var(--cyan); }
+      .btn-primary {
+        background: linear-gradient(135deg, #22d3ee, #0284c7);
+        border-color: rgba(34, 211, 238, 0.7);
+        color: #04101a;
+      }
+      .btn-gold {
+        background: linear-gradient(135deg, #f5c451, #d97706);
+        border-color: rgba(233, 185, 73, 0.7);
+        color: #140e02;
+      }
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      .kpi-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+      .kpi-val { font-size: 32px; font-weight: 800; margin: 6px 0 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+      .kpi-sub { font-size: 12px; color: var(--muted); }
+      .banner-polar {
+        margin-bottom: 16px;
+        border-color: rgba(233, 185, 73, 0.48);
+        background: rgba(233, 185, 73, 0.08);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .banner-polar code {
+        background: rgba(0, 0, 0, 0.35);
+        padding: 1px 6px;
+        border-radius: 4px;
+        color: var(--cyan);
+      }
+      .table-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 680px; }
+      th {
+        text-align: left;
+        padding: 10px 12px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--muted);
+        border-bottom: 1px solid var(--line);
+      }
+      td { padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+      .pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      .pill-green { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.45); }
+      .pill-gold { background: rgba(233, 185, 73, 0.16); color: var(--gold); border: 1px solid rgba(233, 185, 73, 0.45); }
+      .pill-cyan { background: rgba(34, 211, 238, 0.14); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.45); }
+      .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+      .list-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 13px;
+      }
+      .list-row:last-child { border-bottom: 0; }
+      .hidden { display: none !important; }
+      .err { color: var(--red); font-size: 12.5px; margin-top: 8px; }
+      .cyan { color: var(--cyan); }
+      .gold { color: var(--gold); }
+      .green { color: var(--green); }
+      .muted { color: var(--muted); }
+      @media (max-width: 900px) {
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        .two-col { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 520px) {
+        .kpi-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- LOGIN -->
+    <div id="login-view" class="login-screen">
+      <form id="login-form" class="card login-box">
+        <div class="brand-row">
+          <img src="/icon.png" alt="Prio" />
+          <div>
+            <div class="brand-title">PRIO ADMIN</div>
+            <div class="kicker">Solo propietario · Privado</div>
+          </div>
+        </div>
+        <p class="muted" style="font-size:13px;margin:0 0 14px">
+          Ingresa tu contraseña privada de administrador para ver descargas, compradores e ingresos en vivo.
+        </p>
+        <input id="pw-input" type="password" placeholder="Contraseña privada" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:12px;padding:11px">
+          Entrar al Panel
+        </button>
+        <div id="login-err" class="err hidden"></div>
+      </form>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dash-view" class="wrap hidden">
+      <header class="header">
+        <div class="brand-row" style="margin:0">
+          <img src="/icon.png" alt="Prio" />
+          <div>
+            <div class="brand-title">PRIO · Panel Privado de Ventas y Descargas</div>
+            <div class="kicker" id="server-meta">Conectando con Prio Cloud...</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-refresh" type="button" class="btn">↻ Actualizar</button>
+          <button id="btn-csv" type="button" class="btn">Exportar CSV</button>
+          <a href="https://polar.sh/dashboard" target="_blank" rel="noreferrer" class="btn btn-gold">Abrir Polar Dashboard ↗</a>
+          <button id="btn-logout" type="button" class="btn">Salir</button>
+        </div>
+      </header>
+
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Descargas Totales</div>
+          <div id="kpi-dl" class="kpi-val cyan">0</div>
+          <div id="kpi-dl-sub" class="kpi-sub">Windows: 0 · Mac: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Compradores Pagados</div>
+          <div id="kpi-orders" class="kpi-val green">0</div>
+          <div id="kpi-orders-sub" class="kpi-sub">0 claves generadas</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Ingresos Netos</div>
+          <div id="kpi-net" class="kpi-val gold">$0.00</div>
+          <div id="kpi-net-sub" class="kpi-sub">Bruto: $0.00 · ~$0 CLP</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Pase Fundador ($19)</div>
+          <div id="kpi-founder" class="kpi-val">0 / 100</div>
+          <div id="kpi-founder-sub" class="kpi-sub">100 cupos disponibles</div>
+        </div>
+      </section>
+
+      <section id="polar-setup-banner" class="card banner-polar hidden">
+        <strong>Conecta Polar para ver la lista exacta de compradores e ingresos aquí mismo (1 minuto):</strong>
+        <br />1. Entra a <strong>Polar Dashboard → Settings → Developers → Organization Access Tokens</strong> y crea un token de solo lectura (<code>orders:read</code>, <code>license_keys:read</code>).
+        <br />2. En Railway (<code>cloud-meta-worker → Variables</code>) agrega <code>POLAR_ACCESS_TOKEN</code> con ese valor.
+        <br /><span class="muted">Mientras tanto, ya ves aquí arriba las descargas reales de Windows/Mac en vivo, activaciones recientes y el botón directo a Polar Dashboard.</span>
+      </section>
+
+      <section class="card">
+        <div class="table-head">
+          <div>
+            <h2 style="margin:0;font-size:17px">Compradores de Prio+ &amp; Pase Fundador</h2>
+            <p class="muted" style="margin:2px 0 0;font-size:12px" id="orders-subtitle">Mostrando últimos pedidos</p>
+          </div>
+          <input id="search-orders" type="text" placeholder="Buscar por nombre, correo o plan..." style="max-width:290px" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Cliente</th>
+                <th>Correo</th>
+                <th>Plan</th>
+                <th>Monto USD</th>
+                <th>Neto USD</th>
+                <th>País</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody">
+              <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">Sin pedidos aún.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <section class="card">
+          <h3 style="margin:0 0 10px;font-size:15px">Descargas por archivo (GitHub Releases v0.1.0)</h3>
+          <div id="assets-list" class="muted" style="font-size:13px">Cargando...</div>
+        </section>
+        <section class="card">
+          <h3 style="margin:0 0 10px;font-size:15px">Últimas activaciones en Prio Desktop</h3>
+          <div id="activations-list" class="muted" style="font-size:13px">Aún no hay activaciones registradas desde el último reinicio del servidor.</div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const STORE_KEY = 'prio_admin_pw';
+        let currentOrders = [];
+
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const fmtDate = (iso) => {
+          if (!iso) return '—';
+          try { return new Date(iso).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' }); }
+          catch { return String(iso); }
+        };
+
+        function showLogin(errMsg) {
+          $('dash-view').classList.add('hidden');
+          $('login-view').classList.remove('hidden');
+          if (errMsg) {
+            $('login-err').textContent = errMsg;
+            $('login-err').classList.remove('hidden');
+          } else {
+            $('login-err').classList.add('hidden');
+          }
+        }
+
+        function renderOrders() {
+          const q = ($('search-orders').value || '').trim().toLowerCase();
+          const list = q
+            ? currentOrders.filter((o) =>
+                `${o.customerName} ${o.customerEmail} ${o.productName} ${o.country}`.toLowerCase().includes(q)
+              )
+            : currentOrders;
+
+          if (!list.length) {
+            $('orders-tbody').innerHTML =
+              '<tr><td colspan="8" class="muted" style="text-align:center;padding:24px">No hay compradores para mostrar todavía.</td></tr>';
+            return;
+          }
+          $('orders-tbody').innerHTML = list.map((o) => `
+            <tr>
+              <td class="muted">${esc(fmtDate(o.createdAt))}</td>
+              <td><strong>${esc(o.customerName)}</strong></td>
+              <td>${esc(o.customerEmail)}</td>
+              <td><span class="pill ${/fundador|founder|vida/i.test(o.productName) ? 'pill-gold' : 'pill-cyan'}">${esc(o.productName)}</span></td>
+              <td>$${Number(o.amountUsd || 0).toFixed(2)}</td>
+              <td class="green" style="font-weight:700">$${Number(o.netUsd || 0).toFixed(2)}</td>
+              <td>${esc(o.country)}</td>
+              <td><span class="pill pill-green">${esc(o.status)}</span></td>
+            </tr>
+          `).join('');
+        }
+
+        async function loadDashboard(password) {
+          const res = await fetch('/api/admin/dashboard', {
+            headers: { 'X-Admin-Password': password },
+            cache: 'no-store',
+          });
+          if (res.status === 401) {
+            sessionStorage.removeItem(STORE_KEY);
+            showLogin('Contraseña incorrecta.');
+            return;
+          }
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showLogin(data.message || 'No se pudo cargar el panel.');
+            return;
+          }
+
+          sessionStorage.setItem(STORE_KEY, password);
+          $('login-view').classList.add('hidden');
+          $('dash-view').classList.remove('hidden');
+
+          const s = data.summary || {};
+          $('kpi-dl').textContent = String(s.totalDownloads ?? 0);
+          $('kpi-dl-sub').textContent = `Windows: ${s.windowsDownloads ?? 0} · Mac: ${s.macDownloads ?? 0}`;
+          $('kpi-orders').textContent = String(s.paidOrders ?? 0);
+          $('kpi-orders-sub').textContent = `${s.totalLicenseKeys ?? 0} claves en Polar`;
+          $('kpi-net').textContent = `$${Number(s.netUsd ?? 0).toFixed(2)}`;
+          $('kpi-net-sub').textContent = `Bruto: $${Number(s.grossUsd ?? 0).toFixed(2)} · ~$${Number(s.estimatedClp ?? 0).toLocaleString('es-CL')} CLP`;
+          $('kpi-founder').textContent = `${s.founderSold ?? 0} / ${s.founderLimit ?? 100}`;
+          $('kpi-founder-sub').textContent = `${s.founderRemaining ?? 100} cupos disponibles`;
+
+          const info = data.serverInfo || {};
+          $('server-meta').textContent = `Parche ${info.patch || '—'} · ${info.totalProBuilds ?? 0} Pro Builds · ${info.newsCount ?? 0} Noticias · Polar ${data.polarConnected ? 'conectado' : 'pendiente de token'}`;
+
+          if (!data.polarConnected) {
+            $('polar-setup-banner').classList.remove('hidden');
+            $('orders-subtitle').textContent = 'Polar API pendiente de POLAR_ACCESS_TOKEN (usa "Abrir Polar Dashboard ↗" mientras tanto)';
+          } else if (data.polarError) {
+            $('polar-setup-banner').classList.remove('hidden');
+            $('orders-subtitle').textContent = data.polarError;
+          } else {
+            $('polar-setup-banner').classList.add('hidden');
+            $('orders-subtitle').textContent = `${(data.orders || []).length} pedidos recientes desde Polar API`;
+          }
+
+          currentOrders = Array.isArray(data.orders) ? data.orders : [];
+          renderOrders();
+
+          const assets = data.downloads?.assets || [];
+          $('assets-list').innerHTML = assets.length
+            ? assets.map((a) => `
+                <div class="list-row">
+                  <div>
+                    <strong>${esc(a.name)}</strong>
+                    <div class="muted" style="font-size:11.5px">${esc(a.sizeMb)} MB · Act. ${esc(fmtDate(a.updatedAt))}</div>
+                  </div>
+                  <span class="pill pill-cyan">${Number(a.downloadCount || 0)} descargas</span>
+                </div>
+              `).join('')
+            : '<div class="muted">Sin archivos detectados.</div>';
+
+          const acts = Array.isArray(data.recentActivations) ? data.recentActivations : [];
+          $('activations-list').innerHTML = acts.length
+            ? acts.map((a) => `
+                <div class="list-row">
+                  <div>
+                    <strong>${esc(a.holderEmail || '—')}</strong>
+                    <div class="muted" style="font-size:11.5px">${esc(a.keyMasked)} · ${esc(fmtDate(a.activatedAt))}</div>
+                  </div>
+                  <span class="pill ${a.tier === 'founder' ? 'pill-gold' : 'pill-green'}">${esc(a.tier)}</span>
+                </div>
+              `).join('')
+            : '<div class="muted">Aún no hay activaciones registradas desde el último reinicio del servidor.</div>';
+        }
+
+        function exportCsv() {
+          if (!currentOrders.length) return;
+          const headers = ['Fecha', 'Cliente', 'Correo', 'Plan', 'MontoUSD', 'NetoUSD', 'Pais', 'Estado'];
+          const rows = currentOrders.map((o) =>
+            [o.createdAt, o.customerName, o.customerEmail, o.productName, o.amountUsd, o.netUsd, o.country, o.status]
+              .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+              .join(',')
+          );
+          const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `prio-ventas-${new Date().toISOString().slice(0, 10)}.csv`;
+          a.click();
+        }
+
+        $('login-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const pw = $('pw-input').value.trim();
+          if (!pw) return;
+          void loadDashboard(pw);
+        });
+        $('btn-refresh').addEventListener('click', () => {
+          const pw = sessionStorage.getItem(STORE_KEY);
+          if (pw) void loadDashboard(pw);
+        });
+        $('btn-logout').addEventListener('click', () => {
+          sessionStorage.removeItem(STORE_KEY);
+          $('pw-input').value = '';
+          showLogin();
+        });
+        $('btn-csv').addEventListener('click', exportCsv);
+        $('search-orders').addEventListener('input', renderOrders);
+
+        const saved = sessionStorage.getItem(STORE_KEY);
+        if (saved) void loadDashboard(saved);
+      })();
+    </script>
+  </body>
+</html>

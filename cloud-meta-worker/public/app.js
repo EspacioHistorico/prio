@@ -279,9 +279,66 @@
     requestAnimationFrame(frame);
   }
 
+  let countdownTimerId = null;
+
+  function pad2(n) {
+    return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+  }
+
+  function startPromoCountdown(endsAtIso) {
+    const endMs = Date.parse(endsAtIso || '2027-01-31T23:59:59-03:00');
+    const safeEnd = Number.isFinite(endMs) ? endMs : Date.parse('2027-01-31T23:59:59-03:00');
+
+    const greetingPill = document.getElementById('seasonal-greeting-pill');
+    if (greetingPill) {
+      const now = new Date();
+      const isNewYearWeek = now.getFullYear() === 2027 && now.getMonth() === 0 && now.getDate() <= 7;
+      greetingPill.textContent = isNewYearWeek
+        ? '🎆 ¡FELIZ AÑO NUEVO 2027, INVOCADOR! · Que este año subas de Elo en la Grieta'
+        : '☀️ PROMO VACACIONES 2027 · Nueva Temporada en la Grieta';
+    }
+
+    const tick = () => {
+      const diff = Math.max(0, safeEnd - Date.now());
+      const days = Math.floor(diff / 86400000);
+      const hours = Math.floor((diff % 86400000) / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+
+      const dEl = document.getElementById('cd-days');
+      const hEl = document.getElementById('cd-hours');
+      const mEl = document.getElementById('cd-mins');
+      const sEl = document.getElementById('cd-secs');
+      if (dEl) dEl.textContent = pad2(days);
+      if (hEl) hEl.textContent = pad2(hours);
+      if (mEl) mEl.textContent = pad2(mins);
+      if (sEl) sEl.textContent = pad2(secs);
+
+      const label = diff > 0
+        ? `${pad2(days)}d ${pad2(hours)}h ${pad2(mins)}m ${pad2(secs)}s`
+        : '¡Últimas horas!';
+      const topEl = document.getElementById('topbar-countdown');
+      if (topEl) topEl.textContent = label;
+      const founderEl = document.getElementById('founder-countdown');
+      if (founderEl) founderEl.textContent = label;
+    };
+
+    tick();
+    if (countdownTimerId) clearInterval(countdownTimerId);
+    countdownTimerId = setInterval(tick, 1000);
+  }
+
   async function init() {
     wireFilters();
     startAmbientCanvas();
+    startPromoCountdown('2027-01-31T23:59:59-03:00');
+    const closeBtn = document.getElementById('promo-topbar-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        const bar = document.getElementById('promo-topbar');
+        if (bar) bar.style.display = 'none';
+      });
+    }
     const [cfgRes, newsRes, tierRes, proRes] = await Promise.allSettled([
       fetch('/api/site-config.json').then((r) => r.json()),
       fetch('/api/news.json').then((r) => r.json()),
@@ -298,6 +355,9 @@
       document.getElementById('dl-version').textContent = cfg.version || '0.1.0';
       document.getElementById('hero-ticker-text').textContent =
         `Prio Cloud Activo · Parche ${activePatch} · ${cfg.totalProBuilds || 0} Builds Challenger Reales · 0% Ads`;
+      if (cfg.promo?.endsAt) {
+        startPromoCountdown(cfg.promo.endsAt);
+      }
 
       if (cfg.checkoutMonthlyUrl && cfg.checkoutMonthlyUrl.startsWith('http')) {
         const b = document.getElementById('btn-checkout-monthly');

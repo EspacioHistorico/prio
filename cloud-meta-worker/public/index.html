@@ -28,6 +28,18 @@
       <div class="ambient-vignette"></div>
     </div>
 
+    <!-- Franja Festiva Año Nuevo & Promo Vacaciones 2027 -->
+    <div class="promo-topbar" id="promo-topbar">
+      <div class="container promo-topbar-inner">
+        <span class="promo-topbar-msg">
+          🎆 <strong>¡Feliz Año Nuevo 2027!</strong> · ☀️ <strong>PROMO VACACIONES 2027:</strong> Pase Fundador de por vida a <strong>$19</strong> (tiempo limitado)
+        </span>
+        <span class="promo-topbar-timer" id="topbar-countdown">Cargando oferta...</span>
+        <a href="#precios" class="promo-topbar-cta">Ver Oferta →</a>
+        <button type="button" class="promo-topbar-close" id="promo-topbar-close" aria-label="Cerrar aviso">×</button>
+      </div>
+    </div>
+
     <!-- Floating Frosted Navbar -->
     <header class="navbar">
       <div class="container nav-inner">
@@ -54,6 +66,9 @@
       <!-- HERO -->
       <section class="hero container">
         <div class="hero-copy">
+          <div class="newyear-pill" id="seasonal-greeting-pill">
+            🎆 ¡FELIZ AÑO NUEVO 2027, INVOCADOR! · Que este año subas de Elo en la Grieta
+          </div>
           <div class="live-ticker">
             <span class="pulse-dot"></span>
             <span id="hero-ticker-text">Prio Cloud Activo · 0% Ads · 0% Overwolf</span>
@@ -340,10 +355,27 @@
           </div>
         </div>
 
+        <div class="promo-banner-2027 glass-slab">
+          <div class="slab-topbar"></div>
+          <div class="promo-banner-copy">
+            <span class="promo-hot-pill">🔥 TIEMPO LIMITADO · TEMPORADA 2027</span>
+            <h3>☀️ PROMO VACACIONES 2027 · OFERTA DE LANZAMIENTO</h3>
+            <p>
+              Celebra el inicio de la Temporada 2027 aprovechando tus vacaciones para subir de Elo. El <strong>Pase Fundador Pro de por vida ($19 pago único)</strong> y los descuentos de lanzamiento solo estarán disponibles mientras el reloj siga activo.
+            </p>
+          </div>
+          <div class="countdown-grid" aria-label="Cuenta regresiva de la Promo Vacaciones 2027">
+            <div class="cd-box"><span id="cd-days">00</span><small>Días</small></div>
+            <div class="cd-box"><span id="cd-hours">00</span><small>Horas</small></div>
+            <div class="cd-box"><span id="cd-mins">00</span><small>Min</small></div>
+            <div class="cd-box"><span id="cd-secs">00</span><small>Seg</small></div>
+          </div>
+        </div>
+
         <div class="pricing-grid">
           <article class="glass-card price-card">
-            <p class="eyebrow">MENSUAL</p>
-            <div class="price-val">$1.99 <span>/ mes</span></div>
+            <p class="eyebrow">PROMO VACACIONES · MENSUAL</p>
+            <div class="price-val"><s class="price-old">$3.99</s> $1.99 <span>/ mes</span></div>
             <p class="price-hint green">50% más barato que Blitz ($3.99)</p>
             <ul class="price-list">
               <li>✓ 5 Temas Vivos SSS + 60fps Canvas</li>
@@ -355,9 +387,9 @@
 
           <article class="glass-slab price-card featured">
             <div class="slab-topbar"></div>
-            <span class="popular-pill">MÁS POPULAR</span>
-            <p class="eyebrow">ANUAL</p>
-            <div class="price-val">$1.25 <span>/ mes</span></div>
+            <span class="popular-pill">MÁS POPULAR · -37%</span>
+            <p class="eyebrow">PROMO VACACIONES · ANUAL</p>
+            <div class="price-val"><s class="price-old">$23.88</s> $1.25 <span>/ mes</span></div>
             <p class="price-hint cyan">$14.99 facturado al año · Ahorra 37%</p>
             <ul class="price-list">
               <li>✓ Todo lo de Prio+ Mensual</li>
@@ -368,9 +400,14 @@
           </article>
 
           <article class="glass-card price-card founder">
-            <p class="eyebrow gold">LIMITADO · 100 CUPOS</p>
-            <div class="price-val gold">$19 <span>pago único</span></div>
-            <p class="price-hint">Prio+ de por vida · Sin cuotas</p>
+            <span class="founder-hot-pill">🔥 TIEMPO LIMITADO · SOLO 100 CUPOS</span>
+            <p class="eyebrow gold">PARA SIEMPRE · PRO</p>
+            <div class="price-val gold"><s class="price-old">$49</s> $19 <span>pago único</span></div>
+            <p class="price-hint">Prio+ PRO de por vida · Nunca más pagas mensualidad</p>
+            <div class="founder-urgency">
+              <div class="founder-mini-timer">⏳ Cierra en <strong id="founder-countdown">...</strong></div>
+              <div class="founder-bar"><span style="width:18%"></span></div>
+            </div>
             <ul class="price-list">
               <li>✓ Todo desbloqueado para siempre</li>
               <li>✓ Insignia dorada Fundador</li>

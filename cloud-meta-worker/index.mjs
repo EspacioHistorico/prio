@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -36,6 +37,174 @@ const PRIO_FOUNDER_KEYS = new Set(
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean)
 );
+const PRIO_ADMIN_PASSWORD = (process.env.PRIO_ADMIN_PASSWORD || '').trim();
+const POLAR_ACCESS_TOKEN = (process.env.POLAR_ACCESS_TOKEN || '').trim();
+const PRIO_PROMO_ENDS_AT = (
+  process.env.PRIO_PROMO_ENDS_AT || '2027-01-31T23:59:59-03:00'
+).trim();
+const FOUNDER_LIMIT = 100;
+const recentActivations = [];
+
+function recordActivation(entry) {
+  recentActivations.unshift(entry);
+  if (recentActivations.length > 100) recentActivations.length = 100;
+}
+
+function isValidAdminPassword(candidate) {
+  if (!PRIO_ADMIN_PASSWORD || typeof candidate !== 'string') return false;
+  const a = Buffer.from(PRIO_ADMIN_PASSWORD, 'utf8');
+  const b = Buffer.from(candidate.trim(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function sendPrivateJson(req, res, statusCode, data) {
+  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.end(raw);
+}
+
+async function fetchGithubDownloads() {
+  try {
+    const rel = await fetchJson(
+      'https://api.github.com/repos/EspacioHistorico/prio/releases/tags/v0.1.0',
+      { 'User-Agent': 'prio-admin-dashboard', Accept: 'application/vnd.github+json' }
+    );
+    const rawAssets = Array.isArray(rel?.assets) ? rel.assets : [];
+    let windowsDownloads = 0;
+    let macDownloads = 0;
+    const assets = rawAssets.map((a) => {
+      const name = String(a?.name || '');
+      const count = Number(a?.download_count || 0);
+      if (name.toLowerCase().endsWith('.exe')) windowsDownloads += count;
+      if (name.toLowerCase().endsWith('.dmg')) macDownloads += count;
+      return {
+        name,
+        downloadCount: count,
+        updatedAt: a?.updated_at || null,
+        sizeMb: Number(((a?.size || 0) / (1024 * 1024)).toFixed(1)),
+      };
+    });
+    return {
+      windowsDownloads,
+      macDownloads,
+      totalDownloads: windowsDownloads + macDownloads,
+      assets,
+      error: null,
+    };
+  } catch (err) {
+    return {
+      windowsDownloads: 0,
+      macDownloads: 0,
+      totalDownloads: 0,
+      assets: [],
+      error: err?.message || 'No se pudo leer GitHub Releases',
+    };
+  }
+}
+
+async function fetchPolarDashboardData() {
+  if (!POLAR_ACCESS_TOKEN) {
+    return {
+      connected: false,
+      error: null,
+      orders: [],
+      totalLicenseKeys: 0,
+      founderSold: 0,
+      grossUsd: 0,
+      netUsd: 0,
+      paidOrders: 0,
+    };
+  }
+  const headers = {
+    Authorization: `Bearer ${POLAR_ACCESS_TOKEN}`,
+    Accept: 'application/json',
+  };
+  try {
+    const [ordersRes, keysRes] = await Promise.allSettled([
+      fetchJson(
+        `https://api.polar.sh/v1/orders/?organization_id=${encodeURIComponent(POLAR_ORGANIZATION_ID)}&limit=50&sorting=-created_at`,
+        headers
+      ),
+      fetchJson(
+        `https://api.polar.sh/v1/license-keys/?organization_id=${encodeURIComponent(POLAR_ORGANIZATION_ID)}&limit=100`,
+        headers
+      ),
+    ]);
+
+    const rawOrders =
+      ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.items)
+        ? ordersRes.value.items
+        : [];
+    const rawKeys =
+      keysRes.status === 'fulfilled' && Array.isArray(keysRes.value?.items)
+        ? keysRes.value.items
+        : [];
+
+    let grossUsd = 0;
+    let netUsd = 0;
+    let paidOrders = 0;
+    let founderSold = 0;
+
+    const orders = rawOrders.map((o) => {
+      const amountUsd = Number(((o?.total_amount ?? o?.amount ?? 0) / 100).toFixed(2));
+      const net = Number(((o?.net_amount ?? o?.subtotal_amount ?? o?.amount ?? 0) / 100).toFixed(2));
+      const productName = String(o?.product?.name || o?.description || 'Prio+');
+      const status = String(o?.status || 'paid');
+      const isPaid = status === 'paid' || !o?.status;
+      if (isPaid) {
+        paidOrders += 1;
+        grossUsd += amountUsd;
+        netUsd += net;
+        if (/fundador|founder|lifetime|vida/i.test(productName)) founderSold += 1;
+      }
+      return {
+        id: String(o?.id || ''),
+        createdAt: o?.created_at || null,
+        customerName: String(o?.customer?.name || o?.billing_name || 'Jugador'),
+        customerEmail: String(o?.customer?.email || '—'),
+        productName,
+        amountUsd,
+        netUsd: net,
+        currency: String(o?.currency || 'usd').toUpperCase(),
+        status,
+        country: String(o?.customer?.billing_address?.country || o?.billing_address?.country || '—'),
+      };
+    });
+
+    const error =
+      ordersRes.status === 'rejected'
+        ? `Polar API: ${ordersRes.reason?.message || 'Error leyendo pedidos'}`
+        : null;
+
+    return {
+      connected: true,
+      error,
+      orders,
+      totalLicenseKeys: rawKeys.length,
+      founderSold,
+      grossUsd: Number(grossUsd.toFixed(2)),
+      netUsd: Number(netUsd.toFixed(2)),
+      paidOrders,
+    };
+  } catch (err) {
+    return {
+      connected: true,
+      error: err?.message || 'Error conectando con Polar API',
+      orders: [],
+      totalLicenseKeys: 0,
+      founderSold: 0,
+      grossUsd: 0,
+      netUsd: 0,
+      paidOrders: 0,
+    };
+  }
+}
 const REFRESH_MS = 30 * 60 * 1000;
 const SCOUT_CACHE_MS = 5 * 60 * 1000;
 
@@ -581,7 +750,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, Authorization',
     });
     res.end();
     return;
@@ -608,6 +777,13 @@ const server = http.createServer(async (req, res) => {
 
     // 1. Claves Fundador configuradas en Railway (PRIO_FOUNDER_KEYS)
     if (PRIO_FOUNDER_KEYS.has(licenseKey.toUpperCase())) {
+      recordActivation({
+        keyMasked,
+        holderEmail: 'founder@prio.gg',
+        tier: 'founder',
+        source: 'founder_local',
+        activatedAt: new Date().toISOString(),
+      });
       sendJson(req, res, 200, {
         ok: true,
         valid: true,
@@ -644,6 +820,13 @@ const server = http.createServer(async (req, res) => {
             (POLAR_FOUNDER_BENEFIT_ID && polar.benefit_id === POLAR_FOUNDER_BENEFIT_ID) ||
             licenseKey.toUpperCase().startsWith('PRIOF');
           const tier = isFounder ? 'founder' : 'plus';
+          recordActivation({
+            keyMasked: polar?.display_key || keyMasked,
+            holderEmail: polar?.customer?.email || '—',
+            tier,
+            source: 'polar',
+            activatedAt: new Date().toISOString(),
+          });
           sendJson(req, res, 200, {
             ok: true,
             valid: true,
@@ -702,6 +885,73 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/admin' && req.method === 'GET') {
+    const adminPath = path.join(PUBLIC_DIR, 'admin.html');
+    if (fs.existsSync(adminPath)) {
+      const raw = fs.readFileSync(adminPath);
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      });
+      res.end(raw);
+      return;
+    }
+    sendPrivateJson(req, res, 404, { ok: false, message: 'Panel no encontrado.' });
+    return;
+  }
+
+  if (url.pathname === '/api/admin/dashboard' && req.method === 'GET') {
+    const authHeader = String(req.headers['authorization'] || '');
+    const bearer = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const candidate = String(req.headers['x-admin-password'] || bearer || '');
+    if (!isValidAdminPassword(candidate)) {
+      sendPrivateJson(req, res, 401, {
+        ok: false,
+        message: 'Acceso denegado. Contraseña incorrecta.',
+      });
+      return;
+    }
+    const [downloads, polar] = await Promise.all([
+      fetchGithubDownloads(),
+      fetchPolarDashboardData(),
+    ]);
+    const estimatedClp = Math.round(polar.netUsd * 960);
+    const founderSold = polar.founderSold;
+    sendPrivateJson(req, res, 200, {
+      ok: true,
+      polarConnected: polar.connected,
+      polarError: polar.error,
+      summary: {
+        totalDownloads: downloads.totalDownloads,
+        windowsDownloads: downloads.windowsDownloads,
+        macDownloads: downloads.macDownloads,
+        totalOrders: polar.orders.length,
+        paidOrders: polar.paidOrders,
+        grossUsd: polar.grossUsd,
+        netUsd: polar.netUsd,
+        estimatedClp,
+        founderSold,
+        founderLimit: FOUNDER_LIMIT,
+        founderRemaining: Math.max(0, FOUNDER_LIMIT - founderSold),
+        totalLicenseKeys: polar.totalLicenseKeys,
+      },
+      downloads,
+      orders: polar.orders,
+      recentActivations,
+      serverInfo: {
+        patch: latestPayload.patch || activePatch,
+        totalProBuilds: latestPayload.totalRecords,
+        newsCount: latestNews.articles.length,
+        promoEndsAt: PRIO_PROMO_ENDS_AT,
+        uptimeSec: Math.round(process.uptime()),
+      },
+    });
+    return;
+  }
+
   if (url.pathname === '/api/site-config.json') {
     sendJson(req, res, 200, {
       ok: true,
@@ -713,6 +963,11 @@ const server = http.createServer(async (req, res) => {
       checkoutMonthlyUrl: PRIO_CHECKOUT_MONTHLY,
       checkoutAnnualUrl: PRIO_CHECKOUT_ANNUAL,
       checkoutFounderUrl: PRIO_CHECKOUT_FOUNDER,
+      promo: {
+        name: 'Promo Vacaciones 2027',
+        endsAt: PRIO_PROMO_ENDS_AT,
+        founderLimit: FOUNDER_LIMIT,
+      },
       totalProBuilds: latestPayload.totalRecords,
       tierEntries: latestTierList.entries.length,
       newsCount: latestNews.articles.length,

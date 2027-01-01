@@ -123,7 +123,30 @@ export function PrioPlusView({
     checkoutFounderUrl: 'https://buy.polar.sh/polar_cl_6cf3GVkMGPqDP81qXHC1WLIRR5cuG61DxEdjf1OjU9M',
   });
   const [checkoutModalPlan, setCheckoutModalPlan] = useState<PlanId | null>(null);
+  const [promoLeft, setPromoLeft] = useState(() => {
+    const diff = Math.max(0, Date.parse('2027-01-31T23:59:59-03:00') - Date.now());
+    return {
+      days: Math.floor(diff / 86400000),
+      hours: Math.floor((diff % 86400000) / 3600000),
+      mins: Math.floor((diff % 3600000) / 60000),
+      secs: Math.floor((diff % 60000) / 1000),
+    };
+  });
   const licenseInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const endMs = Date.parse('2027-01-31T23:59:59-03:00');
+    const id = setInterval(() => {
+      const diff = Math.max(0, endMs - Date.now());
+      setPromoLeft({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        mins: Math.floor((diff % 3600000) / 60000),
+        secs: Math.floor((diff % 60000) / 1000),
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     fetch('/api/cloud/site-config')
@@ -296,6 +319,38 @@ export function PrioPlusView({
         </div>
       </PrioritySlab>
 
+      {/* Banner Promo Vacaciones 2027 con Cuenta Regresiva */}
+      <div className="hex-slab flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-[#E9B949]/55 bg-[#0D1322]/95 px-5 py-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FDE68A]">
+            🎆 ¡Feliz Año Nuevo 2027! · ☀️ Promo Vacaciones 2027
+          </p>
+          <p className="mt-1 text-[13px] text-[#CBD5E1]">
+            Oferta de lanzamiento por <strong className="text-[#F0F6FC]">tiempo limitado</strong> — Pase Fundador PRO de por vida a <strong className="text-[#E9B949]">$19</strong>.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 tabular-nums">
+          {([
+            ['Días', promoLeft.days],
+            ['Hrs', promoLeft.hours],
+            ['Min', promoLeft.mins],
+            ['Seg', promoLeft.secs],
+          ] as const).map(([label, val]) => (
+            <div
+              key={label}
+              className="min-w-[54px] rounded-[4px] border border-[#E9B949]/45 bg-[#050912] px-2 py-1.5 text-center"
+            >
+              <div className="font-display text-[26px] font-bold leading-none text-[#FDE68A]">
+                {String(val).padStart(2, '0')}
+              </div>
+              <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                {label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Planes con botones de compra directa */}
       <div className="space-y-3">
         <div className="grid gap-4 md:grid-cols-3">
@@ -350,12 +405,16 @@ export function PrioPlusView({
             </button>
           </div>
 
-          <div className="hex-panel flex flex-col justify-between gap-4 rounded-[4px] border border-[#E9B949]/60 p-5">
+          <div className="hex-panel relative flex flex-col justify-between gap-4 rounded-[4px] border border-[#E9B949]/60 p-5">
+            <div className="absolute right-3 top-3 rounded-[2px] border border-[#E9B949]/70 bg-[#E9B949]/20 px-2 py-0.5 text-[9.5px] font-bold uppercase text-[#FDE68A]">
+              🔥 Tiempo limitado
+            </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#E9B949]">
                 Pase Fundador (100 cupos)
               </p>
               <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#E9B949]">
+                <s className="mr-1.5 font-sans text-[18px] font-semibold text-[#64748B]">$49</s>
                 $19 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">único</span>
               </p>
               <p className="mt-1 text-[12px] text-[#FDE68A]">Prio+ de por vida · Un solo pago</p>
