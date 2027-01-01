@@ -266,17 +266,43 @@ export function normalizeChampSelect(
         ? 'pick'
         : null;
 
+  const hasInProgressBan = flatActions.some(
+    (act) => act?.isInProgress && !act.completed && act.type === 'ban'
+  );
+  const hasInProgressPick = flatActions.some(
+    (act) => act?.isInProgress && !act.completed && act.type === 'pick'
+  );
+  const hasCompletedPick = flatActions.some(
+    (act) => act?.type === 'pick' && act.completed
+  );
+  const hasCompletedBan = flatActions.some(
+    (act) => act?.type === 'ban' && act.completed
+  );
+  const myBanCompleted = flatActions.some(
+    (act) =>
+      act &&
+      act.actorCellId === session.localPlayerCellId &&
+      act.type === 'ban' &&
+      act.completed === true
+  );
+
   const timerPhase = (session.timer?.phase || '').toUpperCase();
   const subPhase: ChampSelectState['subPhase'] =
     timerPhase === 'FINALIZATION'
       ? 'FINALIZATION'
       : timerPhase === 'PLANNING'
         ? 'PLANNING'
-        : flatActions.some((act) => act?.isInProgress && !act.completed && act.type === 'ban')
-          ? 'BAN'
-          : flatActions.some((act) => act?.isInProgress && !act.completed && act.type === 'pick')
-            ? 'PICK'
-            : 'PLANNING';
+        : myTurnType === 'pick'
+          ? 'PICK'
+          : myTurnType === 'ban'
+            ? 'BAN'
+            : hasInProgressBan && !myBanCompleted
+              ? 'BAN'
+              : hasInProgressPick
+                ? 'PICK'
+                : myBanCompleted || hasCompletedPick || hasCompletedBan
+                  ? 'PICK'
+                  : 'PLANNING';
 
   const hoveredChampionId = me ? me.championId || me.championPickIntent || 0 : 0;
 
@@ -290,15 +316,22 @@ export function normalizeChampSelect(
       act.championId > 0
   );
 
+  const lockedByFinalization =
+    !completedPick && timerPhase === 'FINALIZATION' && Boolean(me?.championId && me.championId > 0);
   const playerLock = completedPick
     ? {
         championId: me?.championId && me.championId > 0 ? me.championId : completedPick.championId!,
         locked: true,
       }
-    : {
-        championId: me?.championId || me?.championPickIntent || 0,
-        locked: false,
-      };
+    : lockedByFinalization
+      ? {
+          championId: me!.championId,
+          locked: true,
+        }
+      : {
+          championId: me?.championId || me?.championPickIntent || 0,
+          locked: false,
+        };
 
   const timerEndsAt =
     typeof session.timer?.adjustedTimeLeftInPhase === 'number' &&

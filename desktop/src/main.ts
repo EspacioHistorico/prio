@@ -41,6 +41,7 @@ let isMainPinned = false;
 let dockedInChampSelect = false;
 let preChampSelectBounds: Electron.Rectangle | null = null;
 let lastSurfacedSessionKey: string | null = null;
+let lastSurfacedTurnKey = '';
 let champSelectWatchTimer: ReturnType<typeof setInterval> | null = null;
 let desktopState: PersistedDesktopState = { width: 1100, height: 760 };
 
@@ -327,7 +328,12 @@ function startChampSelectWindowWatcher(): void {
         if (!res.ok) return;
         const data = (await res.json()) as {
           phase?: string;
-          champSelect?: { sessionKey?: string } | null;
+          champSelect?: {
+            sessionKey?: string;
+            isMyTurn?: boolean;
+            myTurnType?: 'ban' | 'pick' | null;
+            subPhase?: string;
+          } | null;
           config?: { overlay?: { autoFocusChampSelect?: boolean } };
         };
         const phase = data.phase || 'Disconnected';
@@ -337,6 +343,7 @@ function startChampSelectWindowWatcher(): void {
           const sessionKey = data.champSelect?.sessionKey || 'champ-select';
           if (autoFocus && sessionKey !== lastSurfacedSessionKey) {
             lastSurfacedSessionKey = sessionKey;
+            lastSurfacedTurnKey = '';
             if (!mainWindow || mainWindow.isDestroyed()) {
               createMainWindow();
             } else if (mainWindow.isMinimized()) {
@@ -358,6 +365,15 @@ function startChampSelectWindowWatcher(): void {
               applyMainWindowPinState();
               mainWindow.showInactive();
             }
+          } else if (autoFocus && data.champSelect?.isMyTurn === true) {
+            const turnKey = `${sessionKey}:${data.champSelect.myTurnType || 'turn'}:${data.champSelect.subPhase || ''}`;
+            if (turnKey !== lastSurfacedTurnKey) {
+              lastSurfacedTurnKey = turnKey;
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                if (mainWindow.isMinimized()) mainWindow.restore();
+                mainWindow.showInactive();
+              }
+            }
           }
         } else if (dockedInChampSelect || lastSurfacedSessionKey !== null) {
           const wasDocked = dockedInChampSelect;
@@ -365,6 +381,7 @@ function startChampSelectWindowWatcher(): void {
           dockedInChampSelect = false;
           preChampSelectBounds = null;
           lastSurfacedSessionKey = null;
+          lastSurfacedTurnKey = '';
           applyMainWindowPinState();
 
           if (wasDocked && prevBounds && mainWindow && !mainWindow.isDestroyed()) {
