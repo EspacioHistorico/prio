@@ -1,15 +1,32 @@
-import { Lock } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Lock, Unlock } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OverlaySnapshot } from '../../../shared/types';
 
 export function OverlayView() {
   const isPositioning = new URLSearchParams(window.location.search).get('positioning') === '1';
   const [data, setData] = useState<OverlaySnapshot | null>(null);
   const [buildTab, setBuildTab] = useState<'default' | 'adaptive'>('adaptive');
+  const [isDragging, setIsDragging] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [tabHeld, setTabHeld] = useState(false);
   const lastRenderAtRef = useRef<number>(0);
   const pendingRef = useRef<OverlaySnapshot | null>(null);
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draggingRef = useRef<boolean>(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const finishDrag = useCallback(() => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setIsDragging(false);
+    void window.prioDesktop?.endOverlayDrag?.();
+    setJustSaved(true);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => {
+      savedTimerRef.current = null;
+      setJustSaved(false);
+    }, 1500);
+  }, []);
 
   useEffect(() => {
     const applyThrottled = (next: OverlaySnapshot) => {
@@ -63,10 +80,33 @@ export function OverlayView() {
     };
 
     connect();
+
+    const unsubTab = window.prioDesktop?.onOverlayTabHeld?.((held) => {
+      setTabHeld(held);
+    });
+    const onWindowPointerUp = () => finishDrag();
+    const onWindowPointerCancel = () => finishDrag();
+    const onWindowBlur = () => finishDrag();
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (draggingRef.current && e.buttons === 0) {
+        finishDrag();
+      }
+    };
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerCancel);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('pointermove', onWindowPointerMove);
+
     return () => {
       cancelled = true;
       if (retry) clearTimeout(retry);
       if (throttleTimerRef.current) clearTimeout(throttleTimerRef.current);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerCancel);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      unsubTab?.();
       if (draggingRef.current) {
         draggingRef.current = false;
         void window.prioDesktop?.endOverlayDrag?.();
@@ -74,13 +114,14 @@ export function OverlayView() {
       void window.prioDesktop?.setOverlayHover?.(false);
       ws?.close();
     };
-  }, []);
+  }, [finishDrag]);
 
   const opacity = data?.opacity ?? 0.92;
   const scale = Math.max(0.7, Math.min(1.25, data?.scale ?? 0.88));
   const scaledW = Math.round(276 * scale);
   const scaledH = Math.round(126 * scale);
   const isLocked = Boolean(data?.locked);
+  const canDrag = !isPositioning && (!isLocked || tabHeld);
   const showLive = Boolean(data?.liveAllowed && data?.liveBack && data?.liveBackData);
   const plan = data?.plan;
   const live = data?.liveBackData;
@@ -114,32 +155,37 @@ export function OverlayView() {
     <div style={{ width: scaledW, height: scaledH, overflow: 'hidden' }}>
       <div
         onPointerDown={(e) => {
-          if (isPositioning || isLocked || e.button !== 0) return;
+          if (!canDrag || e.button !== 0) return;
           e.preventDefault();
           draggingRef.current = true;
+          setIsDragging(true);
           e.currentTarget.setPointerCapture(e.pointerId);
           void window.prioDesktop?.beginOverlayDrag?.();
         }}
         onPointerUp={(e) => {
-          if (!draggingRef.current) return;
-          draggingRef.current = false;
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId);
           }
-          void window.prioDesktop?.endOverlayDrag?.();
+          finishDrag();
         }}
-        onPointerCancel={() => {
-          if (!draggingRef.current) return;
-          draggingRef.current = false;
-          void window.prioDesktop?.endOverlayDrag?.();
-        }}
-        title={!isPositioning && !isLocked ? 'Arrastra la mini-pantalla a donde quieras' : undefined}
+        onPointerCancel={() => finishDrag()}
+        title={
+          canDrag
+            ? isLocked && tabHeld
+              ? 'Arrastra para reubicar (Tab activo)'
+              : 'Arrastra la mini-pantalla a donde quieras'
+            : undefined
+        }
         className={`relative h-[126px] w-[276px] select-none overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
           isPositioning
             ? 'overlay-drag cursor-move border-2 border-dashed border-[#22D3EE]'
-            : !isLocked
-              ? 'cursor-grab border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)] active:cursor-grabbing'
-              : 'border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
+            : isDragging
+              ? 'cursor-grabbing border-2 border-[#22D3EE] shadow-[0_0_24px_rgba(34,211,238,0.45)]'
+              : canDrag && isLocked && tabHeld
+                ? 'cursor-grab border border-dashed border-[#22D3EE]/85 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
+                : canDrag
+                  ? 'cursor-grab border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)] active:cursor-grabbing'
+                  : 'border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
         }`}
         style={{
           opacity,
@@ -173,7 +219,7 @@ export function OverlayView() {
           ) : (
             <>
               <div className="flex min-w-0 items-center gap-1">
-                {!isLocked && (
+                {canDrag && (
                   <span
                     aria-hidden="true"
                     className="mr-0.5 text-[11px] font-bold leading-none tracking-tighter text-[#22D3EE]/80"
@@ -251,10 +297,20 @@ export function OverlayView() {
                           : 'Línea'}
                   </span>
                 )}
-                <span className="text-[10px] font-semibold leading-none text-[#8BA0B8]">
-                  {hotkeyLabel}
-                </span>
-                {!isLocked && (
+                {isDragging ? (
+                  <span className="rounded-[2px] bg-[#22D3EE] px-1.5 py-0.5 text-[9.5px] font-bold uppercase leading-none text-[#050910]">
+                    Moviendo...
+                  </span>
+                ) : justSaved ? (
+                  <span className="rounded-[2px] bg-[#34D399] px-1.5 py-0.5 text-[9.5px] font-bold uppercase leading-none text-[#050910]">
+                    ✓ Guardado
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold leading-none text-[#8BA0B8]">
+                    {hotkeyLabel}
+                  </span>
+                )}
+                {!isLocked ? (
                   <button
                     type="button"
                     title="Bloquear posición"
@@ -265,7 +321,18 @@ export function OverlayView() {
                   >
                     <Lock className="h-2.5 w-2.5" />
                   </button>
-                )}
+                ) : tabHeld ? (
+                  <button
+                    type="button"
+                    title="Desbloquear posición"
+                    aria-label="Desbloquear posición"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => void window.prioDesktop?.setOverlayLocked?.(false)}
+                    className="flex h-[16px] w-[16px] items-center justify-center rounded-[2px] text-[#22D3EE] hover:bg-[#22D3EE]/20"
+                  >
+                    <Unlock className="h-2.5 w-2.5" />
+                  </button>
+                ) : null}
               </div>
             </>
           )}

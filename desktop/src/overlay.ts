@@ -24,6 +24,7 @@ export class OverlayController {
   private isPositioning = false;
   private isDragging = false;
   private isHeaderHovered = false;
+  private isTabHeld = false;
   private dragTimer: ReturnType<typeof setInterval> | null = null;
   private dragStartCursor = { x: 0, y: 0 };
   private dragStartBounds = { x: 0, y: 0, width: 0, height: 0 };
@@ -65,6 +66,7 @@ export class OverlayController {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    this.isTabHeld = false;
     this.unregisterHotkey();
     this.destroyWindow();
   }
@@ -121,13 +123,49 @@ export class OverlayController {
     }
   }
 
+  private clampToDisplays(
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ): { x: number; y: number } {
+    const displays = screen.getAllDisplays();
+    if (displays.length === 0) return { x, y };
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const d of displays) {
+      minX = Math.min(minX, d.bounds.x);
+      minY = Math.min(minY, d.bounds.y);
+      maxX = Math.max(maxX, d.bounds.x + d.bounds.width);
+      maxY = Math.max(maxY, d.bounds.y + d.bounds.height);
+    }
+    const clampedX = Math.max(
+      minX - Math.floor(width / 2),
+      Math.min(x, maxX - Math.floor(width / 2))
+    );
+    const clampedY = Math.max(minY, Math.min(y, maxY - Math.min(height, 36)));
+    return { x: clampedX, y: clampedY };
+  }
+
   private applyMousePassthrough(): void {
     if (!this.win || this.win.isDestroyed()) return;
-    if (this.isPositioning || this.isDragging || !this.overlayConfig.locked) {
+    if (this.isPositioning || this.isDragging || !this.overlayConfig.locked || this.isTabHeld) {
       this.win.setIgnoreMouseEvents(false);
     } else {
       this.win.setIgnoreMouseEvents(true);
     }
+  }
+
+  public setTabHeld(held: boolean): void {
+    const next = Boolean(held);
+    if (this.isTabHeld === next) return;
+    this.isTabHeld = next;
+    if (this.win && !this.win.isDestroyed()) {
+      this.win.webContents.send('prio:overlay-tab-held', next);
+    }
+    this.applyMousePassthrough();
   }
 
   public setHeaderHover(hovering: boolean): void {
@@ -136,7 +174,9 @@ export class OverlayController {
   }
 
   public beginDrag(): void {
-    if (!this.win || this.win.isDestroyed() || this.overlayConfig.locked) return;
+    if (!this.win || this.win.isDestroyed() || (this.overlayConfig.locked && !this.isTabHeld)) {
+      return;
+    }
     this.clearDragTimer();
     this.isDragging = true;
     this.dragStartCursor = screen.getCursorScreenPoint();
@@ -149,14 +189,15 @@ export class OverlayController {
         return;
       }
       const cur = screen.getCursorScreenPoint();
-      const nextX = Math.round(this.dragStartBounds.x + (cur.x - this.dragStartCursor.x));
-      const nextY = Math.round(this.dragStartBounds.y + (cur.y - this.dragStartCursor.y));
-      this.win.setBounds({
-        x: nextX,
-        y: nextY,
-        width: this.dragStartBounds.width,
-        height: this.dragStartBounds.height,
-      });
+      const rawX = Math.round(this.dragStartBounds.x + (cur.x - this.dragStartCursor.x));
+      const rawY = Math.round(this.dragStartBounds.y + (cur.y - this.dragStartCursor.y));
+      const clamped = this.clampToDisplays(
+        rawX,
+        rawY,
+        this.dragStartBounds.width,
+        this.dragStartBounds.height
+      );
+      this.win.setPosition(clamped.x, clamped.y);
     }, 16);
   }
 
@@ -355,18 +396,15 @@ export class OverlayController {
         const pos = this.resolvePosition();
         const size = this.getScaledSize();
         const bounds = this.win.getBounds();
-        if (
-          bounds.x !== pos.x ||
-          bounds.y !== pos.y ||
-          bounds.width !== size.width ||
-          bounds.height !== size.height
-        ) {
+        if (bounds.width !== size.width || bounds.height !== size.height) {
           this.win.setBounds({
             x: pos.x,
             y: pos.y,
             width: size.width,
             height: size.height,
           });
+        } else if (Math.abs(bounds.x - pos.x) > 2 || Math.abs(bounds.y - pos.y) > 2) {
+          this.win.setPosition(pos.x, pos.y);
         }
         if (!this.win.isVisible()) {
           this.win.showInactive();
@@ -439,7 +477,7 @@ export class OverlayController {
       const ovState = (await ovRes.json()) as OverlaySnapshotBrief;
 
       if (appState?.config?.overlay) {
-        const keepLocalPosition = Date.now() - this.positionSavedAt < 4000;
+        const keepLocalPosition = Date.now() - this.positionSavedAt < 6000;
         this.overlayConfig = keepLocalPosition
           ? {
               ...appState.config.overlay,

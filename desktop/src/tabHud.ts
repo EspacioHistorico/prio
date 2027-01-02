@@ -16,8 +16,13 @@ export class TabHudController {
   private tabHudEnabled = true;
   private isTabActive = false;
   private isPreviewing = false;
+  private isCustomizing = false;
+  private isInteractive = false;
 
-  constructor(private readonly preloadPath: string) {}
+  constructor(
+    private readonly preloadPath: string,
+    private readonly onTabStateChange?: (tabHeld: boolean) => void
+  ) {}
 
   public start(): void {
     if (this.pollTimer) return;
@@ -37,8 +42,83 @@ export class TabHudController {
       this.previewTimer = null;
     }
     this.isPreviewing = false;
+    this.isCustomizing = false;
+    this.isInteractive = false;
+    this.onTabStateChange?.(false);
     this.stopWatcher();
     this.destroyWindow();
+  }
+
+  public setInteractive(interactive: boolean): void {
+    this.isInteractive = Boolean(interactive);
+    this.applyMousePassthrough();
+  }
+
+  public startCustomize(): { ok: boolean; message: string } {
+    if (this.previewTimer) {
+      clearTimeout(this.previewTimer);
+      this.previewTimer = null;
+    }
+    this.isPreviewing = false;
+    this.isCustomizing = true;
+    this.isInteractive = true;
+
+    const win = this.ensureWindow(true);
+    const showNow = () => {
+      if (win.isDestroyed() || !this.isCustomizing) return;
+      const bounds = screen.getPrimaryDisplay().bounds;
+      win.setBounds(bounds);
+      this.applyMousePassthrough();
+      win.webContents.send('prio:tab-hud-customize', true);
+      win.showInactive();
+      win.setAlwaysOnTop(true, 'screen-saver', 1);
+      win.moveTop();
+    };
+    if (win.webContents.isLoading()) {
+      win.once('ready-to-show', showNow);
+    } else {
+      showNow();
+    }
+
+    return {
+      ok: true,
+      message: 'Arrastra cada bloque del Panel Tab al gusto y pulsa "Guardar y cerrar".',
+    };
+  }
+
+  public stopCustomize(): { ok: boolean; message: string } {
+    this.isCustomizing = false;
+    this.isInteractive = false;
+    if (this.win && !this.win.isDestroyed()) {
+      this.win.webContents.send('prio:tab-hud-customize', false);
+      this.applyMousePassthrough();
+    }
+    if (!this.isTabActive) {
+      if (this.tabHudEnabled && this.isInMatch()) {
+        if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
+          this.win.hide();
+        }
+      } else {
+        this.destroyWindow();
+      }
+    }
+    return { ok: true, message: 'Posiciones del Panel Tab guardadas.' };
+  }
+
+  public resetLayout(): { ok: boolean; message: string } {
+    if (this.win && !this.win.isDestroyed()) {
+      this.win.webContents.send('prio:tab-hud-reset-layout');
+    }
+    return { ok: true, message: 'Paneles Tab restablecidos a su posición inicial.' };
+  }
+
+  private applyMousePassthrough(): void {
+    if (!this.win || this.win.isDestroyed()) return;
+    if (this.isCustomizing || this.isInteractive) {
+      this.win.setIgnoreMouseEvents(false);
+    } else {
+      this.win.setIgnoreMouseEvents(true, { forward: true });
+    }
   }
 
   public preview(durationMs = 5000): { ok: boolean; message: string } {
@@ -89,7 +169,7 @@ export class TabHudController {
     return this.currentPhase === 'InProgress' || this.currentPhase === 'Reconnect';
   }
 
-  private ensureWindow(): BrowserWindow {
+  private ensureWindow(customize = false): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) {
       return this.win;
     }
@@ -118,7 +198,8 @@ export class TabHudController {
       },
     });
 
-    win.setIgnoreMouseEvents(true);
+    this.win = win;
+    this.applyMousePassthrough();
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
@@ -126,11 +207,13 @@ export class TabHudController {
       if (this.win === win) {
         this.win = null;
         this.isTabActive = false;
+        this.isInteractive = false;
+        this.isCustomizing = false;
       }
     });
 
-    void win.loadURL(`${PRIO_URL}/?view=tab-hud`);
-    this.win = win;
+    const url = customize ? `${PRIO_URL}/?view=tab-hud&customize=1` : `${PRIO_URL}/?view=tab-hud`;
+    void win.loadURL(url);
     return win;
   }
 
@@ -212,6 +295,7 @@ export class TabHudController {
   private setTabVisible(visible: boolean): void {
     if (this.isTabActive === visible) return;
     this.isTabActive = visible;
+    this.onTabStateChange?.(visible);
 
     if (!this.win || this.win.isDestroyed()) return;
 
@@ -226,11 +310,17 @@ export class TabHudController {
       ) {
         this.win.setBounds(bounds);
       }
+      this.applyMousePassthrough();
       this.win.showInactive();
       this.win.setAlwaysOnTop(true, 'screen-saver', 1);
       this.win.moveTop();
-    } else if (this.win.isVisible()) {
-      this.win.hide();
+    } else if (!visible && !this.isCustomizing) {
+      this.isInteractive = false;
+      this.applyMousePassthrough();
+      this.win.webContents.send('prio:tab-hud-hidden');
+      if (this.win.isVisible()) {
+        this.win.hide();
+      }
     }
   }
 
@@ -248,7 +338,7 @@ export class TabHudController {
       if (this.tabHudEnabled && this.isInMatch()) {
         this.ensureWindow();
         this.startWatcher();
-      } else if (!this.isPreviewing) {
+      } else if (!this.isPreviewing && !this.isCustomizing) {
         this.stopWatcher();
         this.destroyWindow();
       }

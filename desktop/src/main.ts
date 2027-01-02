@@ -217,6 +217,28 @@ function registerIpcHandlers(): void {
     return tabHudController?.preview(5000) ?? { ok: false, message: 'Panel Tab no disponible.' };
   });
 
+  ipcMain.handle('prio:tab-hud-interactive', (event, interactive: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    tabHudController?.setInteractive(Boolean(interactive));
+  });
+
+  ipcMain.handle('prio:tab-hud-customize-start', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return (
+      tabHudController?.startCustomize() ?? { ok: false, message: 'Panel Tab no disponible.' }
+    );
+  });
+
+  ipcMain.handle('prio:tab-hud-customize-stop', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return tabHudController?.stopCustomize() ?? { ok: true, message: 'Listo.' };
+  });
+
+  ipcMain.handle('prio:tab-hud-reset-layout', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Forbidden');
+    return tabHudController?.resetLayout() ?? { ok: true, message: 'Listo.' };
+  });
+
   ipcMain.handle('prio:main-pin-get', (event) => {
     if (!isTrustedSender(event)) throw new Error('Forbidden');
     return Boolean(isMainPinned);
@@ -432,6 +454,12 @@ function updateTrayMenu(): void {
       label: 'Mover overlay libremente',
       click: () => {
         overlayController?.startPositioning();
+      },
+    },
+    {
+      label: 'Acomodar paneles Tab',
+      click: () => {
+        tabHudController?.startCustomize();
       },
     },
     { type: 'separator' },
@@ -676,7 +704,9 @@ void app.whenReady().then(async () => {
   overlayController = new OverlayController(path.join(__dirname, 'preload.cjs'));
   overlayController.start();
 
-  tabHudController = new TabHudController(path.join(__dirname, 'preload.cjs'));
+  tabHudController = new TabHudController(path.join(__dirname, 'preload.cjs'), (held) => {
+    overlayController?.setTabHeld(held);
+  });
   tabHudController.start();
 
   createTray();

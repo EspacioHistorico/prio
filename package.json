@@ -1,6 +1,6 @@
 {
   "name": "prio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Prio — Prioridad táctica en tiempo real para League of Legends (100% APIs oficiales)",
   "scripts": {

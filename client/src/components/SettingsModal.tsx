@@ -37,9 +37,17 @@ declare global {
       beginOverlayDrag?: () => Promise<void>;
       endOverlayDrag?: () => Promise<void>;
       setOverlayLocked?: (locked: boolean) => Promise<void>;
+      onOverlayTabHeld?: (cb: (held: boolean) => void) => () => void;
       getMainPinned?: () => Promise<boolean>;
       setMainPinned?: (pinned: boolean) => Promise<boolean>;
       previewTabHud?: () => Promise<{ ok: boolean; message: string }>;
+      setTabHudInteractive?: (interactive: boolean) => Promise<void>;
+      startTabHudCustomize?: () => Promise<{ ok: boolean; message: string }>;
+      stopTabHudCustomize?: () => Promise<{ ok: boolean; message: string }>;
+      resetTabHudLayout?: () => Promise<{ ok: boolean; message: string }>;
+      onTabHudCustomize?: (cb: (customizing: boolean) => void) => () => void;
+      onTabHudHidden?: (cb: () => void) => () => void;
+      onTabHudResetLayout?: (cb: () => void) => () => void;
       openCheckout?: (url: string) => Promise<{ ok: boolean; message?: string }>;
       checkForUpdates?: () => Promise<{
         ok: boolean;
@@ -795,6 +803,57 @@ export function SettingsModal({
                       </button>
                     )}
                   </div>
+                  <p className="text-[11.5px] leading-snug text-[#94ADC7]">
+                    Arrastra cualquiera de los 3 bloques del Panel Tab (y la mini-pantalla de objetos) directamente mientras mantienes Tab en partida, o acomódalos aquí cuando quieras.
+                  </p>
+                  {typeof window !== 'undefined' && window.prioDesktop && (
+                    <div className="flex flex-wrap gap-2 pt-0.5">
+                      {window.prioDesktop.startTabHudCustomize && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void fetch('/api/config', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                overlay: {
+                                  tabHudScale: overlayCfg.tabHudScale ?? 1.05,
+                                  tabHudMode: overlayCfg.tabHudMode || 'soloq',
+                                },
+                              }),
+                            }).finally(() => {
+                              void window.prioDesktop
+                                ?.startTabHudCustomize?.()
+                                .then((r) => setDesktopNotice(r.message));
+                            });
+                          }}
+                          className="hex-btn-primary min-h-[32px] rounded-[4px] px-3 text-[12px] font-bold"
+                        >
+                          Acomodar paneles Tab
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            localStorage.removeItem('prio_tab_hud_layout_v1');
+                          } catch {
+                            // Ignorar
+                          }
+                          void window.prioDesktop
+                            ?.resetTabHudLayout?.()
+                            .then((r) =>
+                              setDesktopNotice(
+                                r?.message || 'Paneles Tab restablecidos a su posición inicial.'
+                              )
+                            );
+                        }}
+                        className="hex-btn-ghost min-h-[32px] rounded-[4px] px-2.5 text-[12px] font-semibold"
+                      >
+                        Restablecer paneles Tab
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -867,7 +926,7 @@ export function SettingsModal({
                     )}
                   </div>
                   <p className="text-[12px] leading-snug text-[#94ADC7]">
-                    Arrastra la mini-pantalla directamente con el ratón a cualquier lugar desde el primer momento; su ubicación se guarda sola al soltarla.
+                    Arrastra la mini-pantalla directamente con el ratón a cualquier lugar desde el primer momento; su ubicación se guarda sola al soltarla. Incluso si bloqueas su posición, puedes arrastrarla en cualquier momento manteniendo pulsado Tab.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
