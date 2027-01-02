@@ -6,7 +6,6 @@ import type {
   FlashKey,
   ImportPartsConfig,
   MobileCompanionStatus,
-  OverlayAnchor,
   OverlayConfig,
   OverlayHint,
   PublicUserConfig,
@@ -231,6 +230,7 @@ export function SettingsModal({
       };
       if (anchorTouched) {
         overlayPayload.anchor = overlayCfg.anchor;
+        overlayPayload.positions = overlayCfg.positions;
       }
 
       const payload: UpdateConfigRequest = {
@@ -855,43 +855,36 @@ export function SettingsModal({
                   </label>
                 </div>
 
-                <div>
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[12px] text-[#8BA0B8]">Posición rápida</span>
+                <div className="space-y-2 rounded-[4px] border border-white/[0.1] bg-[#050A12]/75 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#F0F6FC]">
+                      Posición libre manual
+                    </span>
                     {overlayCfg.anchor === 'custom' && (
                       <span className="rounded-[2px] border border-[#34D399]/50 bg-[#34D399]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#34D399]">
                         ✓ Posición personalizada guardada
                       </span>
                     )}
                   </div>
-                  <div
-                    className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
-                    role="group"
-                    aria-label="Posición rápida del overlay"
-                  >
-                    {([
-                      ['top-left', 'Arriba izq. ★'],
-                      ['left-center', 'Izquierda'],
-                      ['bottom-left', 'Abajo izq.'],
-                      ['bottom-right', 'Abajo der.'],
-                    ] as [OverlayAnchor, string][]).map(([anchor, label]) => (
-                      <button
-                        key={anchor}
-                        type="button"
-                        aria-pressed={overlayCfg.anchor === anchor}
-                        onClick={() => {
-                          setAnchorTouched(true);
-                          setOverlayCfg({ ...overlayCfg, anchor });
-                        }}
-                        className={`min-h-[34px] rounded-[4px] border px-2 text-[12.5px] font-semibold transition ${
-                          overlayCfg.anchor === anchor
-                            ? 'border-[#22D3EE] bg-[#22D3EE] text-[#050910]'
-                            : 'border-white/[0.12] bg-[#0A111C] text-[#8BA0B8] hover:text-[#F0F6FC]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                  <p className="text-[12px] leading-snug text-[#94ADC7]">
+                    Arrastra la mini-pantalla directamente con el ratón a cualquier lugar desde el primer momento; su ubicación se guarda sola al soltarla.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnchorTouched(true);
+                        setOverlayCfg({
+                          ...overlayCfg,
+                          anchor: 'top-left',
+                          positions: {},
+                          locked: false,
+                        });
+                      }}
+                      className="hex-btn-ghost min-h-[30px] rounded-[3px] px-2.5 text-[11.5px] font-semibold"
+                    >
+                      Restablecer posición
+                    </button>
                   </div>
                 </div>
 
@@ -983,7 +976,7 @@ export function SettingsModal({
                       }}
                       className="hex-btn-ghost min-h-[36px] rounded-[4px] px-3 text-[12.5px] font-semibold"
                     >
-                      Mover libremente en pantalla
+                      Mover / ubicar ahora en pantalla
                     </button>
                     <span className="text-[11.5px] text-[#8BA0B8]">
                       Arrastra el panel donde prefieras y pulsa Guardar.

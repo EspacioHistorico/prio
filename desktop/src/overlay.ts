@@ -123,12 +123,10 @@ export class OverlayController {
 
   private applyMousePassthrough(): void {
     if (!this.win || this.win.isDestroyed()) return;
-    if (this.isPositioning || this.isDragging || (this.isHeaderHovered && !this.overlayConfig.locked)) {
+    if (this.isPositioning || this.isDragging || !this.overlayConfig.locked) {
       this.win.setIgnoreMouseEvents(false);
-    } else if (this.overlayConfig.locked) {
-      this.win.setIgnoreMouseEvents(true);
     } else {
-      this.win.setIgnoreMouseEvents(true, { forward: true });
+      this.win.setIgnoreMouseEvents(true);
     }
   }
 

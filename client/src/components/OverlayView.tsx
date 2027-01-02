@@ -113,10 +113,33 @@ export function OverlayView() {
   return (
     <div style={{ width: scaledW, height: scaledH, overflow: 'hidden' }}>
       <div
-        className={`relative h-[126px] w-[276px] overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
+        onPointerDown={(e) => {
+          if (isPositioning || isLocked || e.button !== 0) return;
+          e.preventDefault();
+          draggingRef.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          void window.prioDesktop?.beginOverlayDrag?.();
+        }}
+        onPointerUp={(e) => {
+          if (!draggingRef.current) return;
+          draggingRef.current = false;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          void window.prioDesktop?.endOverlayDrag?.();
+        }}
+        onPointerCancel={() => {
+          if (!draggingRef.current) return;
+          draggingRef.current = false;
+          void window.prioDesktop?.endOverlayDrag?.();
+        }}
+        title={!isPositioning && !isLocked ? 'Arrastra la mini-pantalla a donde quieras' : undefined}
+        className={`relative h-[126px] w-[276px] select-none overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
           isPositioning
             ? 'overlay-drag cursor-move border-2 border-dashed border-[#22D3EE]'
-            : 'border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
+            : !isLocked
+              ? 'cursor-grab border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)] active:cursor-grabbing'
+              : 'border border-[#22D3EE]/50 shadow-[0_8px_24px_rgba(0,0,0,0.75)]'
         }`}
         style={{
           opacity,
@@ -130,42 +153,9 @@ export function OverlayView() {
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#22D3EE] via-[#38BDF8] to-[#E9B949]"
         />
 
-        {/* Top Strip (28px): agarrable con el ratón directamente en partida */}
+        {/* Top Strip (28px) */}
         <div
-          onMouseEnter={() => {
-            if (!isPositioning && !isLocked) {
-              void window.prioDesktop?.setOverlayHover?.(true);
-            }
-          }}
-          onMouseLeave={() => {
-            if (!isPositioning && !draggingRef.current) {
-              void window.prioDesktop?.setOverlayHover?.(false);
-            }
-          }}
-          onPointerDown={(e) => {
-            if (isPositioning || isLocked || e.button !== 0) return;
-            e.preventDefault();
-            draggingRef.current = true;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            void window.prioDesktop?.beginOverlayDrag?.();
-          }}
-          onPointerUp={(e) => {
-            if (!draggingRef.current) return;
-            draggingRef.current = false;
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-            }
-            void window.prioDesktop?.endOverlayDrag?.();
-          }}
-          onPointerCancel={() => {
-            if (!draggingRef.current) return;
-            draggingRef.current = false;
-            void window.prioDesktop?.endOverlayDrag?.();
-          }}
-          title={!isPositioning && !isLocked ? 'Arrastra desde aquí para mover el panel' : undefined}
-          className={`flex h-[28px] select-none items-center justify-between gap-1.5 border-b border-[#1B2A3E] bg-[#0B1422] px-2 pt-[2px] text-[#F0F6FC] ${
-            !isPositioning && !isLocked ? 'cursor-grab active:cursor-grabbing' : ''
-          }`}
+          className="flex h-[28px] select-none items-center justify-between gap-1.5 border-b border-[#1B2A3E] bg-[#0B1422] px-2 pt-[2px] text-[#F0F6FC]"
         >
           {isPositioning ? (
             <>
@@ -281,8 +271,8 @@ export function OverlayView() {
           )}
         </div>
 
-        {/* Build Path Strip (40px): siempre click-through */}
-        <div className="pointer-events-none flex h-[40px] items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
+        {/* Build Path Strip (40px): arrastrable cuando está desbloqueado */}
+        <div className="flex h-[40px] items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
           <div className="flex shrink-0 items-center gap-0.5">
             {showLive && live && activeTrack.length > 0
               ? activeTrack.slice(0, 5).map((item, idx) => (
@@ -345,8 +335,8 @@ export function OverlayView() {
           </span>
         </div>
 
-        {/* Buy / Progress Strip (58px): siempre click-through */}
-        <div className="pointer-events-none flex h-[58px] flex-col justify-center bg-[#070C14]/[0.94] px-2.5 py-1.5 text-[#F0F6FC]">
+        {/* Buy / Progress Strip (58px): arrastrable cuando está desbloqueado */}
+        <div className="flex h-[58px] flex-col justify-center bg-[#070C14]/[0.94] px-2.5 py-1.5 text-[#F0F6FC]">
           {showLive && live ? (
             live.options.length > 0 ? (
               <div className="space-y-1">
