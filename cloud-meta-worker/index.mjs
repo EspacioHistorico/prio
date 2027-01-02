@@ -656,6 +656,20 @@ async function refreshAllRegions() {
     }
   }
 
+  if (records.length > 0) {
+    const merged = mergeCumulativeRecords(latestPayload.records || [], records);
+    latestPayload = {
+      updatedAt: new Date().toISOString(),
+      patch: records[0].patch || activePatch,
+      totalRecords: merged.length,
+      records: merged,
+    };
+    latestTierList = buildTierStats(merged);
+    saveCumulativeDb(merged);
+    console.log(`[worker] Actualizado: ${records.length} nuevas, ${merged.length} acumuladas en total.`);
+  }
+}
+
 const CLOUD_DB_PATH = '/tmp/prio-cloud-db.json';
 const MAX_CUMULATIVE_RECORDS = 1500;
 const champMetaList = [];
@@ -845,19 +859,7 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
   };
 }
 
-  if (records.length > 0) {
-    const merged = mergeCumulativeRecords(latestPayload.records || [], records);
-    latestPayload = {
-      updatedAt: new Date().toISOString(),
-      patch: records[0].patch || activePatch,
-      totalRecords: merged.length,
-      records: merged,
-    };
-    latestTierList = buildTierStats(merged);
-    saveCumulativeDb(merged);
-    console.log(`[worker] Actualizado: ${records.length} nuevas, ${merged.length} acumuladas en total.`);
-  }
-}
+
 
 async function scoutPlayer(regionInfo, rawRiotId) {
   const [gameName, tagLine] = rawRiotId.split('#');
