@@ -37,6 +37,40 @@ import { applyRoleBuildProfile } from './roleBuildAdapter.js';
 const HEALING_ITEM_IDS = new Set([3074, 3153, 6673, 6617, 6610, 3065, 3152]);
 const ARMOR_ITEM_IDS = new Set([3047, 3068, 3075, 3110, 3157, 3190, 3109, 3742, 6333, 6662, 6665, 2502, 3026, 1031, 3076]);
 const MR_ITEM_IDS = new Set([3111, 3065, 4401, 2504, 3102, 3156, 3091, 6664, 6665, 1057, 1033]);
+const SHIELD_ITEM_IDS = new Set([3190, 3156, 6673, 3053, 3040, 3119, 3222, 6617, 3504, 3003]);
+const CRIT_ITEM_IDS = new Set([3031, 3032, 3033, 3036, 3046, 3085, 3087, 3094, 3095, 3097, 3124, 6672, 6673, 6675, 6676, 6692]);
+
+type PlannedSlot = { itemId: number; reason: string; pivoted?: boolean };
+
+function pushUniqueSlot(list: PlannedSlot[], entry: PlannedSlot): boolean {
+  if (!entry.itemId || entry.itemId <= 0) return false;
+  const isBoot = COMPLETED_BOOTS_IDS.has(entry.itemId);
+  const existingIdx = list.findIndex(
+    (item) => item.itemId === entry.itemId || (isBoot && COMPLETED_BOOTS_IDS.has(item.itemId))
+  );
+  if (existingIdx >= 0) {
+    const existing = list[existingIdx];
+    if (entry.pivoted && !existing.pivoted) {
+      list[existingIdx] = {
+        ...existing,
+        pivoted: true,
+        reason: entry.reason,
+      };
+    }
+    return false;
+  }
+  list.push(entry);
+  return true;
+}
+
+function pickFirstUnique(candidates: number[], list: PlannedSlot[]): number {
+  for (const id of candidates) {
+    if (!id || id <= 0) continue;
+    if (COMPLETED_BOOTS_IDS.has(id) && list.some((it) => COMPLETED_BOOTS_IDS.has(it.itemId))) continue;
+    if (!list.some((it) => it.itemId === id)) return id;
+  }
+  return 0;
+}
 
 export interface AdaptiveBuildOptions {
   variantId?: string;
@@ -102,6 +136,10 @@ export function computeAdaptiveBuild(
   let adWeight = 0;
   let apWeight = 0;
   let healSources = 0;
+  let shieldSources = 0;
+  let frontlineCount = 0;
+  let critEnemies = 0;
+  let ccEnemies = 0;
   let enemyArmorItems = 0;
   let enemyMrItems = 0;
 
@@ -131,6 +169,18 @@ export function computeAdaptiveBuild(
 
       const hasHealItem = e.items.some((i) => HEALING_ITEM_IDS.has(i.itemId));
       if (meta.tags.includes('heavyHeal') || hasHealItem) healSources += 1;
+
+      const hasShieldItem = e.items.some((i) => SHIELD_ITEM_IDS.has(i.itemId));
+      if (meta.tags.includes('shieldHeavy') || hasShieldItem) shieldSources += 1;
+
+      if (meta.tags.includes('frontline') || meta.archetype === 'tank') {
+        frontlineCount += 1;
+      }
+
+      const hasCritItem = e.items.some((i) => CRIT_ITEM_IDS.has(i.itemId));
+      if (meta.archetype === 'marksman' || hasCritItem) critEnemies += 1;
+
+      if (meta.tags.includes('heavyCC')) ccEnemies += 1;
 
       for (const item of e.items) {
         if (ARMOR_ITEM_IDS.has(item.itemId)) enemyArmorItems += 1;
@@ -194,79 +244,154 @@ export function computeAdaptiveBuild(
   const fedAPThreat = enemyThreats.find(
     (t) => t.damageType === 'AP' && (t.threatLevel === 'EXTREMA' || t.threatLevel === 'ALTA')
   );
+  const fedHealThreat = enemyThreats.find((t) => {
+    const meta = resolveChampion(t.championName, { warn: false });
+    const hasHeal = meta?.tags.includes('heavyHeal') || t.keyItems.some((i) => HEALING_ITEM_IDS.has(i.itemId));
+    return Boolean(hasHeal) && (t.threatLevel === 'EXTREMA' || t.threatLevel === 'ALTA');
+  });
 
   const hasAntiHeal =
     ownsOrUpgraded(playerMeta.antiHealItem, inventory) ||
     ownsOrUpgraded(playerMeta.antiHealComponent, inventory);
-  const antiHealNeeded = healSources >= 2 && !hasAntiHeal;
+  const antiHealNeeded = (healSources >= 2 || Boolean(fedHealThreat)) && !hasAntiHeal;
   const antiHealReason = antiHealNeeded
-    ? `${healSources} enemigos con curación fuerte. Un componente de 800g puede reducir su aguante en peleas largas.`
+    ? fedHealThreat
+      ? `${fedHealThreat.championName} (${fedHealThreat.kda}) y ${healSources} fuente${healSources > 1 ? 's' : ''} de curación. Cortacuras prioritario.`
+      : `${healSources} enemigos con curación fuerte. Un componente de 800g puede reducir su aguante en peleas largas.`
     : undefined;
 
   const isPlayerAP = playerMeta.damageType === 'AP';
   const relevantResCount = isPlayerAP ? enemyMrItems : enemyArmorItems;
   const allowPen = playerMeta.penItem > 0;
   const penetrationNeeded =
-    allowPen && relevantResCount >= 3 && !ownsOrUpgraded(playerMeta.penItem, inventory);
+    allowPen && (relevantResCount >= 2 || frontlineCount >= 2) && !ownsOrUpgraded(playerMeta.penItem, inventory);
   const penetrationReason = penetrationNeeded
-    ? `${getItemById(playerMeta.penItem).name} es una buena opción si te preocupan sus ${relevantResCount} ítems de ${isPlayerAP ? 'Resistencia Mágica' : 'Armadura'}.`
+    ? relevantResCount >= 2
+      ? `${getItemById(playerMeta.penItem).name} es clave frente a sus ${relevantResCount} ítems de ${isPlayerAP ? 'Resistencia Mágica' : 'Armadura'}.`
+      : `${getItemById(playerMeta.penItem).name} rinde alto frente a su línea frontal (${frontlineCount} tanques/engage).`
     : undefined;
 
+  const isEnchanter = playerMeta.archetype === 'enchanter';
+  const isTankOrEngage = playerMeta.archetype === 'tank' || playerMeta.tags.includes('frontline');
+  const keepSwiftness = playerMeta.bootsItem === 3009;
   const recommendedBootsId =
-    enemyDamageSplit.ad >= 65 && !isPlayerAP
-      ? 3047
-      : enemyDamageSplit.ap >= 65
-        ? 3111
-        : playerMeta.bootsItem;
+    isEnchanter || keepSwiftness
+      ? playerMeta.bootsItem
+      : enemyDamageSplit.ad >= 60 && !isPlayerAP
+        ? 3047
+        : enemyDamageSplit.ap >= 60 || ccEnemies >= 2
+          ? 3111
+          : playerMeta.bootsItem;
+  const bootsPivoted = recommendedBootsId !== playerMeta.bootsItem;
 
-  // Orden adaptativo de ítems (hasta 6 slots incluyendo botas)
-  const plannedOrder: { itemId: number; reason: string; pivoted?: boolean }[] = [];
-  plannedOrder.push({ itemId: playerMeta.coreItems[0], reason: 'Core #1 · Powerspike principal' });
-  plannedOrder.push({
+  // Orden táctico de ítems (estrictamente único, máx 1 bota, hasta 6 slots)
+  const plannedOrder: PlannedSlot[] = [];
+  pushUniqueSlot(plannedOrder, { itemId: playerMeta.coreItems[0], reason: 'Core #1 · Powerspike principal' });
+  pushUniqueSlot(plannedOrder, {
     itemId: recommendedBootsId,
     reason:
-      enemyDamageSplit.ap >= 65
-        ? 'Botas adaptadas vs alto daño AP'
-        : enemyDamageSplit.ad >= 65 && !isPlayerAP
-          ? 'Botas adaptadas vs alto daño AD'
+      recommendedBootsId === 3111 && bootsPivoted
+        ? ccEnemies >= 2
+          ? `Tenacidad vs ${ccEnemies} enemigos con CC`
+          : `Botas adaptadas vs ${enemyDamageSplit.ap}% daño AP`
+        : recommendedBootsId === 3047 && bootsPivoted
+          ? `Botas adaptadas vs ${enemyDamageSplit.ad}% daño AD`
           : 'Botas óptimas del campeón',
-    pivoted: enemyDamageSplit.ap >= 65 && playerMeta.bootsItem !== 3111,
+    pivoted: bootsPivoted,
   });
 
-  if (fedADThreat && fedADThreat.threatLevel === 'EXTREMA') {
-    plannedOrder.push({
-      itemId: playerMeta.armorDefItem,
-      reason: `Pivote vs ${fedADThreat.championName} (${fedADThreat.kda})`,
-      pivoted: true,
-    });
-  } else if (fedAPThreat && fedAPThreat.threatLevel === 'EXTREMA') {
-    plannedOrder.push({
-      itemId: playerMeta.mrDefItem,
-      reason: `Pivote vs ${fedAPThreat.championName} (${fedAPThreat.kda})`,
-      pivoted: true,
-    });
+  const heavyADComp = enemyDamageSplit.ad >= 62;
+  const heavyAPComp = enemyDamageSplit.ap >= 62;
+
+  const adFallbackPool = isTankOrEngage
+    ? [playerMeta.armorDefItem, 3143, 3110, 3075, 2502, 3742]
+    : isPlayerAP
+      ? [playerMeta.armorDefItem, 3157, 3102]
+      : playerMeta.archetype === 'marksman'
+        ? [playerMeta.armorDefItem, 3026, 3091]
+        : [playerMeta.armorDefItem, 6333, 3026];
+
+  const apFallbackPool = isTankOrEngage
+    ? [playerMeta.mrDefItem, 2504, 8020, 3065, 4401]
+    : isPlayerAP
+      ? [playerMeta.mrDefItem, 3102, 3157]
+      : playerMeta.archetype === 'marksman'
+        ? [playerMeta.mrDefItem, 3091, 3156]
+        : [playerMeta.mrDefItem, 3156, 3091];
+
+  if (fedADThreat || heavyADComp) {
+    const adDefId =
+      critEnemies >= 2 && isTankOrEngage
+        ? pickFirstUnique([3143, ...adFallbackPool], plannedOrder)
+        : pickFirstUnique(adFallbackPool, plannedOrder);
+    if (adDefId > 0) {
+      pushUniqueSlot(plannedOrder, {
+        itemId: adDefId,
+        reason: fedADThreat
+          ? `Pivote vs ${fedADThreat.championName} (${fedADThreat.kda})`
+          : critEnemies >= 2
+            ? `Anticrítico vs ${critEnemies} carries AD`
+            : `Armadura vs ${enemyDamageSplit.ad}% daño AD`,
+        pivoted: true,
+      });
+    }
+  } else if (fedAPThreat || heavyAPComp) {
+    const apDefId = pickFirstUnique(apFallbackPool, plannedOrder);
+    if (apDefId > 0) {
+      pushUniqueSlot(plannedOrder, {
+        itemId: apDefId,
+        reason: fedAPThreat
+          ? `Pivote vs ${fedAPThreat.championName} (${fedAPThreat.kda})`
+          : `Resistencia Mágica vs ${enemyDamageSplit.ap}% daño AP`,
+        pivoted: true,
+      });
+    }
   }
 
-  if (healSources >= 2) {
-    plannedOrder.push({
+  if (healSources >= 2 || fedHealThreat) {
+    pushUniqueSlot(plannedOrder, {
       itemId: playerMeta.antiHealItem,
-      reason: `Cortacuras vs ${healSources} fuentes de curación`,
+      reason: fedHealThreat
+        ? `Cortacuras vs ${fedHealThreat.championName} (${fedHealThreat.kda})`
+        : `Cortacuras vs ${healSources} fuentes de curación`,
       pivoted: true,
     });
   }
 
-  if (allowPen && relevantResCount >= 3) {
-    plannedOrder.push({
+  if (allowPen && (relevantResCount >= 2 || frontlineCount >= 2)) {
+    pushUniqueSlot(plannedOrder, {
       itemId: playerMeta.penItem,
-      reason: `Penetración vs ${relevantResCount} ítems defensivos`,
+      reason:
+        relevantResCount >= 2
+          ? `Penetración vs ${relevantResCount} ítems defensivos`
+          : `Penetración vs ${frontlineCount} tanques/frontline`,
+      pivoted: true,
+    });
+  }
+
+  if (shieldSources >= 2 && !isEnchanter && !isTankOrEngage) {
+    const antiShieldId = isPlayerAP ? 4645 : 6695;
+    pushUniqueSlot(plannedOrder, {
+      itemId: antiShieldId,
+      reason: `Antiescudos vs ${shieldSources} fuentes de escudo`,
       pivoted: true,
     });
   }
 
   for (const cid of playerMeta.coreItems.slice(1)) {
-    if (!plannedOrder.some((p) => p.itemId === cid)) {
-      plannedOrder.push({ itemId: cid, reason: 'Escalado de daño core' });
-    }
+    pushUniqueSlot(plannedOrder, { itemId: cid, reason: 'Escalado de daño core' });
+  }
+
+  const archetypeFillPool = isTankOrEngage
+    ? [3075, 2502, 8020, 3065, 3110, 3143, 3742, 6665]
+    : isPlayerAP
+      ? [3157, 3089, 3102, 4645, 3135, 3116]
+      : playerMeta.archetype === 'marksman'
+        ? [3031, 3036, 3026, 3091, 3072, 3046]
+        : [6333, 3156, 3026, 3071, 6692, 3053];
+  for (const fid of archetypeFillPool) {
+    if (plannedOrder.length >= 6) break;
+    pushUniqueSlot(plannedOrder, { itemId: fid, reason: 'Cierre situacional del rol' });
   }
 
   let markedNext = false;
@@ -295,18 +420,17 @@ export function computeAdaptiveBuild(
     };
   });
 
-  const defaultPlannedOrder: { itemId: number; reason: string }[] = [
-    { itemId: playerMeta.coreItems[0], reason: 'Core #1 predeterminado del rol' },
-    { itemId: playerMeta.bootsItem, reason: 'Botas predeterminadas del rol' },
-  ];
+  const defaultPlannedOrder: PlannedSlot[] = [];
+  pushUniqueSlot(defaultPlannedOrder, { itemId: playerMeta.coreItems[0], reason: 'Core #1 predeterminado del rol' });
+  pushUniqueSlot(defaultPlannedOrder, { itemId: playerMeta.bootsItem, reason: 'Botas predeterminadas del rol' });
   for (const cid of playerMeta.coreItems.slice(1)) {
-    if (!defaultPlannedOrder.some((p) => p.itemId === cid)) {
-      defaultPlannedOrder.push({ itemId: cid, reason: 'Core estándar del campeón' });
-    }
+    pushUniqueSlot(defaultPlannedOrder, { itemId: cid, reason: 'Core estándar del campeón' });
   }
   const defaultDefId = playerMeta.damageType === 'AP' ? playerMeta.armorDefItem : playerMeta.mrDefItem;
-  if (defaultDefId > 0 && !defaultPlannedOrder.some((p) => p.itemId === defaultDefId)) {
-    defaultPlannedOrder.push({ itemId: defaultDefId, reason: 'Defensa estándar' });
+  pushUniqueSlot(defaultPlannedOrder, { itemId: defaultDefId, reason: 'Defensa estándar' });
+  for (const fid of archetypeFillPool) {
+    if (defaultPlannedOrder.length >= 6) break;
+    pushUniqueSlot(defaultPlannedOrder, { itemId: fid, reason: 'Opción estándar del rol' });
   }
   let markedDefaultNext = false;
   const defaultItemOrder: AdaptiveItemSlot[] = defaultPlannedOrder.slice(0, 6).map((p, idx) => {
@@ -337,8 +461,8 @@ export function computeAdaptiveBuild(
   const pivotedItems = adaptiveItemOrder.filter((s) => s.pivoted);
   const adaptiveSummary =
     pivotedItems.length > 0
-      ? `Build viva adaptada (${pivotedItems.length} pivote${pivotedItems.length > 1 ? 's' : ''}): ${pivotedItems.map((p) => p.name).join(' · ')}`
-      : 'Sin pivotes urgentes: sigue tu build óptima del rol.';
+      ? `Adaptada al rival (${pivotedItems.length} pivote${pivotedItems.length > 1 ? 's' : ''}): ${pivotedItems.map((p) => p.name).join(' · ')}`
+      : 'Sin pivotes urgentes: sigue la ruta Meta del rol';
 
   // === CALCULADORA DE PRÓXIMO BACK (opciones exactas con descuento) ===
   let urgentPivot: string | undefined;

@@ -489,6 +489,20 @@ export interface OverlaySnapshot {
       cost: number;
       iconUrl: string;
     } | null;
+    defaultNextTarget?: {
+      itemId: number;
+      name: string;
+      payNow: number;
+      cost: number;
+      iconUrl: string;
+    } | null;
+    adaptiveNextTarget?: {
+      itemId: number;
+      name: string;
+      payNow: number;
+      cost: number;
+      iconUrl: string;
+    } | null;
     options: {
       id: 'spike' | 'respuesta' | 'flexible';
       label: string;

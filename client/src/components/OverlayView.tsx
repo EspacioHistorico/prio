@@ -126,7 +126,7 @@ export function OverlayView() {
   const plan = data?.plan;
   const live = data?.liveBackData;
   const hotkeyLabel = data?.hotkey || 'Alt+P';
-  const activeTrack =
+  const rawActiveTrack =
     showLive && live
       ? buildTab === 'default'
         ? live.defaultTrack && live.defaultTrack.length > 0
@@ -136,20 +136,30 @@ export function OverlayView() {
           ? live.adaptiveTrack
           : live.buildTrack
       : [];
+  const activeTrack = rawActiveTrack.filter(
+    (item, idx, arr) => item.itemId > 0 && arr.findIndex((x) => x.itemId === item.itemId) === idx
+  ).slice(0, 5);
   const nextTrackItem = activeTrack.find((item) => item.status === 'next') ?? null;
+  const activeNextTarget = live
+    ? buildTab === 'default'
+      ? live.defaultNextTarget ?? live.nextTarget
+      : live.adaptiveNextTarget ?? live.nextTarget
+    : null;
 
   const missingForTarget =
-    live && live.nextTarget ? Math.max(0, live.nextTarget.payNow - live.currentGold) : 0;
+    live && activeNextTarget ? Math.max(0, activeNextTarget.payNow - live.currentGold) : 0;
   const progressPct =
-    live && live.nextTarget && live.nextTarget.payNow > 0
-      ? Math.max(0, Math.min(100, Math.round((live.currentGold / live.nextTarget.payNow) * 100)))
+    live && activeNextTarget && activeNextTarget.payNow > 0
+      ? Math.max(0, Math.min(100, Math.round((live.currentGold / activeNextTarget.payNow) * 100)))
       : 0;
 
   const level1Items = [
     ...(plan?.coreItems || []),
     ...(plan?.bootsItem ? [plan.bootsItem] : []),
     ...(plan?.situationalItem ? [plan.situationalItem] : []),
-  ].slice(0, 5);
+  ]
+    .filter((item, idx, arr) => item.itemId > 0 && arr.findIndex((x) => x.itemId === item.itemId) === idx)
+    .slice(0, 5);
 
   return (
     <div style={{ width: scaledW, height: scaledH, overflow: 'hidden' }}>
@@ -257,8 +267,8 @@ export function OverlayView() {
                     aria-label="Tipo de objetos"
                   >
                     {([
-                      ['default', 'Base'],
-                      ['adaptive', 'Viva'],
+                      ['default', 'Meta'],
+                      ['adaptive', 'Táctica'],
                     ] as const).map(([tabId, label]) => (
                       <button
                         key={tabId}
@@ -292,7 +302,7 @@ export function OverlayView() {
                       ? '6/6'
                       : live.options.length > 0
                         ? 'Back'
-                        : live.nextTarget
+                        : activeNextTarget
                           ? `-${missingForTarget}g`
                           : 'Línea'}
                   </span>
@@ -339,11 +349,11 @@ export function OverlayView() {
         </div>
 
         {/* Build Path Strip (40px): arrastrable cuando está desbloqueado */}
-        <div className="flex h-[40px] items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
-          <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex h-[40px] items-center justify-between gap-2 overflow-hidden border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
+          <div className="flex shrink-0 items-center gap-0.5 overflow-hidden">
             {showLive && live && activeTrack.length > 0
               ? activeTrack.slice(0, 5).map((item, idx) => (
-                  <div key={`${buildTab}-${item.itemId}`} className="flex items-center gap-0.5">
+                  <div key={`${buildTab}-${idx}-${item.itemId}`} className="flex items-center gap-0.5">
                     {idx > 0 && <span className="text-[10px] font-bold text-[#22D3EE]/60">›</span>}
                     <div
                       title={item.name}
@@ -452,23 +462,23 @@ export function OverlayView() {
               <p className="text-center text-[12px] font-bold text-[#34D399]">
                 Build completa (6/6)
               </p>
-            ) : live.nextTarget ? (
+            ) : activeNextTarget ? (
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <img
-                      src={live.nextTarget.iconUrl}
-                      alt={live.nextTarget.name}
+                      src={activeNextTarget.iconUrl}
+                      alt={activeNextTarget.name}
                       draggable={false}
                       className="h-[24px] w-[24px] shrink-0 rounded-[2px] border border-[#E9B949]/65 bg-[#0B111B] object-cover"
                     />
                     <span className="truncate text-[12px] font-semibold leading-tight text-[#F0F6FC]">
-                      {live.nextTarget.name}
+                      {activeNextTarget.name}
                     </span>
                   </div>
                   <div className="shrink-0 text-right tabular-nums leading-tight">
                     <p className="text-[12px] font-bold text-[#E9B949]">
-                      {live.nextTarget.payNow.toLocaleString('es-ES')}g
+                      {activeNextTarget.payNow.toLocaleString('es-ES')}g
                     </p>
                     <p className="text-[10px] text-[#94ADC7]">
                       faltan {missingForTarget.toLocaleString('es-ES')}g

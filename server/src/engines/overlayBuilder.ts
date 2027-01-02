@@ -144,10 +144,25 @@ export function buildOverlaySnapshot(
         })),
       }));
 
-    let nextTarget: NonNullable<OverlaySnapshot['liveBackData']>['nextTarget'] = null;
-    if (!nb.buildComplete && options.length === 0 && playerMeta) {
-      const nextTrack = buildTrack.find((item) => item.status === 'next');
+    const dedupeTrack = <T extends { itemId: number }>(items: T[]): T[] => {
+      const seen = new Set<number>();
+      const out: T[] = [];
+      for (const it of items) {
+        if (!it.itemId || it.itemId <= 0 || seen.has(it.itemId)) continue;
+        seen.add(it.itemId);
+        out.push(it);
+        if (out.length >= 5) break;
+      }
+      return out;
+    };
+
+    const computeNextTargetForTrack = (
+      track: { itemId: number; status: 'owned' | 'next' | 'planned' }[]
+    ): NonNullable<OverlaySnapshot['liveBackData']>['nextTarget'] => {
+      if (nb.buildComplete || !playerMeta) return null;
+      const nextTrack = track.find((item) => item.status === 'next') ?? track.find((item) => item.status !== 'owned');
       const nextId = nextTrack?.itemId ?? playerMeta.coreItems[0];
+      if (!nextId || nextId <= 0) return null;
       const nextInfo = getItemById(nextId);
       const candidateSet = new Set<number>(nextInfo.from || []);
       if (nextId === playerMeta.coreItems[0] && playerMeta.firstComponent > 0) {
@@ -174,37 +189,39 @@ export function buildOverlaySnapshot(
         .filter((c) => c.payNow > nb.currentGold)
         .sort((a, b) => a.payNow - b.payNow);
 
-      nextTarget =
+      return (
         unaffordable[0] ??
         quotedCandidates.find((c) => c.itemId === nextId) ??
         quotedCandidates.sort((a, b) => a.payNow - b.payNow)[0] ??
-        null;
-    }
+        null
+      );
+    };
 
     const ab = snapshot.adaptiveBuild!;
-    const defaultTrack: NonNullable<OverlaySnapshot['liveBackData']>['defaultTrack'] =
-      (ab.defaultItemOrder && ab.defaultItemOrder.length > 0
-        ? ab.defaultItemOrder
-        : buildTrack
-      )
-        .slice(0, 5)
-        .map((it) => ({
-          itemId: it.itemId,
-          name: it.name,
-          iconUrl: it.iconUrl,
-          status: it.status,
-        }));
+    const defaultTrack: NonNullable<OverlaySnapshot['liveBackData']>['defaultTrack'] = dedupeTrack(
+      (ab.defaultItemOrder && ab.defaultItemOrder.length > 0 ? ab.defaultItemOrder : buildTrack).map((it) => ({
+        itemId: it.itemId,
+        name: it.name,
+        iconUrl: it.iconUrl,
+        status: it.status,
+      }))
+    );
 
-    const adaptiveTrack: NonNullable<OverlaySnapshot['liveBackData']>['adaptiveTrack'] =
-      ab.adaptiveItemOrder.slice(0, 5).map((it) => ({
+    const adaptiveTrack: NonNullable<OverlaySnapshot['liveBackData']>['adaptiveTrack'] = dedupeTrack(
+      ab.adaptiveItemOrder.map((it) => ({
         itemId: it.itemId,
         name: it.name,
         iconUrl: it.iconUrl,
         status: it.status,
         pivoted: Boolean(it.pivoted),
         tag: it.pivoted ? 'Pivote' : undefined,
-      }));
-    const adaptiveTag = adaptiveTrack.some((it) => it.pivoted) ? 'Pivote activo' : undefined;
+      }))
+    );
+    const adaptiveTag = adaptiveTrack.some((it) => it.pivoted) ? 'Adaptada' : undefined;
+
+    const defaultNextTarget = computeNextTargetForTrack(defaultTrack);
+    const adaptiveNextTarget = computeNextTargetForTrack(adaptiveTrack);
+    const nextTarget = options.length === 0 ? (adaptiveNextTarget ?? defaultNextTarget) : null;
 
     liveBackData = {
       currentGold: nb.currentGold,
@@ -217,6 +234,8 @@ export function buildOverlaySnapshot(
       adaptiveTrack,
       adaptiveTag,
       nextTarget,
+      defaultNextTarget,
+      adaptiveNextTarget,
       options,
     };
   }
