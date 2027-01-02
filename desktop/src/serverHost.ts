@@ -1,7 +1,7 @@
 import { utilityProcess, type UtilityProcess } from 'electron';
 
 export const PRIO_PORT = 4747;
-export const PRIO_VERSION = '0.2.3';
+export const PRIO_VERSION = '0.2.4';
 export const PRIO_URL = `http://127.0.0.1:${PRIO_PORT}`;
 
 export type ServerStartResult =

@@ -1330,7 +1330,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/site-config.json') {
     sendJson(req, res, 200, {
       ok: true,
-      version: '0.2.3',
+      version: '0.2.4',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
       downloadMacUrl: PRIO_DOWNLOAD_MAC_URL,

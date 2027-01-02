@@ -4,45 +4,96 @@ import type { TabHudSnapshot } from '../../../shared/types';
 type TabPanelId = 'macro' | 'team' | 'enemies';
 type TabPanelPos = { x: number; y: number };
 type TabHudLayout = Partial<Record<TabPanelId, TabPanelPos>>;
+type TabHudProfileId = 'ranked' | 'stream' | 'secondary';
+type TabHudProfiles = Partial<Record<TabHudProfileId, TabHudLayout>>;
 
 const TAB_LAYOUT_STORAGE_KEY = 'prio_tab_hud_layout_v1';
+const TAB_PROFILES_STORAGE_KEY = 'prio_tab_hud_profiles_v1';
+const TAB_ACTIVE_PROFILE_KEY = 'prio_tab_hud_active_profile_v1';
 
-function loadTabLayout(): TabHudLayout {
-  try {
-    const raw = localStorage.getItem(TAB_LAYOUT_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: TabHudLayout = {};
-    for (const id of ['macro', 'team', 'enemies'] as TabPanelId[]) {
-      const entry = parsed[id];
-      if (entry && typeof entry === 'object') {
-        const rec = entry as { x?: unknown; y?: unknown };
-        if (
-          typeof rec.x === 'number' &&
-          Number.isFinite(rec.x) &&
-          typeof rec.y === 'number' &&
-          Number.isFinite(rec.y)
-        ) {
-          out[id] = { x: Math.round(rec.x), y: Math.round(rec.y) };
-        }
+const TAB_PROFILE_META: { id: TabHudProfileId; label: string; pro: boolean }[] = [
+  { id: 'ranked', label: 'Ranked', pro: false },
+  { id: 'stream', label: 'Stream / OBS', pro: true },
+  { id: 'secondary', label: 'Monitor 2', pro: true },
+];
+
+function sanitizeLayoutObject(rawObj: unknown): TabHudLayout {
+  const out: TabHudLayout = {};
+  if (!rawObj || typeof rawObj !== 'object') return out;
+  const parsed = rawObj as Record<string, unknown>;
+  for (const id of ['macro', 'team', 'enemies'] as TabPanelId[]) {
+    const entry = parsed[id];
+    if (entry && typeof entry === 'object') {
+      const rec = entry as { x?: unknown; y?: unknown };
+      if (
+        typeof rec.x === 'number' &&
+        Number.isFinite(rec.x) &&
+        typeof rec.y === 'number' &&
+        Number.isFinite(rec.y)
+      ) {
+        out[id] = { x: Math.round(rec.x), y: Math.round(rec.y) };
       }
     }
-    return out;
-  } catch {
-    return {};
   }
+  return out;
 }
 
-function saveTabLayout(layout: TabHudLayout): void {
+function loadActiveProfileId(): TabHudProfileId {
   try {
+    const raw = localStorage.getItem(TAB_ACTIVE_PROFILE_KEY);
+    if (raw === 'ranked' || raw === 'stream' || raw === 'secondary') return raw;
+  } catch {
+    // Ignorar
+  }
+  return 'ranked';
+}
+
+function loadAllTabProfiles(): TabHudProfiles {
+  const out: TabHudProfiles = {};
+  try {
+    const raw = localStorage.getItem(TAB_PROFILES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      for (const id of ['ranked', 'stream', 'secondary'] as TabHudProfileId[]) {
+        if (parsed[id]) out[id] = sanitizeLayoutObject(parsed[id]);
+      }
+    }
+    // Compatibilidad hacia atrás con prio_tab_hud_layout_v1
+    if (!out.ranked) {
+      const legacy = localStorage.getItem(TAB_LAYOUT_STORAGE_KEY);
+      if (legacy) out.ranked = sanitizeLayoutObject(JSON.parse(legacy));
+    }
+  } catch {
+    // Ignorar
+  }
+  return out;
+}
+
+function saveTabLayoutForProfile(profileId: TabHudProfileId, layout: TabHudLayout): void {
+  try {
+    const all = loadAllTabProfiles();
     if (Object.keys(layout).length === 0) {
-      localStorage.removeItem(TAB_LAYOUT_STORAGE_KEY);
+      delete all[profileId];
     } else {
-      localStorage.setItem(TAB_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+      all[profileId] = layout;
+    }
+    localStorage.setItem(TAB_PROFILES_STORAGE_KEY, JSON.stringify(all));
+    localStorage.setItem(TAB_ACTIVE_PROFILE_KEY, profileId);
+    if (profileId === 'ranked') {
+      if (Object.keys(layout).length === 0) {
+        localStorage.removeItem(TAB_LAYOUT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(TAB_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+      }
     }
   } catch {
     // Ignorar errores de almacenamiento
   }
+}
+
+function loadTabLayout(profileId: TabHudProfileId): TabHudLayout {
+  const all = loadAllTabProfiles();
+  return all[profileId] ? { ...all[profileId] } : {};
 }
 
 function stateAccent(gameState: TabHudSnapshot['gameState']): {
@@ -70,14 +121,19 @@ export function TabHudView() {
   const initialCustomize = new URLSearchParams(window.location.search).get('customize') === '1';
   const [data, setData] = useState<TabHudSnapshot | null>(null);
   const [isCustomizing, setIsCustomizing] = useState<boolean>(initialCustomize);
-  const [layout, setLayout] = useState<TabHudLayout>(() => loadTabLayout());
+  const [activeProfile, setActiveProfile] = useState<TabHudProfileId>(() => loadActiveProfileId());
+  const [isProActive, setIsProActive] = useState<boolean>(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [layout, setLayout] = useState<TabHudLayout>(() => loadTabLayout(loadActiveProfileId()));
   const [draggingId, setDraggingId] = useState<TabPanelId | null>(null);
   const [savedId, setSavedId] = useState<TabPanelId | null>(null);
 
   const layoutRef = useRef<TabHudLayout>(layout);
+  const activeProfileRef = useRef<TabHudProfileId>(activeProfile);
   const isCustomizingRef = useRef<boolean>(isCustomizing);
   const hoveredCountRef = useRef<number>(0);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeDragRef = useRef<{
     id: TabPanelId;
     startMouseX: number;
@@ -93,15 +149,66 @@ export function TabHudView() {
   }, [layout]);
 
   useEffect(() => {
+    activeProfileRef.current = activeProfile;
+  }, [activeProfile]);
+
+  useEffect(() => {
     isCustomizingRef.current = isCustomizing;
   }, [isCustomizing]);
+
+  useEffect(() => {
+    void fetch('/api/state')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((st: { license?: { active?: boolean } } | null) => {
+        if (st?.license?.active) {
+          setIsProActive(true);
+        } else {
+          setIsProActive(false);
+          if (activeProfileRef.current !== 'ranked') {
+            activeProfileRef.current = 'ranked';
+            setActiveProfile('ranked');
+            const rankedLayout = loadTabLayout('ranked');
+            layoutRef.current = rankedLayout;
+            setLayout(rankedLayout);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const switchProfile = useCallback(
+    (nextId: TabHudProfileId, isPro: boolean) => {
+      if (isPro && !isProActive) {
+        setProfileNotice('Exclusivo Prio+ · Activa tu clave en la pestaña Prio+');
+        if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = setTimeout(() => {
+          noticeTimerRef.current = null;
+          setProfileNotice(null);
+        }, 2500);
+        return;
+      }
+      setProfileNotice(null);
+      saveTabLayoutForProfile(activeProfileRef.current, layoutRef.current);
+      activeProfileRef.current = nextId;
+      setActiveProfile(nextId);
+      const nextLayout = loadTabLayout(nextId);
+      layoutRef.current = nextLayout;
+      setLayout(nextLayout);
+      try {
+        localStorage.setItem(TAB_ACTIVE_PROFILE_KEY, nextId);
+      } catch {
+        // Ignorar
+      }
+    },
+    [isProActive]
+  );
 
   const finishPanelDrag = useCallback(() => {
     const drag = activeDragRef.current;
     if (!drag) return;
     activeDragRef.current = null;
     setDraggingId(null);
-    saveTabLayout(layoutRef.current);
+    saveTabLayoutForProfile(activeProfileRef.current, layoutRef.current);
     setSavedId(drag.id);
     if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
     savedTimerRef.current = setTimeout(() => {
@@ -114,7 +221,7 @@ export function TabHudView() {
   }, []);
 
   const resetAllPanels = useCallback(() => {
-    saveTabLayout({});
+    saveTabLayoutForProfile(activeProfileRef.current, {});
     layoutRef.current = {};
     setLayout({});
     setSavedId(null);
@@ -253,6 +360,7 @@ export function TabHudView() {
       window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('keydown', onKeyDown);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
       unsubCustomize?.();
       unsubHidden?.();
       unsubReset?.();
@@ -834,27 +942,65 @@ export function TabHudView() {
             </span>
           </div>
 
-          <div className="pointer-events-auto fixed left-1/2 top-3 z-50 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-[4px] border border-[#22D3EE]/60 bg-[#070C14]/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
-            <span className="text-[12.5px] font-semibold text-[#F0F6FC]">
-              Acomoda los paneles al gusto · Arrastra cada bloque
-            </span>
-            <button
-              type="button"
-              onClick={resetAllPanels}
-              className="rounded-[3px] border border-white/[0.16] bg-[#0B1422] px-2.5 py-1 text-[11.5px] font-semibold text-[#C9D7E8] hover:border-[#22D3EE] hover:text-[#F0F6FC]"
-            >
-              Restablecer diseño
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                saveTabLayout(layoutRef.current);
-                void window.prioDesktop?.stopTabHudCustomize?.();
-              }}
-              className="rounded-[3px] bg-[#22D3EE] px-3 py-1 text-[11.5px] font-bold text-[#050910] hover:bg-[#38BDF8]"
-            >
-              ✓ Guardar y cerrar
-            </button>
+          <div className="pointer-events-auto fixed left-1/2 top-3 z-50 flex -translate-x-1/2 flex-col items-center gap-1.5 rounded-[4px] border border-[#22D3EE]/60 bg-[#070C14]/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="text-[12.5px] font-semibold text-[#F0F6FC]">
+                Acomoda los paneles ·
+              </span>
+              <div className="inline-flex overflow-hidden rounded-[3px] border border-white/[0.14] bg-[#050912]">
+                {TAB_PROFILE_META.map((prof) => {
+                  const locked = prof.pro && !isProActive;
+                  const active = activeProfile === prof.id;
+                  return (
+                    <button
+                      key={prof.id}
+                      type="button"
+                      onClick={() => switchProfile(prof.id, prof.pro)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold transition ${
+                        active
+                          ? 'bg-[#22D3EE] text-[#050910]'
+                          : locked
+                            ? 'text-[#94ADC7]/75 hover:bg-white/[0.06]'
+                            : 'text-[#C9D7E8] hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      {prof.label}
+                      {prof.pro && (
+                        <span
+                          className={`rounded-[2px] px-1 py-0 text-[8.5px] font-extrabold uppercase ${
+                            active
+                              ? 'bg-[#050910]/20 text-[#050910]'
+                              : 'bg-[#E9B949]/20 text-[#FDE68A]'
+                          }`}
+                        >
+                          {locked ? '🔒 PRO' : 'PRO'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={resetAllPanels}
+                className="rounded-[3px] border border-white/[0.16] bg-[#0B1422] px-2.5 py-1 text-[11.5px] font-semibold text-[#C9D7E8] hover:border-[#22D3EE] hover:text-[#F0F6FC]"
+              >
+                Restablecer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveTabLayoutForProfile(activeProfileRef.current, layoutRef.current);
+                  void window.prioDesktop?.stopTabHudCustomize?.();
+                }}
+                className="rounded-[3px] bg-[#22D3EE] px-3 py-1 text-[11.5px] font-bold text-[#050910] hover:bg-[#38BDF8]"
+              >
+                ✓ Guardar y cerrar
+              </button>
+            </div>
+            {profileNotice && (
+              <p className="text-[11px] font-semibold text-[#FDE68A]">{profileNotice}</p>
+            )}
           </div>
         </>
       )}

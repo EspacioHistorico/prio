@@ -547,8 +547,10 @@
         if (b) { b.href = cfg.checkoutAnnualUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
       }
       if (cfg.checkoutFounderUrl && cfg.checkoutFounderUrl.startsWith('http')) {
-        const b = document.getElementById('btn-checkout-founder');
-        if (b) { b.href = cfg.checkoutFounderUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
+        for (const id of ['btn-checkout-founder', 'btn-promo-buy-founder', 'topbar-buy-btn']) {
+          const b = document.getElementById(id);
+          if (b) { b.href = cfg.checkoutFounderUrl; b.target = '_blank'; b.rel = 'noreferrer'; }
+        }
       }
       const isMac = /mac/i.test(navigator.userAgent || '');
       const dlBtn = document.getElementById('download-main-btn');

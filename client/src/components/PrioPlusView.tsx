@@ -271,8 +271,30 @@ export function PrioPlusView({
             </h2>
             <p className="mt-2 max-w-xl text-[14px] text-[#94ADC7]">
               Las <strong className="text-[#F0F6FC]">173/173 Builds Pro y OTP siguen 100% gratis para todos</strong>.
-              Prio+ desbloquea los Fondos Vivos SSS, Control Remoto Android Pro, historial ilimitado en la nube y experiencia 0% banners.
+              Prio+ desbloquea los Reinos Vivos SSS a 60fps, <strong className="text-[#F0F6FC]">3 Perfiles de HUD Tab</strong>, Control Remoto Android QR Pro, historial ilimitado y 0% banners.
             </p>
+            <p className="mt-2 text-[12px] text-[#FDE68A]">
+              Blitz Pro cuesta <strong>$4.99/mes ($59.88/año)</strong> · Mobalytics Plus <strong>$9.99/mes ($119.88/año)</strong>.
+              Con Prio+ Fundador pagas <strong>$19 UNA sola vez</strong> de por vida.
+            </p>
+            {!isActive && (
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectPlan('founder')}
+                  className="prio-cta-magnet sss-shimmer-btn rounded-[4px] px-5 py-2.5 text-[14px] uppercase"
+                >
+                  🔥 ¡LO QUIERO! · Fundador $19 (Para siempre)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectPlan('annual')}
+                  className="hex-btn-primary rounded-[4px] px-4 py-2.5 text-[13px] font-bold"
+                >
+                  ⚡ Plan Anual · $1.25/mes (-37%)
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 3D Waving Metallic Pass */}
@@ -329,27 +351,88 @@ export function PrioPlusView({
             Oferta de lanzamiento por <strong className="text-[#F0F6FC]">tiempo limitado</strong> — Pase Fundador PRO de por vida a <strong className="text-[#E9B949]">$19</strong>.
           </p>
         </div>
-        <div className="flex items-center gap-2 tabular-nums">
-          {([
-            ['Días', promoLeft.days],
-            ['Hrs', promoLeft.hours],
-            ['Min', promoLeft.mins],
-            ['Seg', promoLeft.secs],
-          ] as const).map(([label, val]) => (
-            <div
-              key={label}
-              className="min-w-[54px] rounded-[4px] border border-[#E9B949]/45 bg-[#050912] px-2 py-1.5 text-center"
-            >
-              <div className="font-display text-[26px] font-bold leading-none text-[#FDE68A]">
-                {String(val).padStart(2, '0')}
+        <div className="flex flex-col items-end gap-2.5">
+          <div className="flex items-center gap-2 tabular-nums">
+            {([
+              ['Días', promoLeft.days],
+              ['Hrs', promoLeft.hours],
+              ['Min', promoLeft.mins],
+              ['Seg', promoLeft.secs],
+            ] as const).map(([label, val]) => (
+              <div
+                key={label}
+                className="min-w-[54px] rounded-[4px] border border-[#E9B949]/45 bg-[#050912] px-2 py-1.5 text-center"
+              >
+                <div className="font-display text-[26px] font-bold leading-none text-[#FDE68A]">
+                  {String(val).padStart(2, '0')}
+                </div>
+                <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
+                  {label}
+                </div>
               </div>
-              <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
-                {label}
-              </div>
+            ))}
+          </div>
+          {!isActive && (
+            <div className="flex flex-col items-end gap-1">
+              <button
+                type="button"
+                onClick={() => handleSelectPlan('founder')}
+                className="prio-cta-magnet sss-shimmer-btn rounded-[4px] px-5 py-2 text-[13.5px] uppercase"
+              >
+                🔥 ¡LO QUIERO! · $19 PARA SIEMPRE →
+              </button>
+              <span className="text-[10.5px] font-semibold text-[#FDE68A]">
+                Antes $49 · Pago único · Activación instantánea
+              </span>
             </div>
-          ))}
+          )}
         </div>
       </div>
+
+      {/* Arsenal Exclusivo Prio+ PRO */}
+      <section className="space-y-2.5">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E9B949]">
+          Arsenal Exclusivo Prio+ PRO · Lo que nadie más te da por $19 de por vida
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="hex-panel rounded-[4px] border border-[#E9B949]/30 p-3.5">
+            <span className="rounded-[2px] bg-[#E9B949]/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#FDE68A]">
+              Visual SSS
+            </span>
+            <p className="mt-2 text-[13px] font-bold text-[#F0F6FC]">5 Reinos Vivos a 60fps</p>
+            <p className="mt-1 text-[11.5px] text-[#94ADC7]">
+              Hextech, Noxus, Piltover, Vacío y Jonia transforman toda tu app con partículas vivas.
+            </p>
+          </div>
+          <div className="hex-panel rounded-[4px] border border-[#22D3EE]/30 p-3.5">
+            <span className="rounded-[2px] bg-[#22D3EE]/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#22D3EE]">
+              Exclusivo
+            </span>
+            <p className="mt-2 text-[13px] font-bold text-[#F0F6FC]">3 Perfiles de HUD Tab</p>
+            <p className="mt-1 text-[11.5px] text-[#94ADC7]">
+              Guarda posiciones distintas para Ranked, Stream / OBS y Monitor 2 y cambia al instante.
+            </p>
+          </div>
+          <div className="hex-panel rounded-[4px] border border-[#34D399]/30 p-3.5">
+            <span className="rounded-[2px] bg-[#34D399]/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#34D399]">
+              Sin Alt+Tab
+            </span>
+            <p className="mt-2 text-[13px] font-bold text-[#F0F6FC]">Control Remoto Android QR</p>
+            <p className="mt-1 text-[11.5px] text-[#94ADC7]">
+              Cambia builds, Destello y revisa timers desde tu teléfono en tu Wi-Fi local.
+            </p>
+          </div>
+          <div className="hex-panel rounded-[4px] border border-[#E9B949]/40 p-3.5">
+            <span className="rounded-[2px] bg-[#FB7185]/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#FDA4AF]">
+              Ahorro brutal
+            </span>
+            <p className="mt-2 text-[13px] font-bold text-[#F0F6FC]">$19 una vez vs $60–$120/año</p>
+            <p className="mt-1 text-[11.5px] text-[#94ADC7]">
+              El Pase Fundador te ahorra cientos de dólares frente a Blitz Pro y Mobalytics Plus.
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Planes con botones de compra directa */}
       <div className="space-y-3">
@@ -362,11 +445,11 @@ export function PrioPlusView({
               <p className="mt-2 font-display text-[44px] font-bold leading-none text-[#F0F6FC]">
                 $1.99 <span className="font-sans text-[13px] font-normal text-[#8BA0B8]">/ mes</span>
               </p>
-              <p className="mt-1 text-[12px] text-[#34D399]">50% más barato que Blitz ($3.99)</p>
+              <p className="mt-1 text-[12px] text-[#34D399]">60% más barato que Blitz ($4.99)</p>
               <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Todos los Temas Vivos SSS</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 0% banners en App y Web</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> Control Android QR Pro</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 5 Reinos Vivos SSS a 60fps</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 3 Perfiles de HUD Tab (Ranked/OBS/M2)</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#34D399]" /> 0% banners + Control Android QR Pro</li>
               </ul>
             </div>
             <button
@@ -374,7 +457,7 @@ export function PrioPlusView({
               onClick={() => handleSelectPlan('monthly')}
               className="hex-btn-ghost w-full rounded-[3px] py-2.5 text-[13px] font-bold"
             >
-              Comprar Prio+ ($1.99/mes)
+              ¡LO QUIERO! · $1.99 / mes
             </button>
           </div>
 
@@ -393,7 +476,7 @@ export function PrioPlusView({
               <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Todo lo de Prio+ Mensual</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Autopsia e historial ilimitado</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Acceso anticipado a novedades</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#22D3EE]" /> Acceso anticipado a novedades 2027</li>
               </ul>
             </div>
             <button
@@ -401,7 +484,7 @@ export function PrioPlusView({
               onClick={() => handleSelectPlan('annual')}
               className="hex-btn-primary sss-shimmer-btn w-full rounded-[3px] py-2.5 text-[13px] font-bold"
             >
-              Elegir Prio+ Anual ($14.99)
+              ⚡ ¡LO QUIERO! · $14.99 / año
             </button>
           </div>
 
@@ -421,15 +504,15 @@ export function PrioPlusView({
               <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#CBD5E1]">
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Sin cuotas mensuales nunca</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Insignia dorada Fundador</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Apoyas el desarrollo indie</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E9B949]" /> Todas las funciones PRO 2027 incluidas</li>
               </ul>
             </div>
             <button
               type="button"
               onClick={() => handleSelectPlan('founder')}
-              className="hex-btn-gold sss-shimmer-btn w-full rounded-[3px] py-2.5 text-[13px] font-bold"
+              className="prio-cta-magnet sss-shimmer-btn w-full rounded-[3px] py-2.5 text-[13px] uppercase"
             >
-              Obtener Pase Fundador ($19)
+              🔥 ¡LO QUIERO PARA SIEMPRE! ($19)
             </button>
           </div>
         </div>
