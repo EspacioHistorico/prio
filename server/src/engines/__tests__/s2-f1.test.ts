@@ -134,6 +134,7 @@ describe('S2-F1 — LcuSocket (WebSocket local WAMP)', () => {
 
     socket.start();
     await waitFor(() => socket.isLive());
+    await waitFor(() => fake.receivedMessages.length >= 3);
 
     const parsedSubs = fake.receivedMessages.map((m) => JSON.parse(m) as [number, string]);
     expect(parsedSubs).toEqual([
