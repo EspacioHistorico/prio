@@ -1,9 +1,12 @@
 (() => {
   let allNews = [];
   let allTiers = [];
+  let allProBuilds = [];
   let activePatch = '16.24.1';
   let currentNewsCat = 'all';
   let currentTierRole = 'ALL';
+  let currentProRole = 'ALL';
+  let currentProQuery = '';
 
   function esc(str) {
     return String(str ?? '')
@@ -97,18 +100,26 @@
         : allTiers.filter((t) => String(t.role || '').toUpperCase() === currentTierRole);
 
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sin muestras para este rol todavía. Vuelve en unos minutos.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Sin muestras para este rol todavía. Vuelve en unos minutos.</td></tr>';
       return;
     }
 
     tbody.innerHTML = filtered
-      .slice(0, 20)
+      .slice(0, 25)
       .map((t) => {
         const tierCls = t.tier === 'S+' ? 'splus' : t.tier === 'S' ? 's' : 'a';
         const wrCls = t.winRate >= 52 ? 'green' : t.winRate < 48 ? 'red' : 'cyan';
         const icon = t.iconUrl
           ? `<img src="${esc(safeUrl(t.iconUrl))}" alt="${esc(t.championName)}" class="champ-icon" loading="lazy" />`
           : '';
+        const coreHtml = [t.bootsItem, ...(t.coreItems || [])]
+          .filter((id) => Number(id) > 0)
+          .slice(0, 3)
+          .map(
+            (id) =>
+              `<img class="item-icon" style="width:24px;height:24px" src="https://ddragon.leagueoflegends.com/cdn/${esc(activePatch)}/img/item/${Number(id)}.png" alt="Item ${Number(id)}" loading="lazy" />`
+          )
+          .join('');
         return `
           <tr style="cursor:pointer" data-pick-champ="${esc(t.championName || '')}" data-pick-role="${esc(t.role || '')}">
             <td><span class="tier-badge ${tierCls}">${esc(t.tier)}</span></td>
@@ -116,6 +127,7 @@
             <td class="muted">${esc(t.role)}</td>
             <td class="${wrCls}" style="font-weight:700">${Number(t.winRate || 0).toFixed(1)}%</td>
             <td>${Number(t.pickRate || 0).toFixed(1)}%</td>
+            <td><div class="items-row" style="gap:4px">${coreHtml}</div></td>
             <td class="muted">${Number(t.games || 0)}</td>
           </tr>
         `;
@@ -144,44 +156,81 @@
     });
   }
 
+  function openInExplorer(champName, role) {
+    const sel = document.getElementById('exp-champ');
+    if (!sel || !champName) return;
+    for (const opt of sel.options) {
+      if (opt.textContent === champName || opt.value.toLowerCase() === champName.toLowerCase()) {
+        sel.value = opt.value;
+        break;
+      }
+    }
+    const r = String(role || 'MIDDLE').toUpperCase();
+    document.querySelectorAll('[data-exp-role]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-exp-role') === r);
+    });
+    expRole = r;
+    void loadExplore();
+    document.getElementById('explorador')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
   function renderProBuilds(records, patch) {
+    if (Array.isArray(records)) allProBuilds = records;
     const grid = document.getElementById('pro-grid');
     const miniFeed = document.getElementById('hero-mini-feed');
-    if (!Array.isArray(records) || records.length === 0) {
-      grid.innerHTML = '<div class="glass-card skeleton-card">Sincronizando partidas Challenger reales desde KR, EUW, NA, LAS y BR...</div>';
+    if (!allProBuilds.length) {
+      grid.innerHTML = '<div class="glass-card skeleton-card">Sincronizando builds Pro &amp; Challenger...</div>';
       return;
     }
 
-    const latest = records[0];
+    const latest = allProBuilds[0];
     if (miniFeed && latest) {
       miniFeed.innerHTML = `
-        <p class="mini-feed-label">Última partida Challenger rastreada</p>
+        <p class="mini-feed-label">${latest.isLiveMatch ? 'Última partida Challenger rastreada' : 'Build Pro destacada del parche'}</p>
         <div class="mini-feed-row">
           <div class="pro-player">
             ${latest.iconUrl ? `<img src="${esc(safeUrl(latest.iconUrl))}" class="champ-icon" alt="" />` : ''}
             <div>
               <div class="pro-name">${esc(latest.playerName)} · ${esc(latest.championName || '')}</div>
-              <div class="pro-sub">${esc(latest.region)} · vs ${esc(latest.enemyChampionName || '—')} · ${esc(latest.kda)}</div>
+              <div class="pro-sub">${esc(latest.region)} · ${esc(latest.subtitle || latest.enemyChampionName || '—')}</div>
             </div>
           </div>
-          <span class="wl-pill ${latest.win ? 'win' : 'loss'}">${latest.win ? 'WIN' : 'LOSS'}</span>
+          <span class="wl-pill ${latest.win ? 'win' : 'loss'}">${latest.isLiveMatch ? (latest.win ? 'LIVE WIN' : 'LIVE LOSS') : 'PRO META'}</span>
         </div>
       `;
     }
 
-    grid.innerHTML = records
-      .slice(0, 12)
+    const q = currentProQuery.trim().toLowerCase();
+    const filtered = allProBuilds.filter((r) => {
+      if (currentProRole !== 'ALL' && String(r.role || '').toUpperCase() !== currentProRole) return false;
+      if (q) {
+        const hay = `${r.championName || ''} ${r.championKey || ''} ${r.playerName || ''} ${r.region || ''} ${r.subtitle || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '<div class="glass-card skeleton-card">No hay builds que coincidan con ese filtro.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .slice(0, 18)
       .map((r) => {
         const items = [r.bootsItem, ...(r.coreItems || [])]
           .filter((id) => Number(id) > 0)
           .slice(0, 5)
           .map(
             (id) =>
-              `<img class="item-icon" src="https://ddragon.leagueoflegends.com/cdn/${esc(patch)}/img/item/${Number(id)}.png" alt="Item ${Number(id)}" loading="lazy" />`
+              `<img class="item-icon" src="https://ddragon.leagueoflegends.com/cdn/${esc(patch || activePatch)}/img/item/${Number(id)}.png" alt="Item ${Number(id)}" loading="lazy" />`
           )
           .join('');
+        const pillText = r.isLiveMatch
+          ? `${r.win ? 'WIN' : 'LOSS'} ${r.kda}`
+          : r.kda || 'PRO META';
         return `
-          <article class="glass-card pro-card">
+          <article class="glass-card pro-card" style="cursor:pointer" data-pro-champ="${esc(r.championName || '')}" data-pro-role="${esc(r.role || '')}">
             <div class="pro-top">
               <div class="pro-player">
                 ${r.iconUrl ? `<img src="${esc(safeUrl(r.iconUrl))}" alt="${esc(r.championName || '')}" class="champ-icon" loading="lazy" />` : ''}
@@ -190,14 +239,20 @@
                   <div class="pro-sub">${esc(r.region)} · ${esc(r.championName || '')} ${esc(r.role)}</div>
                 </div>
               </div>
-              <span class="wl-pill ${r.win ? 'win' : 'loss'}">${r.win ? 'WIN' : 'LOSS'} ${esc(r.kda)}</span>
+              <span class="wl-pill ${r.win ? 'win' : 'loss'}">${esc(pillText)}</span>
             </div>
-            <div class="pro-sub">vs ${esc(r.enemyChampionName || 'Matchup')} · Parche ${esc(r.patch || patch)}</div>
+            <div class="pro-sub">${esc(r.subtitle || `vs ${r.enemyChampionName || 'Matchup'}`)} · Parche ${esc(r.patch || patch || activePatch)}</div>
             <div class="items-row">${items}</div>
           </article>
         `;
       })
       .join('');
+
+    grid.querySelectorAll('[data-pro-champ]').forEach((card) => {
+      card.addEventListener('click', () => {
+        openInExplorer(card.getAttribute('data-pro-champ'), card.getAttribute('data-pro-role'));
+      });
+    });
   }
 
   function wireFilters() {
@@ -218,6 +273,23 @@
         renderTiers();
       });
     });
+
+    document.querySelectorAll('[data-pro-role]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-pro-role]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentProRole = btn.getAttribute('data-pro-role') || 'ALL';
+        renderProBuilds(null, activePatch);
+      });
+    });
+
+    const proSearch = document.getElementById('pro-search');
+    if (proSearch) {
+      proSearch.addEventListener('input', () => {
+        currentProQuery = proSearch.value || '';
+        renderProBuilds(null, activePatch);
+      });
+    }
   }
 
   function startAmbientCanvas() {
@@ -451,6 +523,10 @@
         resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Buscando invocador en Riot Games...</p>';
         try {
           const d = await fetch(`/api/scout?region=${encodeURIComponent(region)}&names=${encodeURIComponent(name)}`).then((r) => r.json());
+          if (!d.ok && d.message) {
+            resEl.innerHTML = `<div class="scout-card" style="border-color:rgba(233,185,73,0.55)"><span style="font-size:13px;color:#fde68a">${esc(d.message)}</span></div>`;
+            return;
+          }
           const p = (d.players || [])[0];
           if (!p) {
             resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">No se encontró ese Riot ID (usa formato Nombre#TAG).</p>';
@@ -599,8 +675,32 @@
     if (proRes.status === 'fulfilled' && Array.isArray(proRes.value?.records)) {
       renderProBuilds(proRes.value.records, proRes.value.patch || activePatch);
       const badge = document.getElementById('pro-builds-badge');
-      badge.textContent = `${proRes.value.records.length} PARTIDAS REALES EN VIVO`;
+      const liveCnt = Number(proRes.value.liveRecords || 0);
+      badge.textContent = liveCnt > 0
+        ? `${liveCnt} LIVE + ${proRes.value.records.length} BUILDS PRO`
+        : `${proRes.value.records.length} BUILDS PRO & OTP ACTIVAS`;
     }
+
+    // Auto-refresco silencioso cada 5 minutos
+    setInterval(() => {
+      void Promise.allSettled([
+        fetch('/api/news.json').then((r) => r.json()),
+        fetch('/tier-list.json').then((r) => r.json()),
+        fetch('/pro-builds.json').then((r) => r.json()),
+      ]).then(([nr, tr, pr]) => {
+        if (nr.status === 'fulfilled' && Array.isArray(nr.value?.articles)) {
+          allNews = nr.value.articles;
+          renderNews();
+        }
+        if (tr.status === 'fulfilled' && Array.isArray(tr.value?.entries)) {
+          allTiers = tr.value.entries;
+          renderTiers();
+        }
+        if (pr.status === 'fulfilled' && Array.isArray(pr.value?.records)) {
+          renderProBuilds(pr.value.records, pr.value.patch || activePatch);
+        }
+      });
+    }, 300000);
   }
 
   void init();

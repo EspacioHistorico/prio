@@ -602,11 +602,16 @@ function buildTierStats(records) {
 
 async function refreshAllRegions() {
   if (!RIOT_API_KEY) {
-    console.log('[worker] Falta RIOT_API_KEY en variables de entorno.');
+    riotApiStatus = 'missing';
+    console.log('[worker] Falta RIOT_API_KEY en variables de entorno (usando baseline Pro/OTP 24/7).');
     return;
   }
   const records = [];
+  const seenMatches = new Set();
+  let authFailed = false;
+
   for (const r of REGIONS) {
+    if (authFailed) break;
     try {
       const league = await fetchJson(
         `https://${r.platform}.api.riotgames.com/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5`,
@@ -625,96 +630,196 @@ async function refreshAllRegions() {
           { 'X-Riot-Token': RIOT_API_KEY }
         );
         for (const matchId of (ids || []).slice(0, 2)) {
+          if (seenMatches.has(matchId)) continue;
+          seenMatches.add(matchId);
           const detail = await fetchJson(
             `https://${r.routing}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
             { 'X-Riot-Token': RIOT_API_KEY }
           );
-          const me = detail?.info?.participants?.find((p) => p.puuid === puuid);
-          if (!me) continue;
-          const items = [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5].filter((x) => x > 0);
-          const bootsItem = items.find((id) => BOOTS.has(id)) || 3047;
-          const coreItems = items.filter((id) => !BOOTS.has(id)).slice(0, 4);
-          if (coreItems.length < 2) continue;
+          const participants = detail?.info?.participants || [];
+          const patch = (detail?.info?.gameVersion || activePatch).split('.').slice(0, 2).join('.') + '.1';
+          const playedAt = new Date(detail?.info?.gameEndTimestamp || Date.now()).toISOString();
 
-          const styles = me.perks?.styles || [];
-          if (styles.length < 2) continue;
-          const selectedPerkIds = [
-            ...(styles[0].selections || []).map((s) => s.perk).slice(0, 4),
-            ...(styles[1].selections || []).map((s) => s.perk).slice(0, 2),
-            me.perks?.statPerks?.offense || 5008,
-            me.perks?.statPerks?.flex || 5008,
-            me.perks?.statPerks?.defense || 5001,
-          ];
-          if (selectedPerkIds.length !== 9) continue;
+          for (const me of participants) {
+            const items = [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5].filter((x) => x > 0);
+            const bootsItem = items.find((id) => BOOTS.has(id)) || 3047;
+            const coreItems = items.filter((id) => !BOOTS.has(id)).slice(0, 4);
+            if (coreItems.length < 2) continue;
 
-          const role = (me.teamPosition || 'MIDDLE').toUpperCase();
-          const enemy = detail.info.participants.find(
-            (p) => p.teamId !== me.teamId && (p.teamPosition || '').toUpperCase() === role
-          );
-          const patch = (detail.info.gameVersion || activePatch).split('.').slice(0, 2).join('.') + '.1';
-          const cInfo = enrichChamp(me.championId, me.championName);
+            const styles = me.perks?.styles || [];
+            if (styles.length < 2) continue;
+            const selectedPerkIds = [
+              ...(styles[0].selections || []).map((s) => s.perk).slice(0, 4),
+              ...(styles[1].selections || []).map((s) => s.perk).slice(0, 2),
+              me.perks?.statPerks?.offense || 5008,
+              me.perks?.statPerks?.flex || 5008,
+              me.perks?.statPerks?.defense || 5001,
+            ];
+            if (selectedPerkIds.length !== 9) continue;
 
-          records.push({
-            id: `cloud_${matchId}_${me.championId}`,
-            championId: me.championId,
-            championKey: cInfo.championKey,
-            championName: cInfo.championName,
-            iconUrl: cInfo.iconUrl,
-            role,
-            playerName: me.riotIdGameName || `Challenger #${i + 1}`,
-            region: r.tag,
-            win: Boolean(me.win),
-            kda: `${me.kills}/${me.deaths}/${me.assists}`,
-            enemyChampionId: enemy?.championId ?? null,
-            enemyChampionName: enemy?.championName ?? null,
-            primaryStyleId: styles[0].style,
-            subStyleId: styles[1].style,
-            selectedPerkIds,
-            bootsItem,
-            coreItems,
-            patch,
-            playedAt: new Date(detail.info.gameEndTimestamp || Date.now()).toISOString(),
-            matchId,
-          });
+            const rawRole = (me.teamPosition || 'MIDDLE').toUpperCase();
+            if (!['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(rawRole)) continue;
+            const enemy = participants.find(
+              (p) => p.teamId !== me.teamId && (p.teamPosition || '').toUpperCase() === rawRole
+            );
+            const cInfo = enrichChamp(me.championId, me.championName);
+
+            records.push({
+              id: `cloud_${matchId}_${me.championId}`,
+              championId: me.championId,
+              championKey: cInfo.championKey,
+              championName: cInfo.championName,
+              iconUrl: cInfo.iconUrl,
+              role: rawRole,
+              playerName: me.riotIdGameName || `Challenger`,
+              region: r.tag,
+              win: Boolean(me.win),
+              kda: `${me.kills}/${me.deaths}/${me.assists}`,
+              enemyChampionId: enemy?.championId ?? null,
+              enemyChampionName: enemy?.championName ?? null,
+              primaryStyleId: styles[0].style,
+              subStyleId: styles[1].style,
+              selectedPerkIds,
+              bootsItem,
+              coreItems,
+              patch,
+              playedAt,
+              matchId,
+              isLiveMatch: true,
+              source: 'live_challenger',
+            });
+          }
         }
       }
     } catch (err) {
-      console.error(`[worker] ${r.tag}:`, err.message);
+      const msg = String(err?.message || err);
+      console.error(`[worker] ${r.tag}:`, msg);
+      if (msg.includes('HTTP 401') || msg.includes('HTTP 403')) {
+        riotApiStatus = 'expired_401';
+        authFailed = true;
+        console.warn('[worker] Riot API Key expirada (401/403). Manteniendo catálogo Pro/OTP 24/7 hasta renovar clave.');
+      } else {
+        riotApiStatus = 'error';
+      }
     }
   }
 
   if (records.length > 0) {
-    const merged = mergeCumulativeRecords(latestPayload.records || [], records);
+    riotApiStatus = 'ok';
+    const mergedLive = mergeCumulativeRecords(liveOnlyRecords, records);
+    liveOnlyRecords = mergedLive;
+    const mergedAll = mergeCumulativeRecords(mergedLive, baselineProRecords);
     latestPayload = {
       updatedAt: new Date().toISOString(),
       patch: records[0].patch || activePatch,
-      totalRecords: merged.length,
-      records: merged,
+      totalRecords: mergedAll.length,
+      liveRecords: mergedLive.length,
+      records: mergedAll,
     };
-    latestTierList = buildTierStats(merged);
-    saveCumulativeDb(merged);
-    console.log(`[worker] Actualizado: ${records.length} nuevas, ${merged.length} acumuladas en total.`);
+    const liveTier = buildTierStats(mergedLive);
+    // Combinar con baseline para que ningún rol quede vacío
+    const mergedTierEntries = [];
+    const seenTier = new Set();
+    for (const e of [...(liveTier.entries || []), ...baselineTierEntries]) {
+      const key = `${e.championId}::${e.role}`;
+      if (seenTier.has(key)) continue;
+      seenTier.add(key);
+      const base = baselineTierByKey.get(key);
+      mergedTierEntries.push({
+        ...e,
+        coreItems: e.coreItems || base?.coreItems || [],
+        bootsItem: e.bootsItem || base?.bootsItem || 0,
+      });
+    }
+    latestTierList = {
+      updatedAt: new Date().toISOString(),
+      patch: records[0].patch || activePatch,
+      sampleMatches: liveTier.sampleMatches || mergedTierEntries.length,
+      entries: mergedTierEntries,
+    };
+    saveCumulativeDb(mergedLive);
+    console.log(`[worker] Live Challenger OK: ${records.length} nuevas, ${mergedLive.length} live, ${mergedAll.length} total.`);
   }
 }
 
 const CLOUD_DB_PATH = '/tmp/prio-cloud-db.json';
+const PRO_BASELINE_PATH = path.join(__dirname, 'pro-baseline.json');
 const MAX_CUMULATIVE_RECORDS = 1500;
 const champMetaList = [];
 const champByNameLower = new Map();
+let riotApiStatus = RIOT_API_KEY ? 'checking' : 'missing';
+let baselineProRecords = [];
+let baselineTierEntries = [];
+const baselineTierByKey = new Map();
+let liveOnlyRecords = [];
+
+function loadProBaseline() {
+  try {
+    if (!fs.existsSync(PRO_BASELINE_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(PRO_BASELINE_PATH, 'utf8'));
+    if (Array.isArray(raw?.records)) baselineProRecords = raw.records;
+    if (Array.isArray(raw?.tierEntries)) {
+      baselineTierEntries = raw.tierEntries;
+      baselineTierByKey.clear();
+      for (const e of baselineTierEntries) {
+        baselineTierByKey.set(`${e.championId}::${e.role}`, e);
+      }
+    }
+    if (baselineProRecords.length > 0) {
+      latestPayload = {
+        updatedAt: raw.generatedAt || new Date().toISOString(),
+        patch: raw.patch || activePatch,
+        totalRecords: baselineProRecords.length,
+        liveRecords: 0,
+        records: baselineProRecords,
+      };
+    }
+    if (baselineTierEntries.length > 0) {
+      latestTierList = {
+        updatedAt: raw.generatedAt || new Date().toISOString(),
+        patch: raw.patch || activePatch,
+        sampleMatches: baselineTierEntries.reduce((s, e) => s + Number(e.games || 0), 0),
+        entries: baselineTierEntries,
+      };
+    }
+    console.log(
+      `[worker] Baseline Pro/OTP cargado: ${baselineProRecords.length} builds, ${baselineTierEntries.length} tier entries.`
+    );
+  } catch (err) {
+    console.warn('[worker] No se pudo cargar pro-baseline.json:', err?.message || err);
+  }
+}
 
 function loadCumulativeDb() {
   try {
     if (!fs.existsSync(CLOUD_DB_PATH)) return;
     const raw = JSON.parse(fs.readFileSync(CLOUD_DB_PATH, 'utf8'));
     if (Array.isArray(raw?.records) && raw.records.length > 0) {
+      liveOnlyRecords = raw.records;
+      const mergedAll = mergeCumulativeRecords(liveOnlyRecords, baselineProRecords);
       latestPayload = {
         updatedAt: raw.updatedAt || new Date().toISOString(),
         patch: raw.patch || activePatch,
-        totalRecords: raw.records.length,
-        records: raw.records,
+        totalRecords: mergedAll.length,
+        liveRecords: liveOnlyRecords.length,
+        records: mergedAll,
       };
-      latestTierList = buildTierStats(raw.records);
-      console.log(`[worker] Base acumulativa cargada: ${raw.records.length} partidas Challenger.`);
+      const liveTier = buildTierStats(liveOnlyRecords);
+      const mergedTier = [];
+      const seenTier = new Set();
+      for (const e of [...(liveTier.entries || []), ...baselineTierEntries]) {
+        const key = `${e.championId}::${e.role}`;
+        if (seenTier.has(key)) continue;
+        seenTier.add(key);
+        mergedTier.push(e);
+      }
+      latestTierList = {
+        updatedAt: raw.updatedAt || new Date().toISOString(),
+        patch: raw.patch || activePatch,
+        sampleMatches: liveTier.sampleMatches,
+        entries: mergedTier,
+      };
+      console.log(`[worker] Base acumulativa cargada: ${liveOnlyRecords.length} partidas live.`);
     }
   } catch {
     // Ignorar caché previo corrupto
@@ -1083,7 +1188,16 @@ async function scoutPlayer(regionInfo, rawRiotId) {
     };
     scoutCache.set(cacheKey, { at: Date.now(), data });
     return data;
-  } catch {
+  } catch (err) {
+    const msg = String(err?.message || err);
+    if (msg.includes('HTTP 401') || msg.includes('HTTP 403')) {
+      riotApiStatus = 'expired_401';
+      return {
+        riotKeyExpired: true,
+        error:
+          'Conexión en vivo con Riot en renovación (clave temporal 24h en espera de aprobación de Producción). Mientras tanto puedes usar el Explorador de 173 Campeones, Tier List y Pro Builds abajo.',
+      };
+    }
     return {
       riotId: rawRiotId,
       tier: 'UNRANKED',
@@ -1319,6 +1433,8 @@ const server = http.createServer(async (req, res) => {
       serverInfo: {
         patch: latestPayload.patch || activePatch,
         totalProBuilds: latestPayload.totalRecords,
+        liveRecords: liveOnlyRecords.length,
+        riotApiStatus,
         newsCount: latestNews.articles.length,
         promoEndsAt: PRIO_PROMO_ENDS_AT,
         uptimeSec: Math.round(process.uptime()),
@@ -1344,6 +1460,9 @@ const server = http.createServer(async (req, res) => {
         founderLimit: FOUNDER_LIMIT,
       },
       totalProBuilds: latestPayload.totalRecords,
+      liveRecords: liveOnlyRecords.length,
+      riotApiStatus,
+      dataSource: liveOnlyRecords.length > 0 ? 'live_challenger' : 'pro_meta_baseline',
       tierEntries: latestTierList.entries.length,
       newsCount: latestNews.articles.length,
       updatedAt: latestPayload.updatedAt || latestNews.updatedAt,
@@ -1411,11 +1530,24 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const players = (
+    const results = (
       await Promise.all(rawNames.map((n) => scoutPlayer(regionInfo, n)))
     ).filter(Boolean);
 
-    sendJson(req, res, 200, { ok: true, configured: true, region: regionKey, players }, 'public, max-age=60');
+    const expired = results.find((r) => r?.riotKeyExpired);
+    if (expired) {
+      sendJson(req, res, 200, {
+        ok: false,
+        configured: true,
+        riotKeyExpired: true,
+        message: expired.error,
+        region: regionKey,
+        players: [],
+      }, 'no-store');
+      return;
+    }
+
+    sendJson(req, res, 200, { ok: true, configured: true, region: regionKey, players: results }, 'public, max-age=60');
     return;
   }
 
@@ -1451,6 +1583,7 @@ async function runFullRefresh() {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[worker] Prio Web + Cloud Meta Worker v4 escuchando en :${PORT}`);
+  loadProBaseline();
   loadCumulativeDb();
   void runFullRefresh();
   setInterval(() => void runFullRefresh(), REFRESH_MS);

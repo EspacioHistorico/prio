@@ -247,12 +247,13 @@
                 <th>Rol</th>
                 <th>Win Rate</th>
                 <th>Pick Rate</th>
+                <th>Build Core</th>
                 <th>Partidas</th>
               </tr>
             </thead>
             <tbody id="tier-tbody">
               <tr>
-                <td colspan="6" class="table-empty">Cargando estadísticas reales de Challenger...</td>
+                <td colspan="7" class="table-empty">Cargando estadísticas de Tier List...</td>
               </tr>
             </tbody>
           </table>
@@ -264,16 +265,28 @@
         <div class="section-head">
           <div>
             <p class="eyebrow">100% DESBLOQUEADO</p>
-            <h2 class="section-title">Últimas Builds de Challenger en Vivo</h2>
+            <h2 class="section-title">Builds Pro, OTP &amp; Challenger en Vivo</h2>
             <p class="section-desc">
-              Runas exactas, botas y objetos principales recién jugados en las ligas más altas del mundo.
+              Runas exactas, botas y objetos principales de los mejores jugadores y OTPs del mundo, sincronizados automáticamente con el parche.
             </p>
           </div>
           <span class="badge-live" id="pro-builds-badge">AUTO-SYNC ACTIVO</span>
         </div>
 
+        <div class="explorer-controls" style="margin-bottom:14px">
+          <div class="pill-group" role="tablist" aria-label="Filtrar Pro Builds por rol">
+            <button type="button" class="filter-pill active" data-pro-role="ALL">Todos</button>
+            <button type="button" class="filter-pill" data-pro-role="TOP">TOP</button>
+            <button type="button" class="filter-pill" data-pro-role="JUNGLE">JG</button>
+            <button type="button" class="filter-pill" data-pro-role="MIDDLE">MID</button>
+            <button type="button" class="filter-pill" data-pro-role="BOTTOM">ADC</button>
+            <button type="button" class="filter-pill" data-pro-role="UTILITY">SUPP</button>
+          </div>
+          <input id="pro-search" type="search" class="scout-input" placeholder="Buscar campeón o pro (Faker, Lux, Garen...)" style="max-width:300px" />
+        </div>
+
         <div id="pro-grid" class="pro-grid">
-          <div class="glass-card skeleton-card">Cargando builds Pro en vivo...</div>
+          <div class="glass-card skeleton-card">Cargando builds Pro...</div>
         </div>
       </section>
 
