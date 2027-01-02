@@ -834,7 +834,7 @@ export function LiveCoachView({
 
           <div className="hex-panel rounded-[2px] p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] pb-2">
-              <div className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]" role="tablist" aria-label="Build táctica o meta estándar">
+              <div className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]" role="tablist" aria-label="Objetos adaptativos en vivo u objetos recomendados estándar">
                 <button
                   type="button"
                   role="tab"
@@ -846,7 +846,7 @@ export function LiveCoachView({
                       : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
                   }`}
                 >
-                  Build Táctica (En Vivo)
+                  Objetos Adaptativos (En Vivo)
                 </button>
                 <button
                   type="button"
@@ -859,13 +859,13 @@ export function LiveCoachView({
                       : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
                   }`}
                 >
-                  Build Meta (Estándar)
+                  Objetos Recomendados (Estándar)
                 </button>
               </div>
               <span className="text-[11px] text-[#94ADC7]">
                 {itemsTab === 'adaptive'
                   ? adaptiveBuild.adaptiveSummary || 'Ajustada al equipo rival'
-                  : 'Ruta estándar fija del rol'}
+                  : 'Build recomendada estándar para tu campeón y rol'}
               </span>
             </div>
             <ul className="divide-y divide-[#1B2A3E]">

@@ -1,6 +1,6 @@
 {
   "name": "prio-desktop",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Prio — Aplicación de escritorio para League of Legends",
   "main": "dist/main.cjs",

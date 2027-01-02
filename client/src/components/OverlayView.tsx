@@ -118,7 +118,7 @@ export function OverlayView() {
 
   const opacity = data?.opacity ?? 0.92;
   const scale = Math.max(0.7, Math.min(1.25, data?.scale ?? 0.88));
-  const scaledW = Math.round(276 * scale);
+  const scaledW = Math.round(316 * scale);
   const scaledH = Math.round(126 * scale);
   const isLocked = Boolean(data?.locked);
   const canDrag = !isPositioning && (!isLocked || tabHeld);
@@ -186,7 +186,7 @@ export function OverlayView() {
               : 'Arrastra la mini-pantalla a donde quieras'
             : undefined
         }
-        className={`relative h-[126px] w-[276px] select-none overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
+        className={`relative h-[126px] w-[316px] select-none overflow-hidden rounded-[2px] bg-[#070C14]/[0.95] transition-opacity duration-150 motion-reduce:transition-none ${
           isPositioning
             ? 'overlay-drag cursor-move border-2 border-dashed border-[#22D3EE]'
             : isDragging
@@ -267,24 +267,29 @@ export function OverlayView() {
                     aria-label="Tipo de objetos"
                   >
                     {([
-                      ['default', 'Meta'],
-                      ['adaptive', 'Táctica'],
-                    ] as const).map(([tabId, label]) => (
+                      ['default', 'Estándar', 'Objetos recomendados fijos para tu campeón y rol'],
+                      ['adaptive', 'En vivo', 'Objetos adaptativos en vivo según el equipo rival'],
+                    ] as const).map(([tabId, label, tip]) => (
                       <button
                         key={tabId}
                         type="button"
                         role="tab"
+                        title={tip}
                         aria-selected={buildTab === tabId}
                         onClick={() => setBuildTab(tabId)}
-                        className={`flex h-[16px] items-center gap-0.5 px-1.5 text-[9px] font-bold uppercase leading-none ${
+                        className={`flex h-[16px] items-center gap-1 whitespace-nowrap px-1.5 text-[9px] font-bold uppercase leading-none ${
                           buildTab === tabId
                             ? 'bg-[#22D3EE] text-[#050910]'
                             : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
                         }`}
                       >
                         {label}
-                        {tabId === 'adaptive' && live.adaptiveTag && buildTab !== 'adaptive' && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#E9B949]" />
+                        {tabId === 'adaptive' && live.adaptiveTag && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              buildTab === 'adaptive' ? 'bg-[#050910]' : 'bg-[#E9B949]'
+                            }`}
+                          />
                         )}
                       </button>
                     ))}

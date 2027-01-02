@@ -8,7 +8,7 @@ import {
 import type { ClientPhase, OverlayConfig } from '../../shared/types.js';
 import { PRIO_URL } from './serverHost.js';
 
-export const OVERLAY_WIDTH = 276;
+export const OVERLAY_WIDTH = 316;
 export const OVERLAY_HEIGHT = 126;
 
 interface OverlaySnapshotBrief {

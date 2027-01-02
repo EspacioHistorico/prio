@@ -461,8 +461,8 @@ export function computeAdaptiveBuild(
   const pivotedItems = adaptiveItemOrder.filter((s) => s.pivoted);
   const adaptiveSummary =
     pivotedItems.length > 0
-      ? `Adaptada al rival (${pivotedItems.length} pivote${pivotedItems.length > 1 ? 's' : ''}): ${pivotedItems.map((p) => p.name).join(' · ')}`
-      : 'Sin pivotes urgentes: sigue la ruta Meta del rol';
+      ? `Adaptados en vivo (${pivotedItems.length} ajuste${pivotedItems.length > 1 ? 's' : ''}): ${pivotedItems.map((p) => p.name).join(' · ')}`
+      : 'Sin cambios urgentes: sigue los Objetos Recomendados';
 
   // === CALCULADORA DE PRÓXIMO BACK (opciones exactas con descuento) ===
   let urgentPivot: string | undefined;
