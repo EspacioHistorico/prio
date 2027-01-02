@@ -1298,3 +1298,71 @@ a {
   .countdown-grid { width: 100%; justify-content: space-between; }
   .cd-box { flex: 1; min-width: 0; }
 }
+
+/* === v6: Buscador Global + Explorador 173 Campeones estilo Mobalytics === */
+.scout-form, .explorer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.scout-select, .scout-input {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(5, 10, 20, 0.85);
+  color: var(--text);
+  font-size: 13.5px;
+  outline: none;
+}
+.scout-input { flex: 1 1 240px; }
+.scout-select:focus, .scout-input:focus { border-color: var(--cyan); }
+.scout-result { margin-top: 12px; }
+.scout-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(8, 17, 30, 0.85);
+}
+.exp-output { margin-top: 16px; }
+.exp-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 16px;
+  align-items: start;
+}
+.exp-hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.exp-hero img {
+  width: 62px;
+  height: 62px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  object-fit: cover;
+}
+.exp-box {
+  padding: 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 12, 22, 0.78);
+  margin-bottom: 10px;
+}
+.exp-box h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+@media (max-width: 820px) {
+  .exp-grid { grid-template-columns: 1fr; }
+}

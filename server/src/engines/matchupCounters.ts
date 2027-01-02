@@ -158,7 +158,10 @@ const COUNTERS_BY_ENEMY: Record<string, CounterEntry[]> = {
   lux: [
     { champion: 'Yasuo', roles: ['MIDDLE'], reason: 'Bloqueas Q y E con tu Muro de Viento.', counterItemIds: [3111, 3091] },
     { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Esquivas su Q con E y la borras al nivel 6.', counterItemIds: [3157, 3152] },
-    { champion: 'Nautilus', roles: ['UTILITY'], reason: 'Enganche directo sobre su inmovilidad.', counterItemIds: [3111, 3190] },
+    { champion: 'Nautilus', roles: ['UTILITY'], reason: 'Enganche directo sobre su inmovilidad en bot lane.', counterItemIds: [3111, 3190] },
+    { champion: 'Blitzcrank', roles: ['UTILITY'], reason: 'Castiga cada paso en falso de Lux con Q+E.', counterItemIds: [3111, 3190] },
+    { champion: 'Pyke', roles: ['UTILITY'], reason: 'Flanquea y entra sobre su poca vida base.', counterItemIds: [3111, 3179] },
+    { champion: 'Morgana', roles: ['UTILITY', 'MIDDLE'], reason: 'Escudo Negro anula por completo su Q.', counterItemIds: [3111, 3157] },
   ],
   syndra: [
     { champion: 'Fizz', roles: ['MIDDLE'], reason: 'Tu E esquiva su R y su combo de empuje.', counterItemIds: [3157, 3152] },

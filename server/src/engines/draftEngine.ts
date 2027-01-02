@@ -29,6 +29,7 @@ import {
 } from './championMeta.js';
 import { computeDraftWinProbability } from './draftWinProbEngine.js';
 import { sanitizeMetaForActivePatch } from './metaValidator.js';
+import { applyRoleBuildProfile } from './roleBuildAdapter.js';
 import {
   buildChampionBuildCatalog,
   findBuildOptionInCatalog,
@@ -103,8 +104,25 @@ export function adaptRunePageForMatchup(
     reason = `Adaptado vs ${enemyMeta.name} (${basePage.keystoneName}).`;
   }
 
+  let subStyleId = basePage.subStyleId;
+  if (
+    basePage.primaryStyleId !== 8400 &&
+    basePage.subStyleId !== 8400 &&
+    (enemyMeta.archetype === 'assassin' ||
+      enemyMeta.archetype === 'engage' ||
+      tags.includes('assassin') ||
+      tags.includes('dive')) &&
+    perkIds.length >= 6
+  ) {
+    subStyleId = 8400; // Valor secundaria: Coraza Ósea + Crecimiento Excesivo
+    perkIds[4] = 8473;
+    perkIds[5] = 8451;
+    reason = `Adaptado vs ${enemyMeta.name}: rama Valor (Coraza Ósea) para sobrevivir su combo.`;
+  }
+
   return {
     ...basePage,
+    subStyleId,
     name: `Prio - ${championName} vs ${enemyMeta.name}`,
     selectedPerkIds: perkIds,
     reason,
@@ -347,13 +365,14 @@ export function analyzeDraft(
 
   const buildItemPreview = (
     meta: ChampionMeta,
-    extraCounterIds: number[]
+    extraCounterIds: number[],
+    customStarterIds?: number[]
   ): DraftBuildPreview => {
-    const starterId = meta.archetype === 'tank' ? 1054 : meta.damageType === 'AP' ? 1056 : 1055;
-    const starters: DraftBuildPreviewItem[] = [
-      toPreviewItem(starterId),
-      toPreviewItem(2003),
-    ];
+    const starterIds =
+      customStarterIds && customStarterIds.length > 0
+        ? customStarterIds
+        : [meta.archetype === 'tank' ? 1054 : meta.damageType === 'AP' ? 1056 : 1055, 2003];
+    const starters: DraftBuildPreviewItem[] = starterIds.map(toPreviewItem);
     const core = meta.coreItems.slice(0, 4).map(toPreviewItem);
     const boots = meta.bootsItem ? toPreviewItem(meta.bootsItem) : null;
     const sitIds = Array.from(
@@ -450,7 +469,12 @@ export function analyzeDraft(
       gamesInRole: roleStat?.games,
       magicShare: roleStat?.magicShare,
     });
-    const meta = sanitizeMetaForActivePatch(selected.meta).meta;
+    const roleProfile = applyRoleBuildProfile(
+      sanitizeMetaForActivePatch(selected.meta).meta,
+      playerRole,
+      detectedEnemyMeta
+    );
+    const meta = sanitizeMetaForActivePatch(roleProfile.meta).meta;
     const variantId = selected.variantId;
 
     const scored = scoreCandidate(
@@ -604,7 +628,7 @@ export function analyzeDraft(
       damageType: effectiveMeta.damageType,
       tags: [...effectiveMeta.tags],
       counterVs,
-      buildPreview: buildItemPreview(effectiveMeta, extraCounterIds),
+      buildPreview: buildItemPreview(effectiveMeta, extraCounterIds, roleProfile.starterIds),
     };
   };
 

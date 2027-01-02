@@ -11,6 +11,7 @@ import type {
   TacticalBrainSnapshot,
 } from '../../../shared/types.js';
 import { computeObjectiveClock } from './objectiveClock.js';
+import { buildLiveMomentCall, evaluateTeammates } from './proKnowledgeBase.js';
 import { computePowerDiff } from './winCondition.js';
 
 export interface ProStrategistInput {
@@ -433,6 +434,24 @@ export function evaluateProStrategist(input: ProStrategistInput): ProStrategistS
       'Regla pro de equipo: resetear 45–60 s antes del próximo épico para pelear siempre con ítems recién comprados.';
   }
 
+  const allyEvaluations = evaluateTeammates(live, role);
+  const liveMomentCall = buildLiveMomentCall({
+    live,
+    role,
+    gameState,
+    allies: allyEvaluations,
+  });
+  const strongAlly = allyEvaluations.find((a) => a.verdict === 'STRONGSIDE');
+  const coldAlly = allyEvaluations.find((a) => a.verdict === 'NO_FORZAR');
+  const teamCallSummary =
+    strongAlly && coldAlly
+      ? `Prioriza jugar con ${strongAlly.championName} (${strongAlly.kda}) · No fuerces en ${coldAlly.championName} (${coldAlly.kda})`
+      : strongAlly
+        ? `Tu mejor condición de victoria: ${strongAlly.championName} (${strongAlly.kda})`
+        : coldAlly
+          ? `Evita forzar jugadas en ${coldAlly.championName} (${coldAlly.kda})`
+          : 'Equipo parejo: decide el lado según visión y objetivos';
+
   return {
     activePhase,
     gameMinutes,
@@ -451,5 +470,8 @@ export function evaluateProStrategist(input: ProStrategistInput): ProStrategistS
     allPhases,
     nextPhasePreview,
     proCoachTip,
+    allyEvaluations,
+    liveMomentCall,
+    teamCallSummary,
   };
 }

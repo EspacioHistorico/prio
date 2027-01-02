@@ -244,6 +244,99 @@ export function ProStrategistPanel({
       </div>
 
       <div className="space-y-4 p-4">
+        {/* Coach Autónomo en Tiempo Real (cambia por minuto + aliados) */}
+        {strategist.liveMomentCall && (
+          <div
+            className={`rounded-[3px] border p-3.5 ${
+              strategist.liveMomentCall.urgency === 'high'
+                ? 'border-[#FB7185]/60 bg-[#1B0E17]/85'
+                : strategist.liveMomentCall.urgency === 'medium'
+                  ? 'border-[#E9B949]/55 bg-[#19140B]/85'
+                  : 'border-[#22D3EE]/50 bg-[#081726]/85'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.09em] text-[#22D3EE]">
+                Coach autónomo en tiempo real · {strategist.liveMomentCall.windowLabel}
+              </span>
+              <span className="rounded-[2px] border border-white/[0.14] bg-black/30 px-2 py-0.5 text-[10px] font-bold uppercase text-[#E9B949]">
+                Conocimiento Pro (LCK/LPL/LEC)
+              </span>
+            </div>
+            <p className="mt-1.5 text-[16px] font-bold leading-snug text-[#F0F6FC]">
+              {strategist.liveMomentCall.headline}
+            </p>
+            <p className="mt-1 text-[13px] leading-snug text-[#E2ECF8]">
+              {strategist.liveMomentCall.action}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#94ADC7]">
+              <span><strong className="text-[#CBD5E1]">Por qué:</strong> {strategist.liveMomentCall.why}</span>
+              <span><strong className="text-[#E9B949]">Principio:</strong> {strategist.liveMomentCall.proPrinciple}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Evaluación de tus 4 compañeros (Strongside vs No Gankear) */}
+        {strategist.allyEvaluations && strategist.allyEvaluations.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
+                Plan con tus compañeros (Strongside vs Weakside)
+              </h4>
+              {strategist.teamCallSummary && (
+                <span className="text-[11.5px] font-semibold text-[#22D3EE]">
+                  {strategist.teamCallSummary}
+                </span>
+              )}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {strategist.allyEvaluations.map((ally) => {
+                const badgeCls =
+                  ally.verdict === 'STRONGSIDE'
+                    ? 'border-[#34D399]/60 bg-[#34D399]/18 text-[#34D399]'
+                    : ally.verdict === 'NO_FORZAR'
+                      ? 'border-[#FB7185]/60 bg-[#FB7185]/18 text-[#FB7185]'
+                      : ally.verdict === 'WEAKSIDE'
+                        ? 'border-[#E9B949]/60 bg-[#E9B949]/15 text-[#E9B949]'
+                        : 'border-[#22D3EE]/50 bg-[#22D3EE]/12 text-[#22D3EE]';
+                const cardCls =
+                  ally.verdict === 'STRONGSIDE'
+                    ? 'border-[#34D399]/45 bg-[#091815]'
+                    : ally.verdict === 'NO_FORZAR'
+                      ? 'border-[#FB7185]/45 bg-[#190D15]'
+                      : 'border-[#1B2A3E] bg-[#0B121E]';
+                return (
+                  <div key={`${ally.championName}-${ally.roleLabel}`} className={`rounded-[3px] border p-2.5 ${cardCls}`}>
+                    <div className="flex items-center gap-2">
+                      {ally.iconUrl && (
+                        <img
+                          src={ally.iconUrl}
+                          alt={ally.championName}
+                          className="h-8 w-8 shrink-0 rounded-[2px] border border-white/[0.14] object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <p className="truncate text-[12.5px] font-bold text-[#F0F6FC]">
+                          {ally.championName}
+                        </p>
+                        <p className="text-[10.5px] text-[#94ADC7] tabular-nums">
+                          {ally.roleLabel} · {ally.kda}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`mt-1.5 inline-block rounded-[2px] border px-1.5 py-0.5 text-[9.5px] font-bold uppercase ${badgeCls}`}>
+                      {ally.badgeText}
+                    </span>
+                    <p className="mt-1.5 text-[11.5px] leading-snug text-[#D6E2F0]">
+                      {ally.advice}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Formación Pro activa + Mini Mapa Táctico SVG */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="min-w-0 flex-1 space-y-2">

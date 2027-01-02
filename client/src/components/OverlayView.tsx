@@ -5,6 +5,7 @@ import type { OverlaySnapshot } from '../../../shared/types';
 export function OverlayView() {
   const isPositioning = new URLSearchParams(window.location.search).get('positioning') === '1';
   const [data, setData] = useState<OverlaySnapshot | null>(null);
+  const [buildTab, setBuildTab] = useState<'default' | 'adaptive'>('adaptive');
   const lastRenderAtRef = useRef<number>(0);
   const pendingRef = useRef<OverlaySnapshot | null>(null);
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,7 +85,17 @@ export function OverlayView() {
   const plan = data?.plan;
   const live = data?.liveBackData;
   const hotkeyLabel = data?.hotkey || 'Alt+P';
-  const nextTrackItem = live?.buildTrack.find((item) => item.status === 'next') ?? null;
+  const activeTrack =
+    showLive && live
+      ? buildTab === 'default'
+        ? live.defaultTrack && live.defaultTrack.length > 0
+          ? live.defaultTrack
+          : live.buildTrack
+        : live.adaptiveTrack && live.adaptiveTrack.length > 0
+          ? live.adaptiveTrack
+          : live.buildTrack
+      : [];
+  const nextTrackItem = activeTrack.find((item) => item.status === 'next') ?? null;
 
   const missingForTarget =
     live && live.nextTarget ? Math.max(0, live.nextTarget.payNow - live.currentGold) : 0;
@@ -203,6 +214,37 @@ export function OverlayView() {
 
               <div className="flex shrink-0 items-center gap-1">
                 {showLive && live && (
+                  <div
+                    className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    role="tablist"
+                    aria-label="Tipo de objetos"
+                  >
+                    {([
+                      ['default', 'Base'],
+                      ['adaptive', 'Viva'],
+                    ] as const).map(([tabId, label]) => (
+                      <button
+                        key={tabId}
+                        type="button"
+                        role="tab"
+                        aria-selected={buildTab === tabId}
+                        onClick={() => setBuildTab(tabId)}
+                        className={`flex h-[16px] items-center gap-0.5 px-1.5 text-[9px] font-bold uppercase leading-none ${
+                          buildTab === tabId
+                            ? 'bg-[#22D3EE] text-[#050910]'
+                            : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
+                        }`}
+                      >
+                        {label}
+                        {tabId === 'adaptive' && live.adaptiveTag && buildTab !== 'adaptive' && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#E9B949]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {showLive && live && (
                   <span
                     className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tabular-nums ${
                       live.buildComplete || live.options.length > 0
@@ -213,7 +255,7 @@ export function OverlayView() {
                     {live.buildComplete
                       ? '6/6'
                       : live.options.length > 0
-                        ? 'Back listo'
+                        ? 'Back'
                         : live.nextTarget
                           ? `-${missingForTarget}g`
                           : 'Línea'}
@@ -242,16 +284,18 @@ export function OverlayView() {
         {/* Build Path Strip (40px): siempre click-through */}
         <div className="pointer-events-none flex h-[40px] items-center justify-between gap-2 border-b border-[#1B2A3E] bg-[#070C14]/[0.95] px-2.5 text-[#F0F6FC]">
           <div className="flex shrink-0 items-center gap-0.5">
-            {showLive && live && live.buildTrack.length > 0
-              ? live.buildTrack.slice(0, 5).map((item, idx) => (
-                  <div key={item.itemId} className="flex items-center gap-0.5">
+            {showLive && live && activeTrack.length > 0
+              ? activeTrack.slice(0, 5).map((item, idx) => (
+                  <div key={`${buildTab}-${item.itemId}`} className="flex items-center gap-0.5">
                     {idx > 0 && <span className="text-[10px] font-bold text-[#22D3EE]/60">›</span>}
                     <div
                       title={item.name}
                       className={`relative h-[28px] w-[28px] shrink-0 overflow-hidden rounded-[2px] bg-[#0B111B] ${
                         item.status === 'next'
                           ? 'ring-2 ring-[#E9B949]'
-                          : 'border border-[#1B2A3E]'
+                          : 'pivoted' in item && item.pivoted
+                            ? 'ring-1 ring-[#FB7185]'
+                            : 'border border-[#1B2A3E]'
                       }`}
                     >
                       <img
@@ -266,6 +310,12 @@ export function OverlayView() {
                         <span className="absolute bottom-0 right-0 flex h-[12px] w-[12px] items-center justify-center bg-[#06090F] text-[9px] font-bold leading-none text-[#34D399]">
                           ✓
                         </span>
+                      )}
+                      {item.status !== 'owned' && Boolean('pivoted' in item && item.pivoted) && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#E9B949]"
+                        />
                       )}
                     </div>
                   </div>

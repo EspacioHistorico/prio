@@ -103,7 +103,7 @@ import {
   type LiveSessionCache,
 } from './state/sessionState.js';
 
-export const PRIO_VERSION = '0.1.1';
+export const PRIO_VERSION = '0.2.0';
 
 const moduleDir =
   typeof __dirname === 'string' && __dirname.length > 0

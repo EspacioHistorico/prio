@@ -181,6 +181,31 @@ export function buildOverlaySnapshot(
         null;
     }
 
+    const ab = snapshot.adaptiveBuild!;
+    const defaultTrack: NonNullable<OverlaySnapshot['liveBackData']>['defaultTrack'] =
+      (ab.defaultItemOrder && ab.defaultItemOrder.length > 0
+        ? ab.defaultItemOrder
+        : buildTrack
+      )
+        .slice(0, 5)
+        .map((it) => ({
+          itemId: it.itemId,
+          name: it.name,
+          iconUrl: it.iconUrl,
+          status: it.status,
+        }));
+
+    const adaptiveTrack: NonNullable<OverlaySnapshot['liveBackData']>['adaptiveTrack'] =
+      ab.adaptiveItemOrder.slice(0, 5).map((it) => ({
+        itemId: it.itemId,
+        name: it.name,
+        iconUrl: it.iconUrl,
+        status: it.status,
+        pivoted: Boolean(it.pivoted),
+        tag: it.pivoted ? 'Pivote' : undefined,
+      }));
+    const adaptiveTag = adaptiveTrack.some((it) => it.pivoted) ? 'Pivote activo' : undefined;
+
     liveBackData = {
       currentGold: nb.currentGold,
       buildComplete: nb.buildComplete,
@@ -188,6 +213,9 @@ export function buildOverlaySnapshot(
       goldNeededForSpike: nb.goldNeededForSpike,
       spikeItemName: nb.spikeItemName,
       buildTrack,
+      defaultTrack,
+      adaptiveTrack,
+      adaptiveTag,
       nextTarget,
       options,
     };

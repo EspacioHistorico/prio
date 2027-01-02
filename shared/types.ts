@@ -467,6 +467,21 @@ export interface OverlaySnapshot {
       iconUrl: string;
       status: 'owned' | 'next' | 'planned';
     }[];
+    defaultTrack?: {
+      itemId: number;
+      name: string;
+      iconUrl: string;
+      status: 'owned' | 'next' | 'planned';
+    }[];
+    adaptiveTrack?: {
+      itemId: number;
+      name: string;
+      iconUrl: string;
+      status: 'owned' | 'next' | 'planned';
+      pivoted?: boolean;
+      tag?: string;
+    }[];
+    adaptiveTag?: string;
     nextTarget: {
       itemId: number;
       name: string;
@@ -1086,6 +1101,8 @@ export interface AdaptiveBuildAdvice {
   penetrationNeeded: boolean;
   penetrationReason?: string;
   adaptiveItemOrder: AdaptiveItemSlot[];
+  defaultItemOrder?: AdaptiveItemSlot[];
+  adaptiveSummary?: string;
   activeMissionProgress: ActiveMissionProgress;
   liveBenchmarks?: LiveBenchmarks;
 }
@@ -1263,6 +1280,29 @@ export interface PhasePlaybookCard {
   roleDuty: string;
 }
 
+export type AllyPlayVerdict = 'STRONGSIDE' | 'ESTABLE' | 'WEAKSIDE' | 'NO_FORZAR';
+
+export interface AllyCoachEvaluation {
+  championName: string;
+  iconUrl: string;
+  roleLabel: string;
+  kda: string;
+  level: number;
+  cs: number;
+  verdict: AllyPlayVerdict;
+  badgeText: string;
+  advice: string;
+}
+
+export interface LiveCoachMomentCall {
+  windowLabel: string;
+  headline: string;
+  action: string;
+  why: string;
+  proPrinciple: string;
+  urgency: 'high' | 'medium' | 'info';
+}
+
 export interface ProStrategistSnapshot {
   activePhase: GamePhaseLabel;
   gameMinutes: number;
@@ -1285,6 +1325,9 @@ export interface ProStrategistSnapshot {
   };
   nextPhasePreview: string;
   proCoachTip: string;
+  allyEvaluations?: AllyCoachEvaluation[];
+  liveMomentCall?: LiveCoachMomentCall;
+  teamCallSummary?: string;
 }
 
 export interface EpicObjectiveTimer {

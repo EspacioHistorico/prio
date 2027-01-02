@@ -125,7 +125,43 @@ export const CHAMPION_DEFAULT_SPELLS: Record<
   27: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello potencia tu velocidad de flanqueo y proxy.' } },
   2: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello hace imparable tu persecución con R.' } },
   120: { JUNGLE: { pair: [6, 11], reason: 'Fantasma + Castigo escala el daño y velocidad de Hecarim.' } },
+  99: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello protege tu línea de rango en Mid.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura presión de asesinato 2v2 en Support.' },
+  },
+  63: {
+    MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello te da ritmo de oleadas en Mid.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia tu burst de soporte en bot.' },
+  },
+  25: {
+    MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para controlar línea y rotar.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu kill pressure con Q+W.' },
+  },
+  101: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello te mantiene seguro jugando desde rango.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura bajas en línea inferior.' },
+  },
+  143: {
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello domina intercambios 2v2 en bot.' },
+  },
+  161: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello frente a asesinos y burst en Mid.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia tu daño real en Soporte.' },
+  },
+  147: {
+    MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para escalar y agrupar.' },
+    UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello protege al tirador en peleas cortas.' },
+  },
+  43: {
+    MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para moverte por el mapa.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu dominio temprano en bot.' },
+  },
 };
+
+const SUPPORT_EXHAUST_THREATS = new Set([
+  'zed', 'fizz', 'katarina', 'samira', 'tristana', 'yasuo', 'yone', 'pyke',
+  'nautilus', 'leona', 'lucian', 'draven', 'kaisa', 'talon', 'rengar', 'khazix',
+]);
 
 export function chooseMatchupSpellPair(params: {
   championId: number;
@@ -199,7 +235,10 @@ export function chooseMatchupSpellPair(params: {
     }
 
     if (
-      (enemyMeta.archetype === 'assassin' || tags.includes('assassin') || tags.includes('dive')) &&
+      (enemyMeta.archetype === 'assassin' ||
+        tags.includes('assassin') ||
+        tags.includes('dive') ||
+        SUPPORT_EXHAUST_THREATS.has(eNorm)) &&
       role === 'UTILITY'
     ) {
       return {

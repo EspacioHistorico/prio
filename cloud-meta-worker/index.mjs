@@ -358,12 +358,27 @@ async function refreshDDragonMeta() {
     );
     const data = champData?.data || {};
     champById.clear();
+    champByNameLower.clear();
+    champMetaList.length = 0;
     for (const c of Object.values(data)) {
       const idNum = Number(c.key);
       if (Number.isFinite(idNum) && c.id) {
+        const entry = {
+          id: c.id,
+          key: idNum,
+          name: c.name || c.id,
+          title: c.title || '',
+          tags: Array.isArray(c.tags) ? c.tags : [],
+          iconUrl: `https://ddragon.leagueoflegends.com/cdn/${activePatch}/img/champion/${c.id}.png`,
+          splashUrl: `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg`,
+        };
         champById.set(idNum, { key: c.id, name: c.name || c.id, title: c.title || '' });
+        champMetaList.push(entry);
+        champByNameLower.set(c.id.toLowerCase(), entry);
+        champByNameLower.set((c.name || '').toLowerCase(), entry);
       }
     }
+    champMetaList.sort((a, b) => a.name.localeCompare(b.name, 'es'));
     console.log(`[worker] Data Dragon listo: parche ${activePatch}, ${champById.size} campeones.`);
   } catch (err) {
     console.warn('[worker] DDragon fallback:', err.message);
@@ -641,15 +656,206 @@ async function refreshAllRegions() {
     }
   }
 
+const CLOUD_DB_PATH = '/tmp/prio-cloud-db.json';
+const MAX_CUMULATIVE_RECORDS = 1500;
+const champMetaList = [];
+const champByNameLower = new Map();
+
+function loadCumulativeDb() {
+  try {
+    if (!fs.existsSync(CLOUD_DB_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(CLOUD_DB_PATH, 'utf8'));
+    if (Array.isArray(raw?.records) && raw.records.length > 0) {
+      latestPayload = {
+        updatedAt: raw.updatedAt || new Date().toISOString(),
+        patch: raw.patch || activePatch,
+        totalRecords: raw.records.length,
+        records: raw.records,
+      };
+      latestTierList = buildTierStats(raw.records);
+      console.log(`[worker] Base acumulativa cargada: ${raw.records.length} partidas Challenger.`);
+    }
+  } catch {
+    // Ignorar caché previo corrupto
+  }
+}
+
+function saveCumulativeDb(records) {
+  try {
+    fs.writeFileSync(
+      CLOUD_DB_PATH,
+      JSON.stringify({
+        updatedAt: latestPayload.updatedAt,
+        patch: latestPayload.patch,
+        records: records.slice(0, MAX_CUMULATIVE_RECORDS),
+      }),
+      'utf8'
+    );
+  } catch {
+    // Sin permisos de escritura
+  }
+}
+
+function mergeCumulativeRecords(existing, incoming) {
+  const seen = new Set();
+  const merged = [];
+  for (const r of [...incoming, ...existing]) {
+    const key = `${r.matchId || r.id}_${r.championId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(r);
+    if (merged.length >= MAX_CUMULATIVE_RECORDS) break;
+  }
+  return merged;
+}
+
+const VALID_SUPPORT_AP = new Set(['lux', 'brand', 'xerath', 'zyra', 'velkoz', 'morgana', 'swain', 'hwei', 'neeko', 'karma', 'seraphine', 'annie', 'heimerdinger']);
+const AD_ASSASSIN_SET = new Set(['zed', 'talon', 'qiyana', 'naafiri', 'yone', 'yasuo', 'kayn', 'khazix', 'rengar', 'akshan']);
+const AP_BURST_SET = new Set(['fizz', 'leblanc', 'syndra', 'ahri', 'katarina', 'akali', 'diana', 'ekko', 'blitzcrank', 'morgana', 'lux', 'nautilus', 'thresh', 'vex']);
+const HEAVY_HEAL_SET = new Set(['soraka', 'nami', 'aatrox', 'sylas', 'swain', 'warwick', 'drmundo', 'briar', 'vladimir', 'yuumi', 'sona']);
+
+function defaultRoleForTags(tags = []) {
+  if (tags.includes('Marksman')) return 'BOTTOM';
+  if (tags.includes('Support')) return 'UTILITY';
+  if (tags.includes('Mage')) return 'MIDDLE';
+  if (tags.includes('Assassin')) return 'MIDDLE';
+  if (tags.includes('Tank') || tags.includes('Fighter')) return 'TOP';
+  return 'MIDDLE';
+}
+
+function buildExploreResponse(champQuery, rawRole, enemyQuery) {
+  const q = String(champQuery || 'Lux').trim().toLowerCase();
+  const c =
+    champByNameLower.get(q) ||
+    champMetaList.find((x) => x.id.toLowerCase() === q || x.name.toLowerCase().includes(q)) ||
+    champMetaList[0];
+  if (!c) return null;
+
+  const validRoles = new Set(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
+  const role = validRoles.has(String(rawRole || '').toUpperCase())
+    ? String(rawRole).toUpperCase()
+    : defaultRoleForTags(c.tags);
+
+  const eQ = String(enemyQuery || '').trim().toLowerCase();
+  const enemy = eQ
+    ? champByNameLower.get(eQ) ||
+      champMetaList.find((x) => x.id.toLowerCase() === eQ || x.name.toLowerCase().includes(eQ)) ||
+      null
+    : null;
+
+  const isAp = (c.tags || []).includes('Mage') || (c.tags || []).includes('Support');
+  const isTank = (c.tags || []).includes('Tank');
+  const isMarksman = (c.tags || []).includes('Marksman');
+  const isSupport = role === 'UTILITY';
+  const cKey = c.id.toLowerCase();
+  const eKey = (enemy?.id || '').toLowerCase();
+
+  let starters = [isTank ? 1054 : isAp ? 1056 : 1055, 2003];
+  let core = isAp
+    ? [6655, 4645, 3089, 3157]
+    : isMarksman
+      ? [3032, 3031, 3036, 3026]
+      : isTank
+        ? [3068, 3075, 6665, 2504]
+        : [6610, 3071, 3053, 6333];
+  let boots = isAp ? 3020 : isMarksman ? 3006 : isTank ? 3047 : 3111;
+  let spells = role === 'JUNGLE' ? [4, 11] : role === 'TOP' ? [4, 12] : role === 'BOTTOM' ? [4, 21] : [4, 14];
+  let runes = isAp
+    ? { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] }
+    : isMarksman
+      ? { style: 'Precisión', keystone: 'Compás Letal', perkIds: [8008, 9111, 9103, 8014, 8304, 8345, 5005, 5008, 5001] }
+      : { style: 'Precisión', keystone: 'Conquistador', perkIds: [8010, 9111, 9104, 8299, 8473, 8242, 5005, 5008, 5001] };
+  let roleNote = `Build óptima para ${c.name} en ${role}`;
+
+  if (isSupport) {
+    starters = [3865, 2003]; // Atlas Mundial + Poción
+    if (VALID_SUPPORT_AP.has(cKey) || (isAp && !isTank)) {
+      core = ['brand', 'zyra', 'swain', 'velkoz'].includes(cKey)
+        ? [3871, 6653, 3116, 3157]
+        : [3871, 3118, 4628, 3157];
+      boots = 3020;
+      spells = [4, 14];
+      runes = { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] };
+      roleNote = "Build de Soporte AP: Atlas Mundial + Zaz'Zak para presión 2v2 y visión.";
+    } else if (isTank) {
+      core = [3876, 3190, 3109, 3050];
+      boots = 3009;
+      spells = [4, 14];
+      runes = { style: 'Valor', keystone: 'Réplica', perkIds: [8439, 8446, 8473, 8242, 8306, 8347, 5007, 5001, 5001] };
+      roleNote = 'Build de Soporte Engage/Tanque: Atlas Mundial + Trineo del Solsticio.';
+    } else {
+      core = [3877, 3179, 3142, 3814];
+      boots = 3009;
+      spells = [4, 14];
+      roleNote = 'Build de Soporte AD: Atlas Mundial + Canto de Sangre.';
+    }
+  } else if (role === 'JUNGLE') {
+    starters = [1101, 2003];
+    roleNote = 'Build de Jungla: Mascota de Jungla para limpiar campamentos y objetivos.';
+  } else if (role === 'MIDDLE' && cKey === 'lux') {
+    starters = [1056, 2003];
+    core = [6655, 4645, 3089, 3157];
+    boots = 3020;
+    spells = [4, 21];
+    roleNote = 'Build de Mid Carry: Anillo de Doran + Luden + Llamasombría para burst y limpieza.';
+  }
+
+  let matchupTip = '';
+  if (enemy) {
+    if (AD_ASSASSIN_SET.has(eKey)) {
+      if (isAp) core = [core[0], 3157, ...core.filter((i) => i !== core[0] && i !== 3157)].slice(0, 4);
+      if (role === 'MIDDLE') spells = [4, 21];
+      if (role === 'UTILITY') spells = [4, 3];
+      runes.perkIds[8] = 5001;
+      matchupTip = `Vs ${enemy.name}: prioriza supervivencia (Zhonya/Barrera en Mid o Extenuación en Support) y guarda tu CC para su entrada.`;
+    } else if (AP_BURST_SET.has(eKey)) {
+      if (isAp && !core.includes(3102)) core = [core[0], core[1], 3102, core[2]].slice(0, 4);
+      if ((enemy.tags || []).includes('Mage')) boots = 3111;
+      if (role === 'UTILITY') spells = [4, 3];
+      runes.perkIds[8] = 5013; // Fila 3 Defensa: Tenacidad válida
+      matchupTip = `Vs ${enemy.name}: Botas de Mercurio / Velo de la Banshee y fragmento de Tenacidad (fila 3) reducen su burst y CC.`;
+    } else if (HEAVY_HEAL_SET.has(eKey)) {
+      const anti = isAp ? 3165 : isMarksman ? 3033 : 6609;
+      core = [core[0], anti, ...core.filter((i) => i !== core[0] && i !== anti)].slice(0, 4);
+      if (role !== 'JUNGLE' && role !== 'BOTTOM') spells = [4, 14];
+      matchupTip = `Vs ${enemy.name}: cortacuras temprano (${isAp ? 'Morellonomicón' : 'Recordatorio Mortal / Quimiotanque'}) + Ignición.`;
+    } else {
+      matchupTip = `Vs ${enemy.name}: respeta su pico de nivel 6 y adapta tus botas según la fuente de daño rival dominante.`;
+    }
+  }
+
+  const proMatches = (latestPayload.records || [])
+    .filter((r) => String(r.championKey || '').toLowerCase() === cKey)
+    .slice(0, 6);
+
+  return {
+    ok: true,
+    patch: activePatch,
+    champion: c,
+    role,
+    enemy,
+    roleNote,
+    matchupTip,
+    starters,
+    boots,
+    core,
+    spells,
+    runes,
+    proMatches,
+  };
+}
+
   if (records.length > 0) {
+    const merged = mergeCumulativeRecords(latestPayload.records || [], records);
     latestPayload = {
       updatedAt: new Date().toISOString(),
       patch: records[0].patch || activePatch,
-      totalRecords: records.length,
-      records,
+      totalRecords: merged.length,
+      records: merged,
     };
-    latestTierList = buildTierStats(records);
-    console.log(`[worker] Actualizado: ${records.length} builds Pro reales.`);
+    latestTierList = buildTierStats(merged);
+    saveCumulativeDb(merged);
+    console.log(`[worker] Actualizado: ${records.length} nuevas, ${merged.length} acumuladas en total.`);
   }
 }
 
@@ -960,7 +1166,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/site-config.json') {
     sendJson(req, res, 200, {
       ok: true,
-      version: '0.1.1',
+      version: '0.2.0',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
       downloadMacUrl: PRIO_DOWNLOAD_MAC_URL,
@@ -986,8 +1192,39 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/champions/list.json') {
+    sendJson(req, res, 200, { ok: true, patch: activePatch, total: champMetaList.length, champions: champMetaList }, 'public, max-age=3600');
+    return;
+  }
+
+  if (url.pathname === '/api/champions/explore') {
+    const champ = url.searchParams.get('champ') || 'Lux';
+    const role = url.searchParams.get('role') || '';
+    const enemy = url.searchParams.get('enemy') || '';
+    const data = buildExploreResponse(champ, role, enemy);
+    if (!data) {
+      sendJson(req, res, 404, { ok: false, message: 'Campeón no encontrado.' }, 'no-store');
+      return;
+    }
+    sendJson(req, res, 200, data, 'public, max-age=120');
+    return;
+  }
+
   if (url.pathname === '/pro-builds.json') {
-    sendJson(req, res, 200, latestPayload, 'public, max-age=300');
+    const fChamp = (url.searchParams.get('champ') || '').trim().toLowerCase();
+    const fRole = (url.searchParams.get('role') || '').trim().toUpperCase();
+    const fRegion = (url.searchParams.get('region') || '').trim().toUpperCase();
+    if (!fChamp && !fRole && !fRegion) {
+      sendJson(req, res, 200, latestPayload, 'public, max-age=300');
+      return;
+    }
+    const filtered = (latestPayload.records || []).filter((r) => {
+      if (fChamp && !String(r.championName || r.championKey || '').toLowerCase().includes(fChamp)) return false;
+      if (fRole && String(r.role || '').toUpperCase() !== fRole) return false;
+      if (fRegion && !String(r.region || '').toUpperCase().includes(fRegion)) return false;
+      return true;
+    });
+    sendJson(req, res, 200, { ...latestPayload, totalRecords: filtered.length, records: filtered }, 'public, max-age=120');
     return;
   }
 
@@ -1049,7 +1286,8 @@ async function runFullRefresh() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[worker] Prio Web + Cloud Meta Worker v3 escuchando en :${PORT}`);
+  console.log(`[worker] Prio Web + Cloud Meta Worker v4 escuchando en :${PORT}`);
+  loadCumulativeDb();
   void runFullRefresh();
   setInterval(() => void runFullRefresh(), REFRESH_MS);
 });

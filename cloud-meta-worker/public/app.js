@@ -110,7 +110,7 @@
           ? `<img src="${esc(safeUrl(t.iconUrl))}" alt="${esc(t.championName)}" class="champ-icon" loading="lazy" />`
           : '';
         return `
-          <tr>
+          <tr style="cursor:pointer" data-pick-champ="${esc(t.championName || '')}" data-pick-role="${esc(t.role || '')}">
             <td><span class="tier-badge ${tierCls}">${esc(t.tier)}</span></td>
             <td><div class="champ-cell">${icon}<span>${esc(t.championName || `ID ${t.championId}`)}</span></div></td>
             <td class="muted">${esc(t.role)}</td>
@@ -121,6 +121,27 @@
         `;
       })
       .join('');
+    tbody.querySelectorAll('[data-pick-champ]').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        const name = tr.getAttribute('data-pick-champ');
+        const role = tr.getAttribute('data-pick-role') || 'MIDDLE';
+        const sel = document.getElementById('exp-champ');
+        if (sel && name) {
+          for (const opt of sel.options) {
+            if (opt.textContent === name || opt.value.toLowerCase() === name.toLowerCase()) {
+              sel.value = opt.value;
+              break;
+            }
+          }
+          document.querySelectorAll('[data-exp-role]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-exp-role') === role.toUpperCase());
+          });
+          expRole = role.toUpperCase();
+          void loadExplore();
+          document.getElementById('explorador')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    });
   }
 
   function renderProBuilds(records, patch) {
@@ -328,8 +349,157 @@
     countdownTimerId = setInterval(tick, 1000);
   }
 
+  let expRole = 'UTILITY';
+  const SPELL_FILES = {
+    1: 'SummonerBoost.png', 3: 'SummonerExhaust.png', 4: 'SummonerFlash.png',
+    6: 'SummonerHaste.png', 7: 'SummonerHeal.png', 11: 'SummonerSmite.png',
+    12: 'SummonerTeleport.png', 14: 'SummonerDot.png', 21: 'SummonerBarrier.png',
+  };
+  const SPELL_NAMES = {
+    1: 'Purificación', 3: 'Extenuación', 4: 'Destello', 6: 'Fantasma',
+    7: 'Curación', 11: 'Castigo', 12: 'Teleportación', 14: 'Ignición', 21: 'Barrera',
+  };
+
+  async function loadExplore() {
+    const out = document.getElementById('exp-output');
+    const champSel = document.getElementById('exp-champ');
+    const enemySel = document.getElementById('exp-enemy');
+    if (!out || !champSel) return;
+    const champ = champSel.value || 'Lux';
+    const enemy = enemySel ? enemySel.value : '';
+    try {
+      const qs = new URLSearchParams({ champ, role: expRole });
+      if (enemy) qs.set('enemy', enemy);
+      const d = await fetch(`/api/champions/explore?${qs.toString()}`).then((r) => r.json());
+      if (!d || !d.ok) {
+        out.innerHTML = '<p class="muted">No se pudo cargar la build.</p>';
+        return;
+      }
+      const p = d.patch || activePatch;
+      const itemImgs = (ids) =>
+        (ids || [])
+          .filter((id) => Number(id) > 0)
+          .map((id) => `<img class="item-icon" src="https://ddragon.leagueoflegends.com/cdn/${esc(p)}/img/item/${Number(id)}.png" alt="Item ${Number(id)}" loading="lazy" />`)
+          .join('');
+      const spellImgs = (ids) =>
+        (ids || [])
+          .map((id) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:10px;font-size:12.5px;font-weight:700"><img class="item-icon" src="https://ddragon.leagueoflegends.com/cdn/${esc(p)}/img/spell/${esc(SPELL_FILES[id] || 'SummonerFlash.png')}" alt="" />${esc(SPELL_NAMES[id] || id)}</span>`)
+          .join('');
+      const matchesHtml = Array.isArray(d.proMatches) && d.proMatches.length > 0
+        ? d.proMatches.map((m) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12.5px"><span><strong>${esc(m.playerName)}</strong> (${esc(m.region)} · ${esc(m.kda)})</span><span class="wl-pill ${m.win ? 'win' : 'loss'}">${m.win ? 'WIN' : 'LOSS'}</span></div>`).join('')
+        : '<p class="muted" style="font-size:12.5px;margin:0">Aún no hay partidas Challenger recientes para este campeón; se usa el meta oficial del parche.</p>';
+
+      out.innerHTML = `
+        <div class="exp-grid">
+          <div>
+            <div class="exp-hero">
+              <img src="${esc(safeUrl(d.champion.iconUrl))}" alt="${esc(d.champion.name)}" />
+              <div>
+                <h3 style="margin:0;font-size:24px">${esc(d.champion.name)} <span class="cyan" style="font-size:14px">· ${esc(d.role)}${d.enemy ? ` vs ${esc(d.enemy.name)}` : ''}</span></h3>
+                <p class="muted" style="margin:2px 0 0;font-size:12.5px">${esc(d.roleNote)}</p>
+              </div>
+            </div>
+            ${d.matchupTip ? `<div class="exp-box" style="border-color:rgba(233,185,73,0.5);background:rgba(233,185,73,0.08)"><h4>Consejo de counterplay</h4><p style="margin:0;font-size:13px">${esc(d.matchupTip)}</p></div>` : ''}
+            <div class="exp-box">
+              <h4>Objetos iniciales y botas</h4>
+              <div class="items-row">${itemImgs(d.starters)} <span class="muted" style="margin:0 6px">+</span> ${itemImgs([d.boots])}</div>
+            </div>
+            <div class="exp-box">
+              <h4>Build principal del rol (${esc(p)})</h4>
+              <div class="items-row">${itemImgs(d.core)}</div>
+            </div>
+          </div>
+          <div>
+            <div class="exp-box">
+              <h4>Hechizos recomendados</h4>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">${spellImgs(d.spells)}</div>
+            </div>
+            <div class="exp-box">
+              <h4>Runas (${esc(d.runes?.style || '')} · ${esc(d.runes?.keystone || '')})</h4>
+              <p class="muted" style="margin:0;font-size:12.5px">Rama principal: <strong>${esc(d.runes?.keystone || '')}</strong> · Fragmentos validados para el cliente de LoL (sin triángulo rojo).</p>
+            </div>
+            <div class="exp-box">
+              <h4>Partidas Challenger acumuladas</h4>
+              ${matchesHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    } catch {
+      out.innerHTML = '<p class="muted">Error cargando build del explorador.</p>';
+    }
+  }
+
+  function wirePortalTools() {
+    const scoutForm = document.getElementById('scout-form');
+    if (scoutForm) {
+      scoutForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const region = document.getElementById('scout-region')?.value || 'LA2';
+        const name = (document.getElementById('scout-input')?.value || '').trim();
+        const resEl = document.getElementById('scout-result');
+        if (!name || !resEl) return;
+        resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Buscando invocador en Riot Games...</p>';
+        try {
+          const d = await fetch(`/api/scout?region=${encodeURIComponent(region)}&names=${encodeURIComponent(name)}`).then((r) => r.json());
+          const p = (d.players || [])[0];
+          if (!p) {
+            resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">No se encontró ese Riot ID (usa formato Nombre#TAG).</p>';
+            return;
+          }
+          resEl.innerHTML = `
+            <div class="scout-card">
+              <div>
+                <strong style="font-size:17px">${esc(p.riotId)}</strong>
+                <span class="muted" style="margin-left:8px;font-size:12.5px">${esc(region)}${p.level ? ` · Nv ${Number(p.level)}` : ''}</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13.5px">
+                <span class="gold" style="font-weight:800">${esc(p.tier)}${p.rank ? ` ${esc(p.rank)}` : ''} · ${Number(p.lp || 0)} LP</span>
+                <span class="${(p.winRate || 0) >= 50 ? 'green' : 'red'}" style="font-weight:700">${p.winRate !== null ? `${Number(p.winRate)}% WR` : 'Sin rango'} (${Number(p.wins || 0)}W / ${Number(p.losses || 0)}L)</span>
+                ${p.hotStreak ? '<span class="wl-pill win">RACHA 🔥</span>' : ''}
+              </div>
+            </div>
+          `;
+        } catch {
+          resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Error consultando perfil.</p>';
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-exp-role]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-exp-role]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        expRole = btn.getAttribute('data-exp-role') || 'MIDDLE';
+        void loadExplore();
+      });
+    });
+
+    const champSel = document.getElementById('exp-champ');
+    const enemySel = document.getElementById('exp-enemy');
+    if (champSel) champSel.addEventListener('change', () => void loadExplore());
+    if (enemySel) enemySel.addEventListener('change', () => void loadExplore());
+
+    void fetch('/api/champions/list.json')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!Array.isArray(d?.champions)) return;
+        const opts = d.champions.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+        if (champSel) {
+          champSel.innerHTML = opts;
+          champSel.value = 'Lux';
+        }
+        if (enemySel) {
+          enemySel.innerHTML = `<option value="">vs Sin rival específico</option>${opts}`;
+        }
+        void loadExplore();
+      })
+      .catch(() => {});
+  }
+
   async function init() {
     wireFilters();
+    wirePortalTools();
     startAmbientCanvas();
     startPromoCountdown('2027-01-31T23:59:59-03:00');
     const closeBtn = document.getElementById('promo-topbar-close');

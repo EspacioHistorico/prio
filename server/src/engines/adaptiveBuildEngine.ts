@@ -32,6 +32,7 @@ import {
   ownsOrUpgraded,
   quote,
 } from './purchaseEngine.js';
+import { applyRoleBuildProfile } from './roleBuildAdapter.js';
 
 const HEALING_ITEM_IDS = new Set([3074, 3153, 6673, 6617, 6610, 3065, 3152]);
 const ARMOR_ITEM_IDS = new Set([3047, 3068, 3075, 3110, 3157, 3190, 3109, 3742, 6333, 6662, 6665, 2502, 3026, 1031, 3076]);
@@ -81,6 +82,11 @@ export function computeAdaptiveBuild(
         }).meta;
       }
     }
+  }
+
+  // Asegurar que la build base respete el ROL real (ej. Lux Support != Lux Mid)
+  if (!options?.variantId) {
+    playerMeta = applyRoleBuildProfile(playerMeta, playerRole).meta;
   }
 
   const discountAvailable = options?.discountAvailable ?? isDiscountDataAvailable();
@@ -289,6 +295,51 @@ export function computeAdaptiveBuild(
     };
   });
 
+  const defaultPlannedOrder: { itemId: number; reason: string }[] = [
+    { itemId: playerMeta.coreItems[0], reason: 'Core #1 predeterminado del rol' },
+    { itemId: playerMeta.bootsItem, reason: 'Botas predeterminadas del rol' },
+  ];
+  for (const cid of playerMeta.coreItems.slice(1)) {
+    if (!defaultPlannedOrder.some((p) => p.itemId === cid)) {
+      defaultPlannedOrder.push({ itemId: cid, reason: 'Core estándar del campeón' });
+    }
+  }
+  const defaultDefId = playerMeta.damageType === 'AP' ? playerMeta.armorDefItem : playerMeta.mrDefItem;
+  if (defaultDefId > 0 && !defaultPlannedOrder.some((p) => p.itemId === defaultDefId)) {
+    defaultPlannedOrder.push({ itemId: defaultDefId, reason: 'Defensa estándar' });
+  }
+  let markedDefaultNext = false;
+  const defaultItemOrder: AdaptiveItemSlot[] = defaultPlannedOrder.slice(0, 6).map((p, idx) => {
+    const info = getItemById(p.itemId);
+    const owned = isOwnedPlannedItem(p.itemId);
+    const q = owned ? null : quote(p.itemId, inventory, { discountAvailable });
+    let status: AdaptiveItemSlot['status'] = 'planned';
+    if (owned) {
+      status = 'owned';
+    } else if (!buildComplete && !markedDefaultNext) {
+      status = 'next';
+      markedDefaultNext = true;
+    }
+    return {
+      slot: idx + 1,
+      itemId: p.itemId,
+      name: info.name,
+      cost: info.cost,
+      payNow: q ? q.payNow : 0,
+      discount: q ? q.credit : 0,
+      reason: p.reason,
+      status,
+      pivoted: false,
+      iconUrl: getItemIconUrl(p.itemId),
+    };
+  });
+
+  const pivotedItems = adaptiveItemOrder.filter((s) => s.pivoted);
+  const adaptiveSummary =
+    pivotedItems.length > 0
+      ? `Build viva adaptada (${pivotedItems.length} pivote${pivotedItems.length > 1 ? 's' : ''}): ${pivotedItems.map((p) => p.name).join(' · ')}`
+      : 'Sin pivotes urgentes: sigue tu build óptima del rol.';
+
   // === CALCULADORA DE PRÓXIMO BACK (opciones exactas con descuento) ===
   let urgentPivot: string | undefined;
   const responseTargets: { itemId: number; reason: string; urgent?: boolean }[] = [];
@@ -466,6 +517,8 @@ export function computeAdaptiveBuild(
     penetrationNeeded,
     penetrationReason,
     adaptiveItemOrder,
+    defaultItemOrder,
+    adaptiveSummary,
     activeMissionProgress,
     liveBenchmarks,
   };

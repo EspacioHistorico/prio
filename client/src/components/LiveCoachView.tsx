@@ -60,6 +60,7 @@ export function LiveCoachView({
   onSelectDemoPhase,
 }: LiveCoachViewProps) {
   const [selectedOptionId, setSelectedOptionId] = useState<'spike' | 'respuesta' | 'flexible'>('spike');
+  const [itemsTab, setItemsTab] = useState<'adaptive' | 'default'>('adaptive');
   const [activeDemoCase, setActiveDemoCase] = useState<string | null>(null);
   const [copiedTimers, setCopiedTimers] = useState(false);
 
@@ -832,13 +833,48 @@ export function LiveCoachView({
           </div>
 
           <div className="hex-panel rounded-[2px] p-4">
-            <h3 className="mb-2 border-b border-[#1B2A3E] pb-2 text-[14px] font-bold uppercase tracking-[0.08em] text-[#22D3EE]">
-              Ruta adaptativa
-            </h3>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2A3E] pb-2">
+              <div className="inline-flex overflow-hidden rounded-[2px] border border-[#1E3048] bg-[#06090F]" role="tablist" aria-label="Objetos predeterminados o build viva">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemsTab === 'adaptive'}
+                  onClick={() => setItemsTab('adaptive')}
+                  className={`px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] transition ${
+                    itemsTab === 'adaptive'
+                      ? 'bg-[#22D3EE] text-[#050910]'
+                      : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
+                  }`}
+                >
+                  Build Viva
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemsTab === 'default'}
+                  onClick={() => setItemsTab('default')}
+                  className={`px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] transition ${
+                    itemsTab === 'default'
+                      ? 'bg-[#E9B949] text-[#050910]'
+                      : 'text-[#8BA0B8] hover:text-[#F0F6FC]'
+                  }`}
+                >
+                  Objetos Predeterminados
+                </button>
+              </div>
+              <span className="text-[11px] text-[#94ADC7]">
+                {itemsTab === 'adaptive'
+                  ? adaptiveBuild.adaptiveSummary || 'Ajustada al equipo rival'
+                  : 'Ruta estándar fija del rol'}
+              </span>
+            </div>
             <ul className="divide-y divide-[#1B2A3E]">
-              {adaptiveItemOrder.map((slot) => (
+              {(itemsTab === 'default' && adaptiveBuild.defaultItemOrder && adaptiveBuild.defaultItemOrder.length > 0
+                ? adaptiveBuild.defaultItemOrder
+                : adaptiveItemOrder
+              ).map((slot) => (
                 <li
-                  key={slot.slot}
+                  key={`${itemsTab}-${slot.slot}-${slot.itemId}`}
                   className={`flex items-center gap-3 py-2 ${
                     slot.status === 'owned' ? 'opacity-55' : ''
                   }`}
@@ -854,8 +890,8 @@ export function LiveCoachView({
                     <p className="truncate text-[14px] font-bold text-[#F0F6FC]">
                       {slot.name}
                       {slot.pivoted && (
-                        <span className="ml-2 text-[11px] font-bold uppercase text-[#E9B949]">
-                          pivote
+                        <span className="ml-2 rounded-[2px] bg-[#E9B949]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#E9B949]">
+                          pivote en vivo
                         </span>
                       )}
                     </p>

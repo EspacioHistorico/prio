@@ -50,12 +50,12 @@
         </a>
 
         <nav class="nav-links" aria-label="Navegación principal">
-          <a href="#noticias">Noticias LoL</a>
+          <a href="#buscador">Buscador</a>
+          <a href="#explorador">Campeones</a>
           <a href="#meta">Tier List</a>
           <a href="#pro-builds">Pro Builds</a>
+          <a href="#noticias">Noticias &amp; Esports</a>
           <a href="#precios">Prio+</a>
-          <a href="#comparativa">Comparativa</a>
-          <a href="#legal">Riot Legal</a>
         </nav>
 
         <a href="#descargar" class="btn btn-primary btn-sm shimmer">Descargar Gratis</a>
@@ -135,6 +135,62 @@
             </div>
           </div>
         </aside>
+      </section>
+
+      <!-- BUSCADOR GLOBAL DE INVOCADORES (ESTILO MOBALYTICS) -->
+      <section id="buscador" class="section container" style="padding-top:20px;padding-bottom:18px">
+        <div class="glass-slab" style="padding:20px 22px">
+          <div class="slab-topbar"></div>
+          <div class="section-head" style="margin-bottom:12px">
+            <div>
+              <p class="eyebrow" style="margin:0">BUSCADOR GLOBAL · LAS · LAN · BR · NA · EUW · KR</p>
+              <h2 class="section-title" style="font-size:28px;margin-top:2px">Busca cualquier invocador en vivo</h2>
+            </div>
+          </div>
+          <form id="scout-form" class="scout-form">
+            <select id="scout-region" class="scout-select" aria-label="Región">
+              <option value="LA2">LAS</option>
+              <option value="LA1">LAN</option>
+              <option value="BR1">BR</option>
+              <option value="NA1">NA</option>
+              <option value="EUW1">EUW</option>
+              <option value="KR">KR</option>
+            </select>
+            <input id="scout-input" type="text" class="scout-input" placeholder="Ej: Grim#DUSK o Faker#KR1" required />
+            <button type="submit" class="btn btn-primary btn-sm shimmer">Buscar perfil</button>
+          </form>
+          <div id="scout-result" class="scout-result"></div>
+        </div>
+      </section>
+
+      <!-- EXPLORADOR UNIVERSAL DE 173 CAMPEONES POR ROL Y COUNTER -->
+      <section id="explorador" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">173 CAMPEONES · POR ROL Y COUNTER</p>
+            <h2 class="section-title">Explorador de Builds, Runas y Hechizos</h2>
+            <p class="section-desc">
+              Cada rol tiene su propia build real (ej. <strong>Lux Support</strong> con Atlas Mundial vs <strong>Lux Mid</strong> con Anillo de Doran) y se adapta al rival.
+            </p>
+          </div>
+        </div>
+        <div class="glass-slab" style="padding:20px 22px">
+          <div class="slab-topbar"></div>
+          <div class="explorer-controls">
+            <select id="exp-champ" class="scout-select" aria-label="Campeón"></select>
+            <div class="pill-group" role="tablist" aria-label="Rol del campeón">
+              <button type="button" class="filter-pill" data-exp-role="TOP">Top</button>
+              <button type="button" class="filter-pill" data-exp-role="JUNGLE">Jungla</button>
+              <button type="button" class="filter-pill" data-exp-role="MIDDLE">Mid</button>
+              <button type="button" class="filter-pill" data-exp-role="BOTTOM">ADC</button>
+              <button type="button" class="filter-pill active" data-exp-role="UTILITY">Support</button>
+            </div>
+            <select id="exp-enemy" class="scout-select" aria-label="Rival de línea">
+              <option value="">vs Sin rival específico</option>
+            </select>
+          </div>
+          <div id="exp-output" class="exp-output">Cargando explorador de campeones...</div>
+        </div>
       </section>
 
       <!-- PORTAL DE NOTICIAS DE LEAGUE OF LEGENDS -->
