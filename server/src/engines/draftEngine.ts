@@ -583,6 +583,7 @@ export function analyzeDraft(
           role: playerRole,
           config,
           enemyMeta: detectedEnemyMeta,
+          playerMeta: effectiveMeta,
         });
     const effectiveFlashKey = config.flashKey === 'D' || config.flashKey === 'F' ? config.flashKey : 'F';
     const resolvedSpell = resolveSpells({

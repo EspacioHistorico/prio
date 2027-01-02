@@ -106,61 +106,144 @@ export function chooseSpellPair(
 
 const CLEANSE_MATCHUPS = new Set([
   'lux', 'morgana', 'lissandra', 'twistedfate', 'ahri', 'syndra', 'veigar', 'ashe', 'vex', 'annie',
+  'leona', 'sejuani', 'amumu', 'zoe', 'neeko', 'elise', 'ryze', 'renata',
 ]);
 
 export const CHAMPION_DEFAULT_SPELLS: Record<
   number,
   Partial<Record<Role, { pair: [number, number]; reason: string }>>
 > = {
-  17: { TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu presión y kills en Top (meta 26.24).' } },
-  86: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura la ejecución con Q + E + R.' } },
-  240: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu all-in temprano al nivel 3.' } },
-  875: { TOP: { pair: [4, 14], reason: 'Ignición + Destello aumenta tu letalidad en peleas cuerpo a cuerpo.' } },
-  58: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura presión de asesinato desde nivel 3.' } },
-  92: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu combo todo-adentro al nivel 6.' } },
-  80: { TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu ventaja en early game.' } },
-  133: { TOP: { pair: [4, 14], reason: 'Ignición + Destello castiga líneas rivales y asegura kills.' } },
-  122: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello es el estándar de Darius para alcanzar objetivos en peleas.' } },
-  23: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello te permite perseguir durante toda tu definitiva.' } },
-  27: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello potencia tu velocidad de flanqueo y proxy.' } },
-  2: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello hace imparable tu persecución con R.' } },
-  120: { JUNGLE: { pair: [6, 11], reason: 'Fantasma + Castigo escala el daño y velocidad de Hecarim.' } },
+  // Top / Ghost & Ignite specialists
+  17: { TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu presión y kills en Top.' } }, // Teemo
+  86: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura la ejecución con Q + E + R.' } }, // Garen
+  240: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu all-in temprano al nivel 3.' } }, // Kled
+  875: { TOP: { pair: [4, 14], reason: 'Ignición + Destello aumenta tu letalidad en peleas cuerpo a cuerpo.' } }, // Sett
+  58: { TOP: { pair: [4, 14], reason: 'Ignición + Destello asegura presión de asesinato desde nivel 3.' } }, // Renekton
+  92: { TOP: { pair: [4, 14], reason: 'Ignición + Destello potencia tu combo todo-adentro al nivel 6.' } }, // Riven
+  80: {
+    TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu ventaja en early game.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura kills tempranas 2v2.' },
+  }, // Pantheon
+  133: { TOP: { pair: [4, 14], reason: 'Ignición + Destello castiga líneas rivales y asegura kills.' } }, // Quinn
+  166: {
+    TOP: { pair: [4, 14], reason: 'Ignición + Destello maximiza presión de asesinato en Top.' },
+    MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello asegura el snowball temprano en Mid.' },
+  }, // Akshan
+  122: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello es el estándar de Darius para alcanzar objetivos.' } }, // Darius
+  23: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello te permite perseguir durante toda tu definitiva.' } }, // Tryndamere
+  27: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello potencia tu velocidad de flanqueo y proxy.' } }, // Singed
+  2: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello hace imparable tu persecución con R.' } }, // Olaf
+  75: { TOP: { pair: [4, 6], reason: 'Fantasma + Destello permite alcanzar carries con W+Q.' } }, // Nasus
+  // Jungle specialists
+  120: { JUNGLE: { pair: [6, 11], reason: 'Fantasma + Castigo escala el daño y velocidad de Hecarim.' } }, // Hecarim
+  77: { JUNGLE: { pair: [6, 11], reason: 'Fantasma + Castigo mejora tus entradas y persecución.' } }, // Udyr
+  35: {
+    JUNGLE: { pair: [14, 11], reason: 'Ignición + Castigo maximiza la presión de emboscada de Shaco.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura daño de cierre en soporte.' },
+  }, // Shaco
+  // Mid assassins / Ghost / Barrier
+  238: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello asegura letalidad en tu combo de R.' } }, // Zed
+  91: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello potencia tu asesinato al nivel 2–6.' } }, // Talon
+  246: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello asegura presión temprana y roaming.' } }, // Qiyana
+  55: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello acelera tu primer reset en pelea.' } }, // Katarina
+  84: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello asegura el all-in al nivel 6.' } }, // Akali
+  105: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello garantiza burst de ejecución.' } }, // Fizz
+  7: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello castiga con kill pressure desde nivel 3.' } }, // LeBlanc
+  950: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello asegura tu ejecución con R.' } }, // Naafiri
+  517: { MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello gana los duelos cuerpo a cuerpo.' } }, // Sylas
+  8: {
+    MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello mejora tu alcance en teamfights.' },
+    TOP: { pair: [4, 6], reason: 'Fantasma + Destello permite kitear y flanquear en Top.' },
+  }, // Vladimir
+  13: { MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello potencia tu kiteo y rotación en Mid.' } }, // Ryze
+  69: { MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello te permite sostener daño constante.' } }, // Cassiopeia
+  136: { MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello ayuda a posicionar tu aliento.' } }, // Aurelion Sol
+  4: { MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello asegura cartas doradas en escaramuzas.' } }, // Twisted Fate
+  112: { MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello protege tu escalado de rango.' } }, // Viktor
+  61: { MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello te mantiene seguro en carril central.' } }, // Orianna
+  134: { MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello defiende contra burst en Mid.' } }, // Syndra
+  34: { MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello protege tu pasiva y limpieza de oleadas.' } }, // Anivia
+  115: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello frente a asesinos en Mid.' },
+    BOTTOM: { pair: [4, 12], reason: 'Teleportación + Destello para sostener presión de torres en Bot.' },
+  }, // Ziggs
+  800: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello te da seguridad desde largo alcance.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello presiona el 2v2 en línea inferior.' },
+  }, // Mel
+  // Flex Mid / Support
   99: {
     MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello protege tu línea de rango en Mid.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura presión de asesinato 2v2 en Support.' },
-  },
+  }, // Lux
   63: {
     MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello te da ritmo de oleadas en Mid.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia tu burst de soporte en bot.' },
-  },
+  }, // Brand
   25: {
     MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para controlar línea y rotar.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu kill pressure con Q+W.' },
-  },
+  }, // Morgana
   101: {
     MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello te mantiene seguro jugando desde rango.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura bajas en línea inferior.' },
-  },
-  143: {
-    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello domina intercambios 2v2 en bot.' },
-  },
+  }, // Xerath
+  143: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello domina intercambios 2v2 en bot.' } }, // Zyra
   161: {
     MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello frente a asesinos y burst en Mid.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia tu daño real en Soporte.' },
-  },
+  }, // Vel'Koz
+  910: {
+    MIDDLE: { pair: [4, 21], reason: 'Barrera + Destello protege tu rango en carril central.' },
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello suma daño de cierre en bot.' },
+  }, // Hwei
   147: {
     MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para escalar y agrupar.' },
     UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello protege al tirador en peleas cortas.' },
-  },
+  }, // Seraphine
   43: {
     MIDDLE: { pair: [4, 12], reason: 'Teleportación + Destello para moverte por el mapa.' },
     UTILITY: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu dominio temprano en bot.' },
-  },
+  }, // Karma
+  50: {
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia el all-in con E+R.' },
+    MIDDLE: { pair: [4, 6], reason: 'Fantasma + Destello mejora tu alcance en peleas con R.' },
+  }, // Swain
+  518: {
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura kills en tu combo de E+R.' },
+    MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello maximiza tu presión de línea.' },
+  }, // Neeko
+  1: {
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura bajas con stun de Tibbers.' },
+    MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello garantiza tu burst al nivel 6.' },
+  }, // Annie
+  // Support Engage / Kill
+  111: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura la baja en tu enganche.' } }, // Nautilus
+  89: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello domina el all-in de nivel 2 y 6.' } }, // Leona
+  53: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello castiga cada gancho Q+E.' } }, // Blitzcrank
+  412: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello suma kill pressure en tus hooks.' } }, // Thresh
+  555: {
+    UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura el rango de ejecución de tu R.' },
+    MIDDLE: { pair: [4, 14], reason: 'Ignición + Destello potencia tu snowball en Mid.' },
+  }, // Pyke
+  12: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello remata tu combo W+Q.' } }, // Alistar
+  526: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello asegura peleas tempranas 2v2.' } }, // Rell
+  497: { UTILITY: { pair: [4, 14], reason: 'Ignición + Destello potencia tus entradas rápidas con W.' } }, // Rakan
+  // Support Enchanter / Peel
+  117: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello frena asesinos junto a tu W.' } }, // Lulu
+  40: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello asegura peel total para tu carry.' } }, // Janna
+  902: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello protege en peleas cortas.' } }, // Milio
+  16: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello frena el burst enemigo mientras curas.' } }, // Soraka
+  37: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello cubre tu fragilidad temprana.' } }, // Sona
+  888: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello te da control en peleas cerradas.' } }, // Renata
+  201: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello potencia el peel defensivo.' } }, // Braum
+  44: { UTILITY: { pair: [4, 3], reason: 'Extenuación + Destello protege mientras canaliza tu R.' } }, // Taric
 };
 
 const SUPPORT_EXHAUST_THREATS = new Set([
   'zed', 'fizz', 'katarina', 'samira', 'tristana', 'yasuo', 'yone', 'pyke',
   'nautilus', 'leona', 'lucian', 'draven', 'kaisa', 'talon', 'rengar', 'khazix',
+  'akali', 'diana', 'ekko', 'qiyana', 'naafiri', 'briar', 'irelia', 'riven',
 ]);
 
 export function chooseMatchupSpellPair(params: {
@@ -168,8 +251,9 @@ export function chooseMatchupSpellPair(params: {
   role: Role;
   config: Pick<UserConfig, 'spellsByChampion' | 'spellsByRole'>;
   enemyMeta?: { name: string; id?: string; archetype?: string; tags?: string[] } | null;
+  playerMeta?: { archetype?: string; tags?: string[]; damageType?: string } | null;
 }): { pair: [number, number]; reason: string } {
-  const { championId, role, config, enemyMeta } = params;
+  const { championId, role, config, enemyMeta, playerMeta } = params;
   const userOverride = config.spellsByChampion?.[`${championId}:${role}`];
   const hasExplicitUserOverride =
     Array.isArray(userOverride) &&
@@ -263,6 +347,70 @@ export function chooseMatchupSpellPair(params: {
       pair: sanitizeRoleSpellPair(champDefault.pair, role),
       reason: champDefault.reason,
     };
+  }
+
+  // Fallback inteligente basado en el arquetipo/tags del jugador para los 173 campeones
+  if (playerMeta) {
+    const pTags = playerMeta.tags || [];
+    if (role === 'TOP') {
+      if (pTags.includes('earlyDominant') || playerMeta.archetype === 'assassin') {
+        return {
+          pair: sanitizeRoleSpellPair([4, 14], role),
+          reason: 'Ignición potencia tu presión de línea temprana en Top.',
+        };
+      }
+      return {
+        pair: sanitizeRoleSpellPair([4, 12], role),
+        reason: 'Teleportación te da control de oleadas y presencia en objetivos.',
+      };
+    }
+    if (role === 'MIDDLE') {
+      if (playerMeta.archetype === 'assassin') {
+        return {
+          pair: sanitizeRoleSpellPair([4, 14], role),
+          reason: 'Ignición asegura tu potencial de asesinato en Mid.',
+        };
+      }
+      if (playerMeta.archetype === 'mage' && pTags.includes('poke')) {
+        return {
+          pair: sanitizeRoleSpellPair([4, 21], role),
+          reason: 'Barrera protege tu posición jugando desde rango en Mid.',
+        };
+      }
+      if (playerMeta.archetype === 'mage' && pTags.includes('scaling')) {
+        return {
+          pair: sanitizeRoleSpellPair([4, 12], role),
+          reason: 'Teleportación asegura tu escalado y rotaciones en Mid.',
+        };
+      }
+    }
+    if (role === 'BOTTOM') {
+      if (enemyMeta) {
+        const eNorm = (enemyMeta.id || enemyMeta.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (CLEANSE_MATCHUPS.has(eNorm)) {
+          return {
+            pair: sanitizeRoleSpellPair([4, 1], role),
+            reason: `Purificación te libera del CC clave de ${enemyMeta.name}.`,
+          };
+        }
+      }
+      return {
+        pair: sanitizeRoleSpellPair([4, 21], role),
+        reason: 'Barrera es la opción estándar de supervivencia para tiradores.',
+      };
+    }
+    if (role === 'UTILITY') {
+      if (playerMeta.archetype === 'enchanter') {
+        return {
+          pair: sanitizeRoleSpellPair([4, 3], role),
+          reason: 'Extenuación protege a tu carry frente a entradas rápidas.',
+        };
+      }
+      return {
+        pair: sanitizeRoleSpellPair([4, 14], role),
+        reason: 'Ignición maximiza tu presión de asesinato 2v2 en línea inferior.',
+      };
+    }
   }
 
   return {

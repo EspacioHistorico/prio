@@ -389,6 +389,10 @@
         ? d.proMatches.map((m) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12.5px"><span><strong>${esc(m.playerName)}</strong> (${esc(m.region)} · ${esc(m.kda)})</span><span class="wl-pill ${m.win ? 'win' : 'loss'}">${m.win ? 'WIN' : 'LOSS'}</span></div>`).join('')
         : '<p class="muted" style="font-size:12.5px;margin:0">Aún no hay partidas Challenger recientes para este campeón; se usa el meta oficial del parche.</p>';
 
+      const countersHtml = Array.isArray(d.counters) && d.counters.length > 0
+        ? d.counters.map((cnt) => `<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)"><img src="${esc(safeUrl(cnt.iconUrl))}" alt="${esc(cnt.champion)}" style="width:28px;height:28px;border-radius:3px;border:1px solid rgba(34,211,238,0.35);flex-shrink:0" /><div style="min-width:0"><strong style="font-size:12.5px">${esc(cnt.champion)}</strong><p class="muted" style="margin:2px 0 0;font-size:12px;line-height:1.35">${esc(cnt.reason)}</p></div></div>`).join('')
+        : '<p class="muted" style="font-size:12.5px;margin:0">Sin counters registrados.</p>';
+
       out.innerHTML = `
         <div class="exp-grid">
           <div>
@@ -396,9 +400,10 @@
               <img src="${esc(safeUrl(d.champion.iconUrl))}" alt="${esc(d.champion.name)}" />
               <div>
                 <h3 style="margin:0;font-size:24px">${esc(d.champion.name)} <span class="cyan" style="font-size:14px">· ${esc(d.role)}${d.enemy ? ` vs ${esc(d.enemy.name)}` : ''}</span></h3>
-                <p class="muted" style="margin:2px 0 0;font-size:12.5px">${esc(d.roleNote)}</p>
+                <p class="muted" style="margin:2px 0 0;font-size:12.5px">${esc(d.roleNote)}${d.damageType ? ` · Daño <strong>${esc(d.damageType)}</strong>` : ''}</p>
               </div>
             </div>
+            ${(d.powerspike || d.tradeTip) ? `<div class="exp-box"><h4>Pico de poder y consejo clave</h4>${d.powerspike ? `<p style="margin:0 0 4px;font-size:12.5px"><strong>Pico:</strong> ${esc(d.powerspike)}</p>` : ''}${d.keyThreatSpell ? `<p style="margin:0 0 4px;font-size:12.5px"><strong>Habilidad clave:</strong> ${esc(d.keyThreatSpell)}</p>` : ''}${d.tradeTip ? `<p class="muted" style="margin:0;font-size:12px">${esc(d.tradeTip)}</p>` : ''}</div>` : ''}
             ${d.matchupTip ? `<div class="exp-box" style="border-color:rgba(233,185,73,0.5);background:rgba(233,185,73,0.08)"><h4>Consejo de counterplay</h4><p style="margin:0;font-size:13px">${esc(d.matchupTip)}</p></div>` : ''}
             <div class="exp-box">
               <h4>Objetos iniciales y botas</h4>
@@ -417,6 +422,10 @@
             <div class="exp-box">
               <h4>Runas (${esc(d.runes?.style || '')} · ${esc(d.runes?.keystone || '')})</h4>
               <p class="muted" style="margin:0;font-size:12.5px">Rama principal: <strong>${esc(d.runes?.keystone || '')}</strong> · Fragmentos validados para el cliente de LoL (sin triángulo rojo).</p>
+            </div>
+            <div class="exp-box">
+              <h4>Mejores counters contra ${esc(d.champion.name)}</h4>
+              ${countersHtml}
             </div>
             <div class="exp-box">
               <h4>Partidas Challenger acumuladas</h4>

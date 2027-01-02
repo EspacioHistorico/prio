@@ -45,6 +45,33 @@ const PRIO_PROMO_ENDS_AT = (
 const FOUNDER_LIMIT = 100;
 const recentActivations = [];
 
+// Catálogo universal 173/173 generado por scripts/export-cloud-catalog.mjs
+const CHAMPION_INTEL_PATH = path.join(__dirname, 'champion-intel.json');
+const intelById = new Map();
+const intelByName = new Map();
+try {
+  if (fs.existsSync(CHAMPION_INTEL_PATH)) {
+    const rawIntel = JSON.parse(fs.readFileSync(CHAMPION_INTEL_PATH, 'utf8'));
+    for (const [k, entry] of Object.entries(rawIntel?.champions || {})) {
+      intelById.set(k.toLowerCase(), entry);
+      if (entry?.id) intelById.set(String(entry.id).toLowerCase(), entry);
+      if (entry?.name) intelByName.set(String(entry.name).toLowerCase(), entry);
+    }
+    console.log(`[worker] Catálogo universal cargado: ${intelById.size} entradas.`);
+  }
+} catch (err) {
+  console.warn('[worker] No se pudo cargar champion-intel.json:', err?.message || err);
+}
+
+function getIntel(champObj) {
+  if (!champObj) return null;
+  return (
+    intelById.get(String(champObj.id || '').toLowerCase()) ||
+    intelByName.get(String(champObj.name || '').toLowerCase()) ||
+    null
+  );
+}
+
 function recordActivation(entry) {
   recentActivations.unshift(entry);
   if (recentActivations.length > 100) recentActivations.length = 100;
@@ -723,10 +750,27 @@ function mergeCumulativeRecords(existing, incoming) {
   return merged;
 }
 
-const VALID_SUPPORT_AP = new Set(['lux', 'brand', 'xerath', 'zyra', 'velkoz', 'morgana', 'swain', 'hwei', 'neeko', 'karma', 'seraphine', 'annie', 'heimerdinger']);
-const AD_ASSASSIN_SET = new Set(['zed', 'talon', 'qiyana', 'naafiri', 'yone', 'yasuo', 'kayn', 'khazix', 'rengar', 'akshan']);
-const AP_BURST_SET = new Set(['fizz', 'leblanc', 'syndra', 'ahri', 'katarina', 'akali', 'diana', 'ekko', 'blitzcrank', 'morgana', 'lux', 'nautilus', 'thresh', 'vex']);
-const HEAVY_HEAL_SET = new Set(['soraka', 'nami', 'aatrox', 'sylas', 'swain', 'warwick', 'drmundo', 'briar', 'vladimir', 'yuumi', 'sona']);
+const VALID_SUPPORT_AP = new Set([
+  'lux', 'brand', 'xerath', 'zyra', 'velkoz', 'morgana', 'swain', 'hwei',
+  'neeko', 'karma', 'seraphine', 'annie', 'heimerdinger', 'shaco', 'mel',
+  'lillia', 'rumble', 'teemo', 'cassiopeia', 'karthus', 'fiddlesticks', 'aurelionsol',
+]);
+const SUPPORT_QUEST_ITEMS = new Set([3865, 3869, 3870, 3871, 3876, 3877]);
+const JUNGLE_PET_ITEMS = new Set([1101, 1102, 1103]);
+const AD_SUPPORTS = new Set(['pyke', 'senna', 'pantheon', 'ashe', 'poppy']);
+
+function stripRoleItems(ids) {
+  return (ids || []).filter((id) => Number(id) > 0 && !SUPPORT_QUEST_ITEMS.has(id) && !JUNGLE_PET_ITEMS.has(id));
+}
+
+function ensureFour(ids, fallback) {
+  const out = [];
+  for (const id of [...(ids || []), ...(fallback || [])]) {
+    if (out.length >= 4) break;
+    if (Number(id) > 0 && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
 
 function defaultRoleForTags(tags = []) {
   if (tags.includes('Marksman')) return 'BOTTOM';
@@ -745,10 +789,11 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
     champMetaList[0];
   if (!c) return null;
 
+  const intel = getIntel(c);
   const validRoles = new Set(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']);
   const role = validRoles.has(String(rawRole || '').toUpperCase())
     ? String(rawRole).toUpperCase()
-    : defaultRoleForTags(c.tags);
+    : intel?.roles?.[0] || defaultRoleForTags(c.tags);
 
   const eQ = String(enemyQuery || '').trim().toLowerCase();
   const enemy = eQ
@@ -756,87 +801,197 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
       champMetaList.find((x) => x.id.toLowerCase() === eQ || x.name.toLowerCase().includes(eQ)) ||
       null
     : null;
+  const enemyIntel = getIntel(enemy);
 
-  const isAp = (c.tags || []).includes('Mage') || (c.tags || []).includes('Support');
-  const isTank = (c.tags || []).includes('Tank');
-  const isMarksman = (c.tags || []).includes('Marksman');
+  const archetype = intel?.archetype || ((c.tags || []).includes('Tank') ? 'tank' : (c.tags || []).includes('Marksman') ? 'marksman' : (c.tags || []).includes('Mage') ? 'mage' : 'bruiser');
+  const damageType = intel?.damageType || ((c.tags || []).includes('Mage') ? 'AP' : 'AD');
+  const tags = intel?.tags || [];
+  const isAp = damageType === 'AP';
+  const isTankOrEngage = archetype === 'tank' || archetype === 'engage';
+  const isEnchanter = archetype === 'enchanter';
+  const isMarksman = archetype === 'marksman';
   const isSupport = role === 'UTILITY';
   const cKey = c.id.toLowerCase();
-  const eKey = (enemy?.id || '').toLowerCase();
 
-  let starters = [isTank ? 1054 : isAp ? 1056 : 1055, 2003];
-  let core = isAp
-    ? [6655, 4645, 3089, 3157]
-    : isMarksman
-      ? [3032, 3031, 3036, 3026]
-      : isTank
-        ? [3068, 3075, 6665, 2504]
-        : [6610, 3071, 3053, 6333];
-  let boots = isAp ? 3020 : isMarksman ? 3006 : isTank ? 3047 : 3111;
-  let spells = role === 'JUNGLE' ? [4, 11] : role === 'TOP' ? [4, 12] : role === 'BOTTOM' ? [4, 21] : [4, 14];
-  let runes = isAp
-    ? { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] }
-    : isMarksman
-      ? { style: 'Precisión', keystone: 'Compás Letal', perkIds: [8008, 9111, 9103, 8014, 8304, 8345, 5005, 5008, 5001] }
-      : { style: 'Precisión', keystone: 'Conquistador', perkIds: [8010, 9111, 9104, 8299, 8473, 8242, 5005, 5008, 5001] };
+  let starters = [isTankOrEngage ? 1054 : isAp ? 1056 : 1055, 2003];
+  let core = intel?.coreItems?.length
+    ? [...intel.coreItems]
+    : isAp
+      ? [6655, 4645, 3089, 3157]
+      : isMarksman
+        ? [3032, 3031, 3036, 3026]
+        : isTankOrEngage
+          ? [3068, 3075, 6665, 2504]
+          : [6610, 3071, 3053, 6333];
+  let boots = intel?.bootsItem || (isAp ? 3020 : isMarksman ? 3006 : isTankOrEngage ? 3047 : 3111);
+  let spells = intel?.defaultSpellsByRole?.[role]
+    ? [...intel.defaultSpellsByRole[role]]
+    : role === 'JUNGLE' ? [4, 11] : role === 'TOP' ? [4, 12] : role === 'BOTTOM' ? [4, 21] : [4, 14];
+  let runes = intel?.defaultRunes
+    ? { style: intel.defaultRunes.style, keystone: intel.defaultRunes.keystone, perkIds: [...intel.defaultRunes.perkIds] }
+    : isAp
+      ? { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] }
+      : isMarksman
+        ? { style: 'Precisión', keystone: 'Cadencia Letal', perkIds: [8008, 9111, 9103, 8014, 8304, 8345, 5005, 5008, 5001] }
+        : { style: 'Precisión', keystone: 'Conquistador', perkIds: [8010, 9111, 9104, 8299, 8473, 8242, 5005, 5008, 5001] };
   let roleNote = `Build óptima para ${c.name} en ${role}`;
 
   if (isSupport) {
-    starters = [3865, 2003]; // Atlas Mundial + Poción
-    if (VALID_SUPPORT_AP.has(cKey) || (isAp && !isTank)) {
-      core = ['brand', 'zyra', 'swain', 'velkoz'].includes(cKey)
-        ? [3871, 6653, 3116, 3157]
-        : [3871, 3118, 4628, 3157];
+    starters = [3865, 2003];
+    if (isEnchanter) {
+      core = ensureFour([3870, 6617, 3504, 3107], stripRoleItems(core));
+      boots = 3158;
+      roleNote = 'Build de Soporte Enchanter: Atlas Mundial + Creador de Sueños.';
+    } else if (isTankOrEngage) {
+      core = ensureFour([3876, 3190, 3109, 3050], stripRoleItems(core));
+      boots = boots || 3009;
+      roleNote = 'Build de Soporte Engage/Tanque: Atlas Mundial + Trineo del Solsticio.';
+    } else if (AD_SUPPORTS.has(cKey) || damageType === 'AD' || isMarksman) {
+      core = ensureFour([3877, 3179, 3142, 3814], stripRoleItems(core));
+      boots = boots || 3009;
+      roleNote = 'Build de Soporte AD: Atlas Mundial + Canto de Sangre.';
+    } else {
+      const dotList = ['brand', 'zyra', 'swain', 'velkoz', 'malzahar', 'shaco', 'heimerdinger', 'teemo', 'rumble', 'hwei', 'lillia', 'cassiopeia', 'karthus', 'fiddlesticks', 'morgana', 'aurelionsol'];
+      core = ensureFour(dotList.includes(cKey) ? [3871, 6653, 3116, 3157] : [3871, 3118, 4628, 3157], stripRoleItems(core));
       boots = 3020;
-      spells = [4, 14];
       runes = { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] };
       roleNote = "Build de Soporte AP: Atlas Mundial + Zaz'Zak para presión 2v2 y visión.";
-    } else if (isTank) {
-      core = [3876, 3190, 3109, 3050];
-      boots = 3009;
-      spells = [4, 14];
-      runes = { style: 'Valor', keystone: 'Réplica', perkIds: [8439, 8446, 8473, 8242, 8306, 8347, 5007, 5001, 5001] };
-      roleNote = 'Build de Soporte Engage/Tanque: Atlas Mundial + Trineo del Solsticio.';
-    } else {
-      core = [3877, 3179, 3142, 3814];
-      boots = 3009;
-      spells = [4, 14];
-      roleNote = 'Build de Soporte AD: Atlas Mundial + Canto de Sangre.';
     }
   } else if (role === 'JUNGLE') {
-    starters = [1101, 2003];
+    const cleanCore = stripRoleItems(core);
+    starters = [isTankOrEngage ? 1103 : (tags.includes('ganker') || archetype === 'mage' || isEnchanter) ? 1102 : 1101, 2003];
+    if (archetype === 'engage') {
+      core = ensureFour([3068, 3190, 3075, 6665], cleanCore);
+    } else if (isEnchanter && cKey !== 'ivern') {
+      core = ensureFour([2503, 6653, 3116, 3157], cleanCore);
+      boots = 3020;
+    } else {
+      core = ensureFour(cleanCore, [3068, 3075, 6665, 2504]);
+    }
+    if (!spells.includes(11)) spells = [4, 11];
     roleNote = 'Build de Jungla: Mascota de Jungla para limpiar campamentos y objetivos.';
-  } else if (role === 'MIDDLE' && cKey === 'lux') {
-    starters = [1056, 2003];
-    core = [6655, 4645, 3089, 3157];
-    boots = 3020;
-    spells = [4, 21];
-    roleNote = 'Build de Mid Carry: Anillo de Doran + Luden + Llamasombría para burst y limpieza.';
+  } else if (role === 'MIDDLE') {
+    const cleanCore = stripRoleItems(core);
+    if (cKey === 'lux') {
+      starters = [1056, 2003];
+      core = [6655, 4645, 3089, 3157];
+      boots = 3020;
+      spells = [4, 21];
+      roleNote = 'Build de Mid Carry: Anillo de Doran + Luden + Llamasombría para burst y limpieza.';
+    } else if (cKey === 'pyke') {
+      starters = [1055, 2003];
+      core = [3142, 6697, 6694, 3814];
+      boots = 3158;
+      spells = [4, 14];
+      roleNote = 'Build de Mid Asesino AD: roaming agresivo y snowball.';
+    } else if (isEnchanter) {
+      starters = [1056, 2003];
+      core = [2503, 6653, 4645, 3089];
+      boots = 3020;
+      runes = { style: 'Brujería', keystone: 'Cometa Arcano', perkIds: [8229, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001] };
+      roleNote = 'Build de Mid AP Carry: Anillo de Doran + escalado y limpieza de oleadas.';
+    } else if (archetype === 'engage') {
+      starters = [1056, 2003];
+      core = [3152, 6653, 3157, 3068];
+      boots = 3020;
+      roleNote = 'Build de Mid AP/Tanque: presión de carril e iniciación.';
+    } else {
+      starters = [isAp ? 1056 : 1055, 2003];
+      core = ensureFour(cleanCore, isAp ? [6655, 4645, 3089, 3157] : [6692, 3071, 6333, 3026]);
+    }
+  } else if (role === 'TOP') {
+    const cleanCore = stripRoleItems(core);
+    if (isEnchanter) {
+      starters = [1056, 2003];
+      core = [2503, 6653, 3116, 3157];
+      boots = 3158;
+      roleNote = 'Build de Top AP/Haste: utilidad y desgaste.';
+    } else if (archetype === 'engage') {
+      starters = [1054, 2003];
+      core = [3068, 3075, 6665, 2504];
+      boots = 3047;
+      roleNote = 'Build de Top Tanque: aguante y frontline.';
+    } else {
+      starters = [isTankOrEngage || (enemyIntel?.tags || []).includes('poke') ? 1054 : isAp ? 1056 : 1055, 2003];
+      core = ensureFour(cleanCore, isAp ? [6653, 4633, 3157, 3116] : [6610, 3071, 3053, 6333]);
+    }
+  } else if (role === 'BOTTOM') {
+    const cleanCore = stripRoleItems(core);
+    if (isEnchanter) {
+      starters = [1056, 2003];
+      core = [2503, 6653, 4645, 3089];
+      boots = 3020;
+      roleNote = 'Build de Bot APC: limpieza y control de línea.';
+    } else if (isAp && !isMarksman) {
+      starters = [1056, 2003];
+      core = ensureFour(cleanCore, [6655, 4645, 3089, 3157]);
+      roleNote = 'Build de Bot APC: daño mágico sostenido.';
+    } else {
+      starters = [1055, 2003];
+      core = ensureFour(cleanCore, [3032, 3031, 3036, 3026]);
+    }
   }
 
   let matchupTip = '';
   if (enemy) {
-    if (AD_ASSASSIN_SET.has(eKey)) {
-      if (isAp) core = [core[0], 3157, ...core.filter((i) => i !== core[0] && i !== 3157)].slice(0, 4);
+    const eTags = enemyIntel?.tags || [];
+    const eArch = enemyIntel?.archetype || '';
+    const eDmg = enemyIntel?.damageType || 'AD';
+    const isAdAssEnemy = eDmg === 'AD' && (eArch === 'assassin' || eTags.includes('assassin'));
+    const isApBurstOrCc = (eDmg === 'AP' && (eArch === 'assassin' || eTags.includes('assassin'))) || eTags.includes('heavyCC');
+
+    if (eTags.includes('heavyHeal')) {
+      const anti = isAp ? 3165 : isMarksman ? 3033 : isTankOrEngage ? 3075 : 6609;
+      core = ensureFour([core[0], anti, ...core.slice(1)], core);
+      if (role !== 'JUNGLE' && role !== 'BOTTOM') spells = [4, 14];
+      matchupTip = `Vs ${enemy.name}: cortacuras temprano (${isAp ? 'Morellonomicón' : isTankOrEngage ? 'Cota de Espinas' : 'Heridas Graves'}) + Ignición.`;
+    } else if (isAdAssEnemy) {
+      if (isAp && !isEnchanter) core = ensureFour([core[0], 3157, ...core.slice(1)], core);
+      else if (isMarksman) core = ensureFour([core[0], core[1], 3026, ...core.slice(2)], core);
+      else if (isTankOrEngage) {
+        core = ensureFour([core[0], 3075, ...core.slice(1)], core);
+        boots = 3047;
+      } else if (!isEnchanter) {
+        core = ensureFour([core[0], core[1], 6333, ...core.slice(2)], core);
+        boots = 3047;
+      }
       if (role === 'MIDDLE') spells = [4, 21];
       if (role === 'UTILITY') spells = [4, 3];
       runes.perkIds[8] = 5001;
-      matchupTip = `Vs ${enemy.name}: prioriza supervivencia (Zhonya/Barrera en Mid o Extenuación en Support) y guarda tu CC para su entrada.`;
-    } else if (AP_BURST_SET.has(eKey)) {
-      if (isAp && !core.includes(3102)) core = [core[0], core[1], 3102, core[2]].slice(0, 4);
-      if ((enemy.tags || []).includes('Mage')) boots = 3111;
+      matchupTip = `Vs ${enemy.name}: prioriza armadura/estasis (Zhonya / Tabi / Barrera o Extenuación) y guarda tu CC para su entrada.`;
+    } else if (isApBurstOrCc) {
+      if (isAp && !isEnchanter && !core.includes(3102)) {
+        core = ensureFour([core[0], core[1], 3102, ...core.slice(2)], core);
+      } else if (isTankOrEngage) {
+        core = ensureFour([core[0], 2504, ...core.slice(1)], core);
+      } else if (!isEnchanter) {
+        core = ensureFour([core[0], core[1], isMarksman ? 3091 : 3156, ...core.slice(2)], core);
+      }
+      if (!isEnchanter && boots !== 3009) boots = 3111;
       if (role === 'UTILITY') spells = [4, 3];
-      runes.perkIds[8] = 5013; // Fila 3 Defensa: Tenacidad válida
-      matchupTip = `Vs ${enemy.name}: Botas de Mercurio / Velo de la Banshee y fragmento de Tenacidad (fila 3) reducen su burst y CC.`;
-    } else if (HEAVY_HEAL_SET.has(eKey)) {
-      const anti = isAp ? 3165 : isMarksman ? 3033 : 6609;
-      core = [core[0], anti, ...core.filter((i) => i !== core[0] && i !== anti)].slice(0, 4);
-      if (role !== 'JUNGLE' && role !== 'BOTTOM') spells = [4, 14];
-      matchupTip = `Vs ${enemy.name}: cortacuras temprano (${isAp ? 'Morellonomicón' : 'Recordatorio Mortal / Quimiotanque'}) + Ignición.`;
+      if (eTags.includes('heavyCC')) runes.perkIds[8] = 5013; // Fila 3 Defensa válida
+      matchupTip = `Vs ${enemy.name}: Botas de Mercurio / ${isAp ? 'Velo de la Banshee' : 'Rukerno / Fauces'} y Tenacidad (fila 3) reducen su burst y CC.`;
+    } else if (eTags.includes('shieldHeavy') && !isEnchanter && !isTankOrEngage) {
+      const antiShield = isAp ? 4645 : 6695;
+      core = ensureFour([core[0], core[1], antiShield, ...core.slice(2)], core);
+      matchupTip = `Vs ${enemy.name}: incluye ${isAp ? 'Llamasombría' : 'Colmillo de Serpiente'} para castigar sus escudos.`;
+    } else if (eTags.includes('frontline') && !isEnchanter && !isTankOrEngage) {
+      const pen = isAp ? 3135 : isMarksman ? 3036 : 3071;
+      core = ensureFour([core[0], core[1], pen, ...core.slice(2)], core);
+      matchupTip = `Vs ${enemy.name}: incluye penetración (${isAp ? 'Báculo del Vacío' : 'Recuerdos de Lord Dominik / Cuchilla Negra'}) para derretir su armadura/MR.`;
     } else {
-      matchupTip = `Vs ${enemy.name}: respeta su pico de nivel 6 y adapta tus botas según la fuente de daño rival dominante.`;
+      matchupTip = `Vs ${enemy.name}: juega alrededor de su amenaza (${enemyIntel?.keyThreatSpell || enemyIntel?.powerspike || 'pico de nivel 6'}) y adapta botas.`;
     }
   }
+
+  const counters = (intel?.counters || []).map((cnt) => ({
+    champion: cnt.champion,
+    championId: cnt.championId,
+    iconUrl: `https://ddragon.leagueoflegends.com/cdn/${activePatch}/img/champion/${cnt.championId}.png`,
+    roles: cnt.roles,
+    reason: cnt.reason,
+    counterItemIds: cnt.counterItemIds,
+  }));
 
   const proMatches = (latestPayload.records || [])
     .filter((r) => String(r.championKey || '').toLowerCase() === cKey)
@@ -848,6 +1003,12 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
     champion: c,
     role,
     enemy,
+    damageType,
+    archetype,
+    roles: intel?.roles || [role],
+    powerspike: intel?.powerspike || '',
+    keyThreatSpell: intel?.keyThreatSpell || '',
+    tradeTip: intel?.tradeTip || '',
     roleNote,
     matchupTip,
     starters,
@@ -855,6 +1016,7 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
     core,
     spells,
     runes,
+    counters,
     proMatches,
   };
 }
@@ -1168,7 +1330,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/site-config.json') {
     sendJson(req, res, 200, {
       ok: true,
-      version: '0.2.2',
+      version: '0.2.3',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
       downloadMacUrl: PRIO_DOWNLOAD_MAC_URL,

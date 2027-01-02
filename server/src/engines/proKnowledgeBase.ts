@@ -313,8 +313,13 @@ export function evaluateTeammates(live: LiveGameState, playerRole: Role): AllyCo
       verdict = 'STRONGSIDE';
       badgeText = '★ STRONGSIDE';
     } else if (score <= 30 || (ally.deaths >= 4 && ally.deaths >= ally.kills + 3)) {
-      verdict = 'NO_FORZAR';
-      badgeText = '✕ NO GANKEAR';
+      if (meta && (meta.archetype === 'tank' || meta.archetype === 'engage') && ally.assists >= 4) {
+        verdict = 'WEAKSIDE';
+        badgeText = 'UTILIDAD / CC';
+      } else {
+        verdict = 'NO_FORZAR';
+        badgeText = '✕ NO GANKEAR';
+      }
     } else if (score <= 46 || (ally.deaths >= 2 && ally.deaths > ally.kills + 1)) {
       verdict = 'WEAKSIDE';
       badgeText = 'WEAKSIDE';
@@ -322,10 +327,14 @@ export function evaluateTeammates(live: LiveGameState, playerRole: Role): AllyCo
 
     const rLabel = roleLabelFor(ally.position);
     const kda = `${ally.kills}/${ally.deaths}/${ally.assists}`;
+    const isTankOrEngage = Boolean(meta && (meta.archetype === 'tank' || meta.archetype === 'engage'));
+    const isScaling = Boolean(meta && meta.tags.includes('scaling'));
+    const isSnowball = Boolean(meta && (meta.archetype === 'assassin' || meta.tags.includes('earlyDominant')));
     let advice: string;
     if (verdict === 'STRONGSIDE') {
-      advice =
-        playerRole === 'JUNGLE'
+      advice = isSnowball && meta?.powerspike
+        ? `Está en su pico (${meta.powerspike}) con ${kda}: fuerza objetivos y cierra rápido en su lado.`
+        : playerRole === 'JUNGLE'
           ? `Juega en su lado: acompaña sus oleadas y aseguren objetivos juntos (${kda}).`
           : playerRole === 'UTILITY'
             ? `Prioriza protegerlo y acompañarlo en peleas: es tu mejor condición de victoria (${kda}).`
@@ -336,12 +345,20 @@ export function evaluateTeammates(live: LiveGameState, playerRole: Role): AllyCo
           ? `NO gankees su línea (${kda}): un contragank regala doble kill. Invierte ese tiempo en tu carril fuerte.`
           : `No fuerces peleas para rescatarlo (${kda}): juega alrededor de tus aliados fuertes y escala seguro.`;
     } else if (verdict === 'WEAKSIDE') {
-      advice =
-        kdaDiff < 0
-          ? `Déjalo farmear seguro en weakside (${kda}); solo ayuda si hay ventaja clara numérica.`
-          : `Va un poco atrás (${kda}): prioriza objetivos seguros en el lado fuerte del mapa.`;
+      if (isTankOrEngage && ally.assists >= 4) {
+        advice = `Aunque va ${kda}, su iniciación (${meta?.keyThreatSpell || 'CC'}) sigue ganando peleas de objetivos: úsalo en 5v5.`;
+      } else if (isScaling && live.gameTime < 960 && meta?.powerspike) {
+        advice = `Déjalo farmear seguro hacia su pico (${meta.powerspike}, ${kda}) antes de forzar peleas tempranas.`;
+      } else {
+        advice =
+          kdaDiff < 0
+            ? `Déjalo farmear seguro en weakside (${kda}); solo ayuda si hay ventaja clara numérica.`
+            : `Va un poco atrás (${kda}): prioriza objetivos seguros en el lado fuerte del mapa.`;
+      }
     } else {
-      advice = `Línea sólida (${kda}): buen socio para controlar visión y pelear objetivos.`;
+      advice = isScaling && live.gameTime < 960 && meta?.powerspike
+        ? `Línea sólida (${kda}): protege su farm rumbo a su pico (${meta.powerspike}).`
+        : `Línea sólida (${kda}): buen socio para controlar visión y pelear objetivos.`;
     }
 
     return {
@@ -376,12 +393,16 @@ export function buildLiveMomentCall(params: {
 }): LiveCoachMomentCall {
   const { live, role, gameState, allies } = params;
   const win = PRO_TIME_WINDOWS.find((w) => live.gameTime <= w.maxSec) ?? PRO_TIME_WINDOWS[PRO_TIME_WINDOWS.length - 1];
+  const playerMeta = resolveChampion(live.activePlayer.championName, { warn: false });
   const strongAlly = allies.find((a) => a.verdict === 'STRONGSIDE');
   const coldAlly = allies.find((a) => a.verdict === 'NO_FORZAR');
 
   let headline = win.headline[gameState];
   let action = win.action[gameState][role];
   let urgency = win.urgency;
+  const why = playerMeta?.powerspike
+    ? `${win.why} Tu pico clave (${playerMeta.name}): ${playerMeta.powerspike}.`
+    : win.why;
 
   if (coldAlly && strongAlly) {
     action = `${action} Prioriza jugar con ${strongAlly.championName} (${strongAlly.kda}) y evita forzar jugadas en ${coldAlly.championName} (${coldAlly.kda}).`;
@@ -399,7 +420,7 @@ export function buildLiveMomentCall(params: {
     windowLabel: win.label,
     headline,
     action,
-    why: win.why,
+    why,
     proPrinciple: win.proPrinciple,
     urgency,
   };
