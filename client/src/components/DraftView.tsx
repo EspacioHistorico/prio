@@ -669,61 +669,74 @@ export function DraftView({
   const renderDraftBoard = () => {
     const board = draftAnalysis!.draftBoard;
     if (!board) return null;
-    const nothing =
-      board.myBans.length + board.theirBans.length + board.allyPicks.length + board.enemyPicks.length === 0;
-    const Row = ({
-      label,
-      tone,
-      items,
-      empty,
-      banned,
-    }: {
-      label: string;
-      tone: string;
-      items: { champId: number; champName: string; iconUrl: string; isPlayer?: boolean }[];
-      empty: string;
-      banned?: boolean;
-    }) => (
-      <div className="flex items-center gap-2">
-        <span className={`w-[92px] shrink-0 text-[10px] font-bold uppercase tracking-[0.06em] ${tone}`}>
-          {label}
-        </span>
-        <div className="flex flex-wrap items-center gap-1">
-          {items.length === 0 ? (
-            <span className="text-[10.5px] text-[#6E859E]">{empty}</span>
-          ) : (
-            items.map((c) => (
-              <span key={`${label}-${c.champId}`} className="relative" title={c.champName}>
-                <img
-                  src={c.iconUrl}
-                  alt={c.champName}
-                  className={`h-7 w-7 rounded-[2px] border object-cover ${
-                    c.isPlayer ? 'border-[#E9B949]' : 'border-[#1E3048]'
-                  } ${banned ? 'opacity-60 grayscale' : ''}`}
-                />
-                {banned && (
-                  <span className="absolute inset-0 flex items-center justify-center text-[15px] font-black text-[#FB7185]">
-                    ✕
-                  </span>
-                )}
-              </span>
-            ))
+    const renderIcons = (
+      keyPrefix: string,
+      items: { champId: number; champName: string; iconUrl: string; isPlayer?: boolean }[],
+      banned?: boolean
+    ) => {
+      if (items.length === 0) {
+        return <span className="text-[10px] text-[#6E859E]">—</span>;
+      }
+      const sizeCls = banned ? 'h-5 w-5 opacity-60 grayscale' : 'h-6 w-6';
+      return items.map((c) => (
+        <span key={`${keyPrefix}-${c.champId}`} className="relative" title={c.champName}>
+          <img
+            src={c.iconUrl}
+            alt={c.champName}
+            className={`${sizeCls} rounded-[2px] border object-cover ${
+              c.isPlayer ? 'border-[#E9B949]' : 'border-[#1E3048]'
+            }`}
+          />
+          {banned && (
+            <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-[#FB7185]">
+              ✕
+            </span>
           )}
-        </div>
-      </div>
-    );
+        </span>
+      ));
+    };
+
     return (
-      <section aria-label="Mesa del draft" className="hex-panel space-y-1.5 rounded-[2px] p-3">
-        <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#F0F6FC]">
-            Mesa del draft
-          </h3>
-          {nothing && <span className="text-[10.5px] text-[#6E859E]">Aparecerán al avanzar el draft</span>}
+      <section aria-label="Mesa del draft" className="hex-panel rounded-[2px] px-2.5 py-2">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1 border-r border-[#1B2A3E] pr-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#22D3EE]">
+                Tu equipo
+              </span>
+              <div className="flex flex-wrap items-center justify-end gap-0.5">
+                {renderIcons('ally', board.allyPicks)}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9px] font-bold uppercase tracking-[0.06em] text-[#8BA0B8]">
+                Ban
+              </span>
+              <div className="flex flex-wrap items-center justify-end gap-0.5">
+                {renderIcons('myban', board.myBans, true)}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#FB7185]">
+                Rivales
+              </span>
+              <div className="flex flex-wrap items-center justify-end gap-0.5">
+                {renderIcons('enemy', board.enemyPicks)}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9px] font-bold uppercase tracking-[0.06em] text-[#8BA0B8]">
+                Ban
+              </span>
+              <div className="flex flex-wrap items-center justify-end gap-0.5">
+                {renderIcons('theirban', board.theirBans, true)}
+              </div>
+            </div>
+          </div>
         </div>
-        <Row label="Tu equipo" tone="text-[#22D3EE]" items={board.allyPicks} empty="Sin picks aún" />
-        <Row label="Rivales" tone="text-[#FB7185]" items={board.enemyPicks} empty="Sin picks aún" />
-        <Row label="Baneos tuyos" tone="text-[#94ADC7]" items={board.myBans} empty="Sin baneos aún" banned />
-        <Row label="Baneos rival" tone="text-[#94ADC7]" items={board.theirBans} empty="Sin baneos aún" banned />
       </section>
     );
   };

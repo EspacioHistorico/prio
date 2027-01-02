@@ -71,25 +71,30 @@ function sendPrivateJson(req, res, statusCode, data) {
 
 async function fetchGithubDownloads() {
   try {
-    const rel = await fetchJson(
-      'https://api.github.com/repos/EspacioHistorico/prio/releases/tags/v0.1.0',
+    const releases = await fetchJson(
+      'https://api.github.com/repos/EspacioHistorico/prio/releases?per_page=10',
       { 'User-Agent': 'prio-admin-dashboard', Accept: 'application/vnd.github+json' }
     );
-    const rawAssets = Array.isArray(rel?.assets) ? rel.assets : [];
+    const list = Array.isArray(releases) ? releases : [];
     let windowsDownloads = 0;
     let macDownloads = 0;
-    const assets = rawAssets.map((a) => {
-      const name = String(a?.name || '');
-      const count = Number(a?.download_count || 0);
-      if (name.toLowerCase().endsWith('.exe')) windowsDownloads += count;
-      if (name.toLowerCase().endsWith('.dmg')) macDownloads += count;
-      return {
-        name,
-        downloadCount: count,
-        updatedAt: a?.updated_at || null,
-        sizeMb: Number(((a?.size || 0) / (1024 * 1024)).toFixed(1)),
-      };
-    });
+    for (const rel of list) {
+      const rawAssets = Array.isArray(rel?.assets) ? rel.assets : [];
+      for (const a of rawAssets) {
+        const name = String(a?.name || '').toLowerCase();
+        const count = Number(a?.download_count || 0);
+        if (name.endsWith('.exe')) windowsDownloads += count;
+        if (name.endsWith('.dmg')) macDownloads += count;
+      }
+    }
+    const latestRel = list[0] || null;
+    const latestTag = latestRel?.tag_name || '';
+    const assets = (Array.isArray(latestRel?.assets) ? latestRel.assets : []).map((a) => ({
+      name: latestTag ? `[${latestTag}] ${String(a?.name || '')}` : String(a?.name || ''),
+      downloadCount: Number(a?.download_count || 0),
+      updatedAt: a?.updated_at || null,
+      sizeMb: Number(((a?.size || 0) / (1024 * 1024)).toFixed(1)),
+    }));
     return {
       windowsDownloads,
       macDownloads,
@@ -955,7 +960,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/site-config.json') {
     sendJson(req, res, 200, {
       ok: true,
-      version: '0.1.0',
+      version: '0.1.1',
       patch: latestPayload.patch || activePatch,
       downloadUrl: PRIO_DOWNLOAD_URL,
       downloadMacUrl: PRIO_DOWNLOAD_MAC_URL,
