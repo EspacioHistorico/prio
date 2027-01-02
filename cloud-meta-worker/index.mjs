@@ -257,6 +257,69 @@ const REGION_MAP = {
   KR: { platform: 'kr', routing: 'asia' },
 };
 
+const REGION_LABELS = {
+  LA2: 'LAS',
+  LA1: 'LAN',
+  BR1: 'BR',
+  NA1: 'NA',
+  EUW1: 'EUW',
+  KR: 'KR',
+};
+
+const REGION_TAG_SUGGESTIONS = {
+  LA2: ['LAS', 'LAS1', 'CL'],
+  LA1: ['LAN', 'MX', 'LAN1'],
+  BR1: ['BR1', 'BR'],
+  NA1: ['NA1', 'USA'],
+  EUW1: ['EUW', 'EUW1'],
+  KR: ['KR1', 'KR'],
+};
+
+const FEATURED_PRO_PLAYERS = [
+  { id: 'faker', displayName: 'Faker', riotId: 'Hide on bush#KR1', region: 'KR', regionLabel: 'KR', team: 'T1 · LCK', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Azir', 'Ahri', 'Orianna', 'Sylas'], aliases: ['hide on bush', 'lee sang-hyeok', 't1 faker', 'skt faker'] },
+  { id: 'chovy', displayName: 'Chovy', riotId: '허거덩#KR1', region: 'KR', regionLabel: 'KR', team: 'Gen.G · LCK', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Azir', 'Yone', 'Ahri', 'Corki'], aliases: ['geng chovy', 'jeong ji-hoon'] },
+  { id: 'keria', displayName: 'Keria', riotId: '역천괴#KR1', region: 'KR', regionLabel: 'KR', team: 'T1 · LCK', role: 'UTILITY', tier: 'CHALLENGER PRO', signatureChamps: ['Bard', 'Thresh', 'Renata', 'Nautilus'], aliases: ['t1 keria'] },
+  { id: 'zeus', displayName: 'Zeus', riotId: '우제#KR1', region: 'KR', regionLabel: 'KR', team: 'HLE · LCK', role: 'TOP', tier: 'CHALLENGER PRO', signatureChamps: ['Jayce', 'Aatrox', 'Gnar', 'Ambessa'], aliases: ['t1 zeus', 'hle zeus'] },
+  { id: 'gumayusi', displayName: 'Gumayusi', riotId: 'T1 Gumayusi#KR1', region: 'KR', regionLabel: 'KR', team: 'T1 · LCK', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Jhin', 'Caitlyn', 'Xayah', 'Varus'], aliases: ['guma', 't1 gumayusi'] },
+  { id: 'oner', displayName: 'Oner', riotId: 'T1 Oner#KR1', region: 'KR', regionLabel: 'KR', team: 'T1 · LCK', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['LeeSin', 'Viego', 'Vi', 'XinZhao'], aliases: ['t1 oner'] },
+  { id: 'showmaker', displayName: 'ShowMaker', riotId: 'DK ShowMaker#KR1', region: 'KR', regionLabel: 'KR', team: 'Dplus KIA · LCK', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['LeBlanc', 'Syndra', 'Katarina', 'Ahri'], aliases: ['dk showmaker'] },
+  { id: 'canyon', displayName: 'Canyon', riotId: 'JUGKlNG#KR1', region: 'KR', regionLabel: 'KR', team: 'Gen.G · LCK', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['Nidalee', 'Graves', 'LeeSin', 'Kindred'], aliases: ['geng canyon'] },
+  { id: 'ruler', displayName: 'Ruler', riotId: 'GenG Ruler#KR1', region: 'KR', regionLabel: 'KR', team: 'Gen.G · LCK', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Zeri', 'Jinx', 'Kaisa', 'Ezreal'], aliases: ['geng ruler'] },
+  { id: 'viper', displayName: 'Viper', riotId: 'HLE Viper#KR1', region: 'KR', regionLabel: 'KR', team: 'HLE · LCK', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Kaisa', 'Aphelios', 'Xayah', 'Ezreal'], aliases: ['hle viper'] },
+  { id: 'bin', displayName: 'Bin', riotId: 'BLG Bin#KR1', region: 'KR', regionLabel: 'KR', team: 'BLG · LPL', role: 'TOP', tier: 'CHALLENGER PRO', signatureChamps: ['Jax', 'Camille', 'Renekton', 'Fiora'], aliases: ['blg bin'] },
+  { id: 'knight', displayName: 'Knight', riotId: 'BLG Knight#KR1', region: 'KR', regionLabel: 'KR', team: 'BLG · LPL', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Ahri', 'Syndra', 'Neeko', 'Sylas'], aliases: ['blg knight'] },
+  { id: 'beifeng', displayName: 'Beifeng', riotId: 'Beifeng#KR1', region: 'KR', regionLabel: 'KR', team: 'OTP · KR', role: 'MIDDLE', tier: 'CHALLENGER OTP', signatureChamps: ['Qiyana', 'Sylas', 'Zed', 'Akali'], aliases: ['qiyana otp'] },
+  { id: 'pzzang', displayName: 'Pz Zang', riotId: 'Pz Zang#KR1', region: 'KR', regionLabel: 'KR', team: 'OTP · KR', role: 'MIDDLE', tier: 'CHALLENGER OTP', signatureChamps: ['Yasuo', 'Yone'], aliases: ['pzzang', 'yasuo otp'] },
+  { id: 'caps', displayName: 'Caps', riotId: 'G2 Caps#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'G2 · LEC', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Orianna', 'Sylas', 'Azir', 'Akali'], aliases: ['g2 caps', 'baby faker'] },
+  { id: 'elyoya', displayName: 'Elyoya', riotId: 'MKOI Elyoya#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Movistar KOI · LEC', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['LeeSin', 'Viego', 'Sejuani', 'Wukong'], aliases: ['mad elyoya', 'koi elyoya'] },
+  { id: 'razork', displayName: 'Razork', riotId: 'FNC Razork#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Fnatic · LEC', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['Vi', 'Poppy', 'Volibear', 'Viego'], aliases: ['fnc razork'] },
+  { id: 'hanssama', displayName: 'Hans sama', riotId: 'G2 Hans sama#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'G2 · LEC', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Draven', 'Jinx', 'Varus', 'Lucian'], aliases: ['g2 hans', 'hans'] },
+  { id: 'mikyx', displayName: 'Mikyx', riotId: 'FNC Mikyx#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Fnatic · LEC', role: 'UTILITY', tier: 'CHALLENGER PRO', signatureChamps: ['Nautilus', 'Rell', 'Thresh', 'Poppy'], aliases: ['g2 mikyx'] },
+  { id: 'jankos', displayName: 'Jankos', riotId: 'Jankos#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · EUW', role: 'JUNGLE', tier: 'CHALLENGER', signatureChamps: ['LeeSin', 'Sejuani', 'Elise', 'JarvanIV'], aliases: ['first blood king'] },
+  { id: 'rekkles', displayName: 'Rekkles', riotId: 'LR Rekkles#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Los Ratones · EUW', role: 'UTILITY', tier: 'CHALLENGER PRO', signatureChamps: ['Janna', 'Senna', 'Xayah', 'Sivir'], aliases: ['lr rekkles'] },
+  { id: 'thebausffs', displayName: 'Thebausffs', riotId: 'Thebausffs#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Los Ratones · EUW', role: 'TOP', tier: 'CHALLENGER OTP', signatureChamps: ['Sion', 'Gragas', 'Volibear', 'Rammus'], aliases: ['baus', 'bausffs'] },
+  { id: 'caedrel', displayName: 'Caedrel', riotId: 'Caedrel#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · EUW', role: 'MIDDLE', tier: 'MASTER+', signatureChamps: ['Malzahar', 'Vi', 'Ahri'], aliases: ['rat king'] },
+  { id: 'nemesis', displayName: 'Nemesis', riotId: 'LR Nemesis#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Los Ratones · EUW', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Orianna', 'Syndra', 'Azir', 'Veigar'], aliases: ['lr nemesis'] },
+  { id: 'agurin', displayName: 'Agurin', riotId: 'Agurin#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Rank 1 · EUW', role: 'JUNGLE', tier: 'CHALLENGER', signatureChamps: ['Elise', 'JarvanIV', 'KhaZix', 'Shyvana'], aliases: ['rank 1 jg'] },
+  { id: 'naayil', displayName: 'Naayil', riotId: 'Naayil#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'OTP · EUW', role: 'TOP', tier: 'CHALLENGER OTP', signatureChamps: ['Aatrox'], aliases: ['aatrox otp'] },
+  { id: 'aloisnl', displayName: 'AloisNL', riotId: 'AloisNL#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · EUW', role: 'TOP', tier: 'CHALLENGER', signatureChamps: ['Riven', 'Mordekaiser', 'DrMundo'], aliases: ['alois', 'fundamentals'] },
+  { id: 'elmillor', displayName: 'ElMillor', riotId: 'ElMillor#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · ES', role: 'MIDDLE', tier: 'CHALLENGER', signatureChamps: ['Zed', 'Talon', 'Yasuo'], aliases: ['elm'] },
+  { id: 'werlyb', displayName: 'Werlyb', riotId: 'Werlyb#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · ES', role: 'TOP', tier: 'CHALLENGER', signatureChamps: ['Jax', 'Darius', 'Renekton'], aliases: ['heretics werlyb'] },
+  { id: 'knekro', displayName: 'Knekro', riotId: 'Knekro#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Streamer · ES', role: 'MIDDLE', tier: 'MASTER+', signatureChamps: ['Ziggs', 'Orianna', 'Lux'], aliases: ['knekro'] },
+  { id: 'doublelift', displayName: 'Doublelift', riotId: 'Doublelift#NA1', region: 'NA1', regionLabel: 'NA', team: 'Streamer · NA', role: 'BOTTOM', tier: 'CHALLENGER', signatureChamps: ['Vayne', 'Lucian', 'Caitlyn', 'Jinx'], aliases: ['dl'] },
+  { id: 'blaber', displayName: 'Blaber', riotId: 'C9 Blaber#NA1', region: 'NA1', regionLabel: 'NA', team: 'Cloud9 · LCS', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['Olaf', 'Graves', 'LeeSin', 'Hecarim'], aliases: ['c9 blaber'] },
+  { id: 'corejj', displayName: 'CoreJJ', riotId: 'TL CoreJJ#NA1', region: 'NA1', regionLabel: 'NA', team: 'Team Liquid · LCS', role: 'UTILITY', tier: 'CHALLENGER PRO', signatureChamps: ['Thresh', 'Nautilus', 'Rakan', 'Braum'], aliases: ['tl corejj'] },
+  { id: 'jojopyun', displayName: 'Jojopyun', riotId: 'MKOI Jojopyun#EUW', region: 'EUW1', regionLabel: 'EUW', team: 'Movistar KOI · LEC', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Sylas', 'Akali', 'Azir', 'Yone'], aliases: ['jojo'] },
+  { id: 'tyler1', displayName: 'Tyler1', riotId: 'T1 Alpha#NA1', region: 'NA1', regionLabel: 'NA', team: 'Streamer · NA', role: 'BOTTOM', tier: 'CHALLENGER', signatureChamps: ['Draven', 'Karthus', 'Ivern'], aliases: ['t1', 'big tonka t'] },
+  { id: 'josedeodo', displayName: 'Josedeodo', riotId: 'Josedeodo#LAS', region: 'LA2', regionLabel: 'LAS', team: 'Estral · LTA', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['LeeSin', 'Graves', 'Viego', 'Hecarim'], aliases: ['tucan', 'jose'] },
+  { id: 'buggax', displayName: 'Buggax', riotId: 'Buggax#LAS', region: 'LA2', regionLabel: 'LAS', team: 'Pro · LAS', role: 'TOP', tier: 'CHALLENGER PRO', signatureChamps: ['Gnar', 'Renekton', 'Jax', 'Aatrox'], aliases: ['buggax'] },
+  { id: 'whitelotus', displayName: 'WhiteLotus', riotId: 'WhiteLotus#LAS', region: 'LA2', regionLabel: 'LAS', team: 'Pro · LAS', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Kaisa', 'Ezreal', 'Jinx', 'Lucian'], aliases: ['white lotus'] },
+  { id: 'seiya', displayName: 'Seiya', riotId: 'Seiya#LAN', region: 'LA1', regionLabel: 'LAN', team: 'Pro · LAN', role: 'MIDDLE', tier: 'CHALLENGER PRO', signatureChamps: ['Azir', 'Orianna', 'Sylas', 'Ahri'], aliases: ['seiya'] },
+  { id: 'oddie', displayName: 'Oddie', riotId: 'Oddie#LAN', region: 'LA1', regionLabel: 'LAN', team: 'Pro · LAN', role: 'JUNGLE', tier: 'CHALLENGER PRO', signatureChamps: ['LeeSin', 'JarvanIV', 'Sejuani', 'Viego'], aliases: ['oddie'] },
+  { id: 'brtt', displayName: 'brTT', riotId: 'brTT#BR1', region: 'BR1', regionLabel: 'BR', team: 'Pro · BR', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Draven', 'Twitch', 'Jinx', 'Lucian'], aliases: ['rexpeita'] },
+  { id: 'titan', displayName: 'TitaN', riotId: 'TitaN#BR1', region: 'BR1', regionLabel: 'BR', team: 'paiN · CBLOL', role: 'BOTTOM', tier: 'CHALLENGER PRO', signatureChamps: ['Jinx', 'Kaisa', 'Aphelios', 'Xayah'], aliases: ['pain titan'] },
+];
+
 const BOOTS = new Set([3006, 3009, 3020, 3047, 3111, 3117, 3158, 3013]);
 
 const MIME_MAP = {
@@ -1128,6 +1191,231 @@ function buildExploreResponse(champQuery, rawRole, enemyQuery) {
 
 
 
+function normText(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function champIconUrl(champKey) {
+  if (!champKey) return '';
+  return `https://ddragon.leagueoflegends.com/cdn/${activePatch}/img/champion/${encodeURIComponent(champKey)}.png`;
+}
+
+function getPlayerDirectory() {
+  const byId = new Map();
+  const byNormName = new Map();
+  const records = Array.isArray(latestPayload?.records) ? latestPayload.records : [];
+
+  for (const fp of FEATURED_PRO_PLAYERS) {
+    const entry = {
+      id: fp.id,
+      type: 'pro',
+      displayName: fp.displayName,
+      riotId: fp.riotId,
+      region: fp.region,
+      regionLabel: fp.regionLabel,
+      team: fp.team,
+      role: fp.role,
+      tier: fp.tier,
+      signatureChamps: [...fp.signatureChamps],
+      aliases: [...(fp.aliases || [])],
+      buildsCount: 0,
+      iconUrl: champIconUrl(fp.signatureChamps[0]),
+    };
+    byId.set(entry.id, entry);
+    byNormName.set(normText(entry.displayName), entry);
+    for (const a of entry.aliases) byNormName.set(normText(a), entry);
+  }
+
+  for (const r of records) {
+    const rawName = String(r.playerName || '').trim();
+    if (!rawName) continue;
+    const baseName = rawName.split('·')[0].trim();
+    const normBase = normText(baseName);
+    if (!normBase) continue;
+
+    let entry = byNormName.get(normBase);
+    if (!entry) {
+      const regUpper = String(r.region || '').toUpperCase();
+      let region = 'KR';
+      if (regUpper.includes('LAS') || regUpper.includes('LA2')) region = 'LA2';
+      else if (regUpper.includes('LAN') || regUpper.includes('LA1')) region = 'LA1';
+      else if (regUpper.includes('BR')) region = 'BR1';
+      else if (regUpper.includes('NA') || regUpper.includes('LCS')) region = 'NA1';
+      else if (regUpper.includes('EUW') || regUpper.includes('LEC')) region = 'EUW1';
+      else if (regUpper.includes('KR') || regUpper.includes('LCK')) region = 'KR';
+
+      const id = `dir_${normBase.replace(/[^a-z0-9]+/g, '_')}`;
+      entry = {
+        id,
+        type: 'pro',
+        displayName: baseName,
+        riotId: rawName.includes('#') ? rawName : `${baseName}#${REGION_LABELS[region] || 'KR1'}`,
+        region,
+        regionLabel: REGION_LABELS[region] || region,
+        team: r.region || 'Challenger',
+        role: r.role || 'MIDDLE',
+        tier: r.isLiveMatch ? 'CHALLENGER' : 'CHALLENGER OTP',
+        signatureChamps: r.championKey ? [r.championKey] : [],
+        aliases: [],
+        buildsCount: 0,
+        iconUrl: r.iconUrl || champIconUrl(r.championKey),
+      };
+      byId.set(entry.id, entry);
+      byNormName.set(normBase, entry);
+    }
+
+    entry.buildsCount += 1;
+    if (r.championKey && !entry.signatureChamps.includes(r.championKey) && entry.signatureChamps.length < 4) {
+      entry.signatureChamps.push(r.championKey);
+    }
+    if (!entry.iconUrl && (r.iconUrl || r.championKey)) {
+      entry.iconUrl = r.iconUrl || champIconUrl(r.championKey);
+    }
+  }
+
+  for (const [cacheKey, cached] of scoutCache.entries()) {
+    const p = cached?.data;
+    if (!p || p.riotKeyExpired || !p.riotId || p.tier === 'UNRANKED') continue;
+    const plat = cacheKey.split(':')[0].toUpperCase();
+    const region = REGION_MAP[plat] ? plat : 'LA2';
+    const normRiot = normText(p.riotId.split('#')[0]);
+    if (byNormName.has(normRiot)) continue;
+    const id = `cache_${normText(p.riotId).replace(/[^a-z0-9]+/g, '_')}`;
+    byId.set(id, {
+      id,
+      type: 'player',
+      displayName: p.riotId.split('#')[0],
+      riotId: p.riotId,
+      region,
+      regionLabel: REGION_LABELS[region] || region,
+      team: `${p.tier}${p.rank ? ` ${p.rank}` : ''}`,
+      role: '',
+      tier: p.tier,
+      signatureChamps: [],
+      aliases: [],
+      buildsCount: 0,
+      iconUrl: '',
+    });
+  }
+
+  return Array.from(byId.values());
+}
+
+function scorePlayerMatch(entry, q, preferredRegion) {
+  if (!q) return entry.region === preferredRegion ? 50 : 10;
+  const dn = normText(entry.displayName);
+  const rid = normText(entry.riotId);
+  const team = normText(entry.team);
+  let score = 0;
+
+  if (dn === q || rid === q || entry.aliases.some((a) => normText(a) === q)) score = 120;
+  else if (dn.startsWith(q) || rid.startsWith(q)) score = 90;
+  else if (entry.aliases.some((a) => normText(a).startsWith(q))) score = 82;
+  else if (dn.includes(q) || rid.includes(q)) score = 60;
+  else if (entry.aliases.some((a) => normText(a).includes(q))) score = 50;
+  else if (team.includes(q)) score = 40;
+  else if (entry.signatureChamps.some((c) => normText(c).startsWith(q))) score = 35;
+
+  if (score > 0 && entry.region === preferredRegion) score += 8;
+  if (score > 0 && entry.buildsCount > 0) score += Math.min(6, entry.buildsCount);
+  return score;
+}
+
+function suggestPlayers(rawQuery, preferredRegionKey = 'LA2') {
+  const regionKey = REGION_MAP[preferredRegionKey] ? preferredRegionKey : 'LA2';
+  const raw = String(rawQuery || '').trim();
+  const q = normText(raw);
+  const directory = getPlayerDirectory();
+
+  if (!q) {
+    const ranked = directory
+      .filter((e) => FEATURED_PRO_PLAYERS.some((fp) => fp.id === e.id))
+      .sort((a, b) => {
+        const aPref = a.region === regionKey ? 1 : 0;
+        const bPref = b.region === regionKey ? 1 : 0;
+        if (aPref !== bPref) return bPref - aPref;
+        return b.buildsCount - a.buildsCount;
+      });
+    return ranked.slice(0, 8);
+  }
+
+  const scored = directory
+    .map((entry) => ({ entry, score: scorePlayerMatch(entry, q, regionKey) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || b.entry.buildsCount - a.entry.buildsCount)
+    .map((x) => x.entry);
+
+  const out = scored.slice(0, 6);
+  const seenRiotIds = new Set(out.map((x) => normText(x.riotId)));
+
+  if (raw.includes('#')) {
+    if (!seenRiotIds.has(normText(raw))) {
+      out.push({
+        id: `custom_${normText(raw)}`,
+        type: 'custom',
+        displayName: raw.split('#')[0] || raw,
+        riotId: raw,
+        region: regionKey,
+        regionLabel: REGION_LABELS[regionKey] || regionKey,
+        team: 'Búsqueda directa en Riot',
+        role: '',
+        tier: 'EN VIVO',
+        signatureChamps: [],
+        buildsCount: 0,
+        iconUrl: '',
+      });
+    }
+  } else if (raw.length >= 2) {
+    const tags = REGION_TAG_SUGGESTIONS[regionKey] || ['LAS'];
+    for (const tag of tags.slice(0, out.length >= 5 ? 2 : 3)) {
+      const candidate = `${raw}#${tag}`;
+      if (seenRiotIds.has(normText(candidate))) continue;
+      seenRiotIds.add(normText(candidate));
+      out.push({
+        id: `custom_${normText(candidate)}`,
+        type: 'custom',
+        displayName: raw,
+        riotId: candidate,
+        region: regionKey,
+        regionLabel: REGION_LABELS[regionKey] || regionKey,
+        team: `Buscar como ${candidate} en ${REGION_LABELS[regionKey] || regionKey}`,
+        role: '',
+        tier: 'RIOT ID',
+        signatureChamps: [],
+        buildsCount: 0,
+        iconUrl: '',
+      });
+    }
+  }
+
+  return out.slice(0, 8);
+}
+
+function findProBuildsForEntry(entry) {
+  if (!entry) return [];
+  const records = Array.isArray(latestPayload?.records) ? latestPayload.records : [];
+  const nName = normText(entry.displayName);
+  return records
+    .filter((r) => {
+      const base = normText(String(r.playerName || '').split('·')[0]);
+      return base === nName || (nName.length >= 4 && base.includes(nName));
+    })
+    .slice(0, 4)
+    .map((r) => ({
+      championName: r.championName,
+      role: r.role,
+      subtitle: r.subtitle || r.enemyChampionName || 'Build Pro',
+      iconUrl: r.iconUrl,
+      bootsItem: r.bootsItem,
+      coreItems: (r.coreItems || []).slice(0, 3),
+      patch: r.patch || activePatch,
+    }));
+}
+
 async function scoutPlayer(regionInfo, rawRiotId) {
   const [gameName, tagLine] = rawRiotId.split('#');
   if (!gameName || !tagLine) return null;
@@ -1516,38 +1804,227 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/scout/suggest') {
+    const q = url.searchParams.get('q') || '';
+    const regionKey = (url.searchParams.get('region') || 'LA2').toUpperCase();
+    const safeRegion = REGION_MAP[regionKey] ? regionKey : 'LA2';
+    const suggestions = suggestPlayers(q, safeRegion);
+    sendJson(req, res, 200, { ok: true, query: q, region: safeRegion, suggestions }, 'public, max-age=30');
+    return;
+  }
+
   if (url.pathname === '/api/scout') {
     const regionKey = (url.searchParams.get('region') || 'LA2').toUpperCase();
-    const regionInfo = REGION_MAP[regionKey] || REGION_MAP.LA2;
+    const safeRegion = REGION_MAP[regionKey] ? regionKey : 'LA2';
+    const playerId = (url.searchParams.get('playerId') || '').trim();
     const rawNames = (url.searchParams.get('names') || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 10);
 
+    const directory = getPlayerDirectory();
+    const entryById = playerId ? directory.find((e) => e.id === playerId) || null : null;
+
+    if (rawNames.length === 1 && !rawNames[0].includes('#') && !entryById) {
+      const q = normText(rawNames[0]);
+      const scored = directory
+        .map((entry) => ({ entry, score: scorePlayerMatch(entry, q, safeRegion) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || b.entry.buildsCount - a.entry.buildsCount);
+
+      if (scored.length === 0) {
+        sendJson(req, res, 200, {
+          ok: true,
+          disambiguate: true,
+          region: safeRegion,
+          suggestions: suggestPlayers(rawNames[0], safeRegion),
+          players: [],
+        }, 'no-store');
+        return;
+      }
+
+      const best = scored[0];
+      const exactMatch =
+        normText(best.entry.displayName) === q ||
+        best.entry.aliases.some((a) => normText(a) === q) ||
+        scored.length === 1;
+
+      if (!exactMatch && scored.length > 1) {
+        sendJson(req, res, 200, {
+          ok: true,
+          disambiguate: true,
+          region: safeRegion,
+          suggestions: scored.slice(0, 6).map((x) => x.entry),
+          players: [],
+        }, 'no-store');
+        return;
+      }
+
+      rawNames[0] = best.entry.riotId;
+      const matchedEntry = best.entry;
+      const effectiveRegion = REGION_MAP[matchedEntry.region] ? matchedEntry.region : safeRegion;
+      const regionInfo = REGION_MAP[effectiveRegion];
+      const proBuilds = findProBuildsForEntry(matchedEntry);
+
+      let liveResult = null;
+      if (RIOT_API_KEY) {
+        liveResult = await scoutPlayer(regionInfo, matchedEntry.riotId);
+      }
+
+      if (liveResult && !liveResult.riotKeyExpired) {
+        sendJson(req, res, 200, {
+          ok: true,
+          configured: true,
+          region: effectiveRegion,
+          players: [{
+            ...liveResult,
+            displayName: matchedEntry.displayName,
+            region: effectiveRegion,
+            regionLabel: matchedEntry.regionLabel,
+            team: matchedEntry.team,
+            role: matchedEntry.role,
+            iconUrl: matchedEntry.iconUrl,
+            signatureChamps: matchedEntry.signatureChamps,
+            proBuilds,
+          }],
+        }, 'public, max-age=60');
+        return;
+      }
+
+      sendJson(req, res, 200, {
+        ok: true,
+        configured: Boolean(RIOT_API_KEY),
+        riotKeyExpired: Boolean(liveResult?.riotKeyExpired),
+        region: effectiveRegion,
+        players: [{
+          riotId: matchedEntry.riotId,
+          displayName: matchedEntry.displayName,
+          region: effectiveRegion,
+          regionLabel: matchedEntry.regionLabel,
+          team: matchedEntry.team,
+          role: matchedEntry.role,
+          tier: matchedEntry.tier,
+          rank: null,
+          lp: null,
+          wins: null,
+          losses: null,
+          winRate: null,
+          isProFallback: true,
+          iconUrl: matchedEntry.iconUrl,
+          signatureChamps: matchedEntry.signatureChamps,
+          proBuilds,
+          note: 'Rango SoloQ en vivo pendiente de renovación de API de Riot — mostrando perfil Pro y builds verificadas del parche.',
+        }],
+      }, 'public, max-age=60');
+      return;
+    }
+
+    const matchedPro =
+      entryById ||
+      (rawNames.length === 1
+        ? directory.find((e) => normText(e.riotId) === normText(rawNames[0]) || normText(e.displayName) === normText(rawNames[0].split('#')[0]))
+        : null);
+
+    const effectiveRegion = matchedPro && REGION_MAP[matchedPro.region] ? matchedPro.region : safeRegion;
+    const regionInfo = REGION_MAP[effectiveRegion] || REGION_MAP.LA2;
+    const targets = entryById ? [entryById.riotId] : rawNames;
+
     if (!RIOT_API_KEY) {
-      sendJson(req, res, 200, { ok: true, configured: false, region: regionKey, players: [] }, 'no-store');
+      if (matchedPro) {
+        sendJson(req, res, 200, {
+          ok: true,
+          configured: false,
+          region: effectiveRegion,
+          players: [{
+            riotId: matchedPro.riotId,
+            displayName: matchedPro.displayName,
+            region: effectiveRegion,
+            regionLabel: matchedPro.regionLabel,
+            team: matchedPro.team,
+            role: matchedPro.role,
+            tier: matchedPro.tier,
+            rank: null,
+            lp: null,
+            wins: null,
+            losses: null,
+            winRate: null,
+            isProFallback: true,
+            iconUrl: matchedPro.iconUrl,
+            signatureChamps: matchedPro.signatureChamps,
+            proBuilds: findProBuildsForEntry(matchedPro),
+            note: 'Rango SoloQ en vivo no disponible — mostrando perfil Pro y builds verificadas del parche.',
+          }],
+        }, 'no-store');
+        return;
+      }
+      sendJson(req, res, 200, { ok: true, configured: false, region: effectiveRegion, players: [] }, 'no-store');
       return;
     }
 
     const results = (
-      await Promise.all(rawNames.map((n) => scoutPlayer(regionInfo, n)))
+      await Promise.all(targets.map((n) => scoutPlayer(regionInfo, n)))
     ).filter(Boolean);
 
     const expired = results.find((r) => r?.riotKeyExpired);
     if (expired) {
+      if (matchedPro) {
+        sendJson(req, res, 200, {
+          ok: true,
+          configured: true,
+          riotKeyExpired: true,
+          region: effectiveRegion,
+          players: [{
+            riotId: matchedPro.riotId,
+            displayName: matchedPro.displayName,
+            region: effectiveRegion,
+            regionLabel: matchedPro.regionLabel,
+            team: matchedPro.team,
+            role: matchedPro.role,
+            tier: matchedPro.tier,
+            rank: null,
+            lp: null,
+            wins: null,
+            losses: null,
+            winRate: null,
+            isProFallback: true,
+            iconUrl: matchedPro.iconUrl,
+            signatureChamps: matchedPro.signatureChamps,
+            proBuilds: findProBuildsForEntry(matchedPro),
+            note: 'Rango SoloQ en vivo pendiente de renovación de API de Riot — mostrando perfil Pro y builds verificadas del parche.',
+          }],
+        }, 'public, max-age=60');
+        return;
+      }
       sendJson(req, res, 200, {
         ok: false,
         configured: true,
         riotKeyExpired: true,
         message: expired.error,
-        region: regionKey,
+        region: effectiveRegion,
         players: [],
       }, 'no-store');
       return;
     }
 
-    sendJson(req, res, 200, { ok: true, configured: true, region: regionKey, players: results }, 'public, max-age=60');
+    const enriched = results.map((p) => {
+      if (matchedPro && targets.length === 1) {
+        return {
+          ...p,
+          displayName: matchedPro.displayName,
+          region: effectiveRegion,
+          regionLabel: matchedPro.regionLabel,
+          team: matchedPro.team,
+          role: matchedPro.role,
+          iconUrl: matchedPro.iconUrl,
+          signatureChamps: matchedPro.signatureChamps,
+          proBuilds: findProBuildsForEntry(matchedPro),
+        };
+      }
+      return p;
+    });
+
+    sendJson(req, res, 200, { ok: true, configured: true, region: effectiveRegion, players: enriched }, 'public, max-age=60');
     return;
   }
 

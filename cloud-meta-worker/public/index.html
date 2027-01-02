@@ -156,9 +156,31 @@
               <option value="EUW1">EUW</option>
               <option value="KR">KR</option>
             </select>
-            <input id="scout-input" type="text" class="scout-input" placeholder="Ej: Faker#KR1" required />
+            <div class="scout-input-wrap">
+              <input
+                id="scout-input"
+                type="text"
+                class="scout-input"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="scout-suggest"
+                placeholder="Busca por nombre, Pro o Riot ID (ej: Faker, Chovy, Caps, Nombre#TAG)..."
+                required
+              />
+              <div id="scout-suggest" class="scout-suggest" role="listbox" hidden></div>
+            </div>
             <button type="submit" class="btn btn-primary btn-sm shimmer">Buscar perfil</button>
           </form>
+          <div class="scout-quick-picks" aria-label="Jugadores populares">
+            <span class="scout-quick-label">Populares:</span>
+            <button type="button" class="scout-chip" data-quick-player="faker" data-quick-region="KR">Faker</button>
+            <button type="button" class="scout-chip" data-quick-player="chovy" data-quick-region="KR">Chovy</button>
+            <button type="button" class="scout-chip" data-quick-player="caps" data-quick-region="EUW1">Caps</button>
+            <button type="button" class="scout-chip" data-quick-player="keria" data-quick-region="KR">Keria</button>
+            <button type="button" class="scout-chip" data-quick-player="zeus" data-quick-region="KR">Zeus</button>
+            <button type="button" class="scout-chip" data-quick-player="josedeodo" data-quick-region="LA2">Josedeodo</button>
+          </div>
           <div id="scout-result" class="scout-result"></div>
         </div>
       </section>

@@ -513,41 +513,350 @@
 
   function wirePortalTools() {
     const scoutForm = document.getElementById('scout-form');
-    if (scoutForm) {
-      scoutForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const region = document.getElementById('scout-region')?.value || 'LA2';
-        const name = (document.getElementById('scout-input')?.value || '').trim();
-        const resEl = document.getElementById('scout-result');
-        if (!name || !resEl) return;
-        resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Buscando invocador en Riot Games...</p>';
-        try {
-          const d = await fetch(`/api/scout?region=${encodeURIComponent(region)}&names=${encodeURIComponent(name)}`).then((r) => r.json());
-          if (!d.ok && d.message) {
-            resEl.innerHTML = `<div class="scout-card" style="border-color:rgba(233,185,73,0.55)"><span style="font-size:13px;color:#fde68a">${esc(d.message)}</span></div>`;
-            return;
+    const scoutInput = document.getElementById('scout-input');
+    const scoutRegion = document.getElementById('scout-region');
+    const scoutSuggest = document.getElementById('scout-suggest');
+    const resEl = document.getElementById('scout-result');
+    const RECENT_KEY = 'prio_recent_scouts';
+
+    let suggestItems = [];
+    let activeIdx = -1;
+    let debounceTimer = null;
+
+    function loadRecents() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        return Array.isArray(arr) ? arr.slice(0, 5) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecent(item) {
+      if (!item || !item.riotId) return;
+      try {
+        const prev = loadRecents().filter((x) => (x.riotId || '').toLowerCase() !== item.riotId.toLowerCase());
+        prev.unshift({
+          id: item.id || '',
+          displayName: item.displayName || item.riotId.split('#')[0],
+          riotId: item.riotId,
+          region: item.region || 'LA2',
+          regionLabel: item.regionLabel || item.region || 'LAS',
+          team: item.team || 'Reciente',
+          iconUrl: item.iconUrl || '',
+          type: 'recent',
+        });
+        localStorage.setItem(RECENT_KEY, JSON.stringify(prev.slice(0, 5)));
+      } catch {
+        // ignorar storage errors
+      }
+    }
+
+    function closeSuggest() {
+      if (!scoutSuggest) return;
+      scoutSuggest.hidden = true;
+      scoutInput?.setAttribute('aria-expanded', 'false');
+      activeIdx = -1;
+    }
+
+    function renderSuggestList(items, headLabel) {
+      if (!scoutSuggest) return;
+      suggestItems = items;
+      activeIdx = -1;
+      if (!items.length) {
+        scoutSuggest.innerHTML = '<div class="scout-suggest-head">Sin coincidencias — agrega #TAG para buscar en Riot</div>';
+        scoutSuggest.hidden = false;
+        scoutInput?.setAttribute('aria-expanded', 'true');
+        return;
+      }
+      scoutSuggest.innerHTML = `
+        <div class="scout-suggest-head">${esc(headLabel)}</div>
+        ${items
+          .map((item, idx) => {
+            const avatar = item.iconUrl
+              ? `<img class="scout-suggest-icon" src="${esc(safeUrl(item.iconUrl))}" alt="" loading="lazy" />`
+              : `<span class="scout-suggest-icon scout-suggest-icon-fallback">${esc((item.displayName || '?').slice(0, 1).toUpperCase())}</span>`;
+            const sub = item.team || (item.signatureChamps || []).slice(0, 3).join(' · ') || item.tier || '';
+            return `
+              <button type="button" class="scout-suggest-item" role="option" data-suggest-idx="${idx}">
+                <span class="scout-suggest-left">
+                  ${avatar}
+                  <span style="min-width:0">
+                    <span class="scout-suggest-name">${esc(item.displayName || item.riotId)}<span class="scout-suggest-tag">${esc(item.riotId || '')}</span></span>
+                    <span class="scout-suggest-meta" style="display:block">${esc(sub)}</span>
+                  </span>
+                </span>
+                <span class="scout-region-pill">${esc(item.regionLabel || item.region || 'LAS')}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      `;
+      scoutSuggest.hidden = false;
+      scoutInput?.setAttribute('aria-expanded', 'true');
+
+      scoutSuggest.querySelectorAll('[data-suggest-idx]').forEach((btn) => {
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const idx = Number(btn.getAttribute('data-suggest-idx'));
+          const chosen = suggestItems[idx];
+          if (chosen) void pickSuggestion(chosen);
+        });
+      });
+    }
+
+    function updateHighlight() {
+      if (!scoutSuggest) return;
+      scoutSuggest.querySelectorAll('[data-suggest-idx]').forEach((btn) => {
+        const idx = Number(btn.getAttribute('data-suggest-idx'));
+        btn.classList.toggle('active', idx === activeIdx);
+      });
+    }
+
+    async function fetchSuggestions(rawQ) {
+      const region = scoutRegion?.value || 'LA2';
+      const q = String(rawQ || '').trim();
+      try {
+        const d = await fetch(`/api/scout/suggest?q=${encodeURIComponent(q)}&region=${encodeURIComponent(region)}`).then((r) => r.json());
+        const apiItems = Array.isArray(d?.suggestions) ? d.suggestions : [];
+        const recents = loadRecents().filter((r) => {
+          if (!q) return true;
+          const nq = q.toLowerCase();
+          return (r.displayName || '').toLowerCase().includes(nq) || (r.riotId || '').toLowerCase().includes(nq);
+        });
+        const seen = new Set();
+        const merged = [];
+        for (const r of recents.slice(0, 2)) {
+          const k = (r.riotId || '').toLowerCase();
+          if (k && !seen.has(k)) {
+            seen.add(k);
+            merged.push({ ...r, team: 'Búsqueda reciente' });
           }
-          const p = (d.players || [])[0];
-          if (!p) {
-            resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">No se encontró ese Riot ID (usa formato Nombre#TAG).</p>';
-            return;
+        }
+        for (const it of apiItems) {
+          const k = (it.riotId || '').toLowerCase();
+          if (k && !seen.has(k)) {
+            seen.add(k);
+            merged.push(it);
           }
-          resEl.innerHTML = `
-            <div class="scout-card">
-              <div>
-                <strong style="font-size:17px">${esc(p.riotId)}</strong>
-                <span class="muted" style="margin-left:8px;font-size:12.5px">${esc(region)}${p.level ? ` · Nv ${Number(p.level)}` : ''}</span>
+        }
+        const label = q ? `Coincidencias para "${q}"` : 'Populares y recientes';
+        renderSuggestList(merged.slice(0, 8), label);
+      } catch {
+        closeSuggest();
+      }
+    }
+
+    function pickSuggestion(item) {
+      closeSuggest();
+      if (scoutRegion && item.region) scoutRegion.value = item.region;
+      if (scoutInput) scoutInput.value = item.riotId || item.displayName || '';
+      return runScoutSearch({
+        query: item.riotId || item.displayName,
+        region: item.region || scoutRegion?.value || 'LA2',
+        playerId: item.type === 'custom' || item.type === 'recent' ? '' : item.id || '',
+        displayName: item.displayName,
+        regionLabel: item.regionLabel,
+        iconUrl: item.iconUrl,
+      });
+    }
+
+    function renderScoutCard(p, fallbackRegion) {
+      const regLabel = p.regionLabel || fallbackRegion || 'LAS';
+      const avatar = p.iconUrl
+        ? `<img src="${esc(safeUrl(p.iconUrl))}" alt="" class="scout-suggest-icon" style="width:44px;height:44px" />`
+        : '';
+      const buildsHtml =
+        Array.isArray(p.proBuilds) && p.proBuilds.length > 0
+          ? `<div class="scout-pro-builds">
+              ${p.proBuilds
+                .map((b) => {
+                  const icons = [b.bootsItem, ...(b.coreItems || [])]
+                    .filter((id) => Number(id) > 0)
+                    .slice(0, 4)
+                    .map(
+                      (id) =>
+                        `<img src="https://ddragon.leagueoflegends.com/cdn/${esc(b.patch || activePatch)}/img/item/${Number(id)}.png" alt="Item ${Number(id)}" loading="lazy" />`
+                    )
+                    .join('');
+                  return `
+                    <button type="button" class="scout-build-mini" data-scout-open-champ="${esc(b.championName || '')}" data-scout-open-role="${esc(b.role || 'MIDDLE')}">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                        ${b.iconUrl ? `<img src="${esc(safeUrl(b.iconUrl))}" alt="" style="width:28px;height:28px;border-radius:4px;border:1px solid rgba(255,255,255,0.16)" />` : ''}
+                        <div style="min-width:0">
+                          <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.championName || '')} · ${esc(b.role || '')}</div>
+                          <div style="font-size:11px;color:#94adc7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.subtitle || '')}</div>
+                        </div>
+                      </div>
+                      <div class="scout-build-items">${icons}</div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : '';
+
+      const statsHtml = p.isProFallback
+        ? `<span class="gold" style="font-weight:800">${esc(p.tier || 'CHALLENGER PRO')}</span>`
+        : `
+          <span class="gold" style="font-weight:800">${esc(p.tier)}${p.rank ? ` ${esc(p.rank)}` : ''} · ${Number(p.lp || 0)} LP</span>
+          <span class="${(p.winRate || 0) >= 50 ? 'green' : 'red'}" style="font-weight:700">${p.winRate !== null ? `${Number(p.winRate)}% WR` : 'Sin rango'} (${Number(p.wins || 0)}W / ${Number(p.losses || 0)}L)</span>
+          ${p.hotStreak ? '<span class="wl-pill win">RACHA 🔥</span>' : ''}
+        `;
+
+      const noteHtml = p.note
+        ? `<p style="width:100%;margin:4px 0 0;font-size:12px;color:#fde68a">${esc(p.note)}</p>`
+        : '';
+
+      resEl.innerHTML = `
+        <div class="scout-card">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0">
+            ${avatar}
+            <div style="min-width:0">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                <strong style="font-size:17px">${esc(p.displayName || p.riotId)}</strong>
+                <span class="muted" style="font-size:12.5px">${esc(p.riotId)}</span>
+                <span class="scout-region-pill">${esc(regLabel)}</span>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13.5px">
-                <span class="gold" style="font-weight:800">${esc(p.tier)}${p.rank ? ` ${esc(p.rank)}` : ''} · ${Number(p.lp || 0)} LP</span>
-                <span class="${(p.winRate || 0) >= 50 ? 'green' : 'red'}" style="font-weight:700">${p.winRate !== null ? `${Number(p.winRate)}% WR` : 'Sin rango'} (${Number(p.wins || 0)}W / ${Number(p.losses || 0)}L)</span>
-                ${p.hotStreak ? '<span class="wl-pill win">RACHA 🔥</span>' : ''}
+              <div class="muted" style="font-size:12px;margin-top:2px">
+                ${esc([p.team, p.role, p.level ? `Nv ${Number(p.level)}` : ''].filter(Boolean).join(' · '))}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13.5px">${statsHtml}</div>
+          ${noteHtml}
+          ${buildsHtml}
+        </div>
+      `;
+
+      resEl.querySelectorAll('[data-scout-open-champ]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openInExplorer(btn.getAttribute('data-scout-open-champ'), btn.getAttribute('data-scout-open-role'));
+        });
+      });
+    }
+
+    async function runScoutSearch({ query, region, playerId = '', displayName = '', regionLabel = '', iconUrl = '' }) {
+      const q = String(query || '').trim();
+      if (!q || !resEl) return;
+      closeSuggest();
+      resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Buscando coincidencias e invocador...</p>';
+      try {
+        const params = new URLSearchParams({ region, names: q });
+        if (playerId) params.set('playerId', playerId);
+        const d = await fetch(`/api/scout?${params.toString()}`).then((r) => r.json());
+
+        if (d.disambiguate && Array.isArray(d.suggestions) && d.suggestions.length > 0) {
+          resEl.innerHTML = `
+            <div class="scout-card" style="display:block">
+              <strong style="font-size:14px">¿Cuál de estos jugadores buscas?</strong>
+              <div class="scout-disambig-grid">
+                ${d.suggestions
+                  .map(
+                    (s, i) => `
+                      <button type="button" class="scout-suggest-item" data-disambig-idx="${i}" style="border-color:rgba(255,255,255,0.12);background:rgba(5,10,20,0.65)">
+                        <span class="scout-suggest-left">
+                          ${s.iconUrl ? `<img class="scout-suggest-icon" src="${esc(safeUrl(s.iconUrl))}" alt="" />` : `<span class="scout-suggest-icon scout-suggest-icon-fallback">${esc((s.displayName || '?').slice(0, 1).toUpperCase())}</span>`}
+                          <span style="min-width:0">
+                            <span class="scout-suggest-name">${esc(s.displayName || s.riotId)}</span>
+                            <span class="scout-suggest-meta" style="display:block">${esc(s.riotId)}</span>
+                          </span>
+                        </span>
+                        <span class="scout-region-pill">${esc(s.regionLabel || s.region || region)}</span>
+                      </button>
+                    `
+                  )
+                  .join('')}
               </div>
             </div>
           `;
-        } catch {
-          resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Error consultando perfil.</p>';
+          resEl.querySelectorAll('[data-disambig-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const s = d.suggestions[Number(btn.getAttribute('data-disambig-idx'))];
+              if (s) void pickSuggestion(s);
+            });
+          });
+          return;
         }
+
+        if (!d.ok && d.message) {
+          resEl.innerHTML = `<div class="scout-card" style="border-color:rgba(233,185,73,0.55)"><span style="font-size:13px;color:#fde68a">${esc(d.message)}</span></div>`;
+          return;
+        }
+        const p = (d.players || [])[0];
+        if (!p) {
+          resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">No se encontró ese jugador. Elige una coincidencia de la lista o escribe el formato Nombre#TAG.</p>';
+          return;
+        }
+        if (scoutRegion && p.region) scoutRegion.value = p.region;
+        saveRecent({
+          id: playerId,
+          displayName: p.displayName || displayName || p.riotId.split('#')[0],
+          riotId: p.riotId,
+          region: p.region || region,
+          regionLabel: p.regionLabel || regionLabel || region,
+          iconUrl: p.iconUrl || iconUrl || '',
+        });
+        renderScoutCard(p, region);
+      } catch {
+        resEl.innerHTML = '<p class="muted" style="font-size:13px;margin:0">Error consultando perfil.</p>';
+      }
+    }
+
+    if (scoutInput) {
+      scoutInput.addEventListener('focus', () => void fetchSuggestions(scoutInput.value));
+      scoutInput.addEventListener('input', () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => void fetchSuggestions(scoutInput.value), 140);
+      });
+      scoutInput.addEventListener('keydown', (e) => {
+        if (!scoutSuggest || scoutSuggest.hidden || !suggestItems.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % suggestItems.length;
+          updateHighlight();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + suggestItems.length) % suggestItems.length;
+          updateHighlight();
+        } else if (e.key === 'Escape') {
+          closeSuggest();
+        } else if (e.key === 'Enter' && activeIdx >= 0) {
+          e.preventDefault();
+          const chosen = suggestItems[activeIdx];
+          if (chosen) void pickSuggestion(chosen);
+        }
+      });
+    }
+
+    if (scoutRegion) {
+      scoutRegion.addEventListener('change', () => {
+        if (scoutSuggest && !scoutSuggest.hidden) {
+          void fetchSuggestions(scoutInput?.value || '');
+        }
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!scoutForm?.contains(e.target)) closeSuggest();
+    });
+
+    document.querySelectorAll('[data-quick-player]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const qp = chip.getAttribute('data-quick-player') || '';
+        const qr = chip.getAttribute('data-quick-region') || 'KR';
+        if (scoutRegion) scoutRegion.value = qr;
+        if (scoutInput) scoutInput.value = chip.textContent || qp;
+        void runScoutSearch({ query: qp, region: qr, playerId: qp, displayName: chip.textContent || qp });
+      });
+    });
+
+    if (scoutForm) {
+      scoutForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const region = scoutRegion?.value || 'LA2';
+        const name = (scoutInput?.value || '').trim();
+        void runScoutSearch({ query: name, region });
       });
     }
 
